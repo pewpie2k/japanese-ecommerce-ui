@@ -20,8 +20,6 @@ body {
 
 #root {
   min-height: 100vh;
-  /* Không đặt max-width, không set text-align: center ở đây! */
-  /* Không margin: 0 auto ở đây! */
 }
 
 a {

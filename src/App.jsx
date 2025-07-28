@@ -1,19 +1,20 @@
-import React, { useState } from "react";
-import { ThemeProvider, CssBaseline, Container, Box } from "@mui/material";
+import { useState } from "react";
+import { CssBaseline } from "@mui/material";
 import theme from "./theme/theme";
-import { mockCategories, mockProducts } from "./constants/mockData";
-import Header from "./components/Header";
-import SideDrawer from "./components/SideDrawer";
+import { ThemeProvider } from "@mui/material/styles";
+import { mockProducts, mockCategories } from "./constants/mockData";
+
+import TopBar from "./components/Header/TopBar";
+import NavigationBar from "./components/Header/NavigationBar";
 import HeroSection from "./components/HeroSection";
-import CategoryChips from "./components/CategoryChips";
-import ProductGrid from "./components/ProductGrid";
-import FeaturesSection from "./components/FeaturesSection";
+import ProductSection from "./components/Product/ProductSection";
+import FeaturesSection from "./components/FeatureSection";
 import Footer from "./components/Footer";
 import NotificationBar from "./components/NotificationBar";
 import ScrollTopButton from "./components/ScrollTopButton";
+import QuickViewProduct from "./components/QuickViewProduct";
 
-export default function App() {
-  const [drawerOpen, setDrawerOpen] = useState(false);
+function App() {
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [notification, setNotification] = useState({
@@ -22,13 +23,15 @@ export default function App() {
     type: "success",
   });
 
+  const [quickViewProduct, setQuickViewProduct] = useState(null);
+
   const filteredProducts = mockProducts.filter((product) => {
-    const matchesCategory =
+    const matchCategory =
       selectedCategory === "all" || product.category === selectedCategory;
-    const matchesSearch = product.name
+    const matchSearch = product.name
       .toLowerCase()
       .includes(searchQuery.toLowerCase());
-    return matchesCategory && matchesSearch;
+    return matchCategory && matchSearch;
   });
 
   const showNotification = (message, type = "success") =>
@@ -37,49 +40,44 @@ export default function App() {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      <Header
-        onMenuClick={() => setDrawerOpen(true)}
+      <TopBar />
+      <NavigationBar
         cartItems={2}
         onSearch={setSearchQuery}
         searchQuery={searchQuery}
       />
-      <SideDrawer
-        open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
-        categories={mockCategories}
-        selectedCategory={selectedCategory}
-        onCategorySelect={(cat) => {
-          setSelectedCategory(cat);
-          setDrawerOpen(false);
+      <HeroSection />
+
+      <ProductSection
+        products={filteredProducts}
+        onAddToCart={(product) => {
+          showNotification(`${product.name} đã được thêm vào giỏ hàng!`);
+        }}
+        onToggleFavorite={() =>
+          showNotification("Cập nhật mục yêu thích", "info")
+        }
+        onQuickView={(product) => setQuickViewProduct(product)}
+      />
+
+      {/* QUICK VIEW */}
+      <QuickViewProduct
+        open={Boolean(quickViewProduct)}
+        product={quickViewProduct}
+        onClose={() => setQuickViewProduct(null)}
+        onAddToCart={(product) => {
+          showNotification(`${product.name} đã được thêm vào giỏ hàng!`);
+          setQuickViewProduct(null);
+        }}
+        onToggleFavorite={() => {
+          showNotification("Cập nhật mục yêu thích", "info");
+        }}
+        onBuyNow={(product) => {
+          showNotification(`Mua ngay: ${product.name}`);
+          setQuickViewProduct(null);
         }}
       />
-      <Container
-        maxWidth="lg"
-        sx={{ mt: { xs: 2, md: 6 }, mb: { xs: 3, md: 6 } }}
-      >
-        <Box sx={{ mb: { xs: 3, md: 6 } }}>
-          <HeroSection />
-        </Box>
-        <CategoryChips
-          categories={mockCategories}
-          selectedCategory={selectedCategory}
-          onCategorySelect={setSelectedCategory}
-        />
-        <ProductGrid
-          products={filteredProducts}
-          onAddToCart={(product) =>
-            showNotification(`${product.name} added to cart!`)
-          }
-          onToggleFavorite={() =>
-            showNotification("Favorites updated!", "info")
-          }
-        />
-      </Container>
-      <Box sx={{ background: "#f7fafc", py: { xs: 4, md: 8 } }}>
-        <Container maxWidth="lg">
-          <FeaturesSection />
-        </Container>
-      </Box>
+
+      <FeaturesSection />
       <Footer />
       <NotificationBar
         notification={notification}
@@ -89,3 +87,5 @@ export default function App() {
     </ThemeProvider>
   );
 }
+
+export default App;

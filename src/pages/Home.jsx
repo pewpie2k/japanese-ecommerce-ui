@@ -1,83 +1,59 @@
-import { useState } from "react";
-import { products, categories } from "../constants/mockData";
-import Header from "../components/Header";
-import SideDrawer from "../components/SideDrawer";
+import React, { useState } from "react";
+import TopBar from "../components/Header/TopBar";
+import MainHeader from "../components/Header/MainHeader";
+import NavigationBar from "../components/Header/NavigationBar";
 import HeroSection from "../components/HeroSection";
-import CategoryChips from "../components/CategoryChips";
-import ProductGrid from "../components/ProductGrid";
-import FeaturesSection from "../components/FeaturesSection";
+import FeatureSection from "../components/FeatureSection";
+import ProductSection from "../components/Product/ProductSection";
+import Newsletter from "../components/Newsletter";
 import Footer from "../components/Footer";
-import Notification from "../components/NotificationBar";
-import { CssBaseline, Container, Box } from "@mui/material";
+import ScrollTopButton from "../components/ScrollTopButton";
+import QuickViewProduct from "../components/QuickViewProduct";
+import mockProducts from "../mockData"; // Giả sử bạn có mock data
 
-function Home() {
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [selectedCategory, setSelectedCategory] = useState("all");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [notification, setNotification] = useState({
-    show: false,
-    message: "",
-    type: "success",
-  });
+const Home = () => {
+  const [quickViewOpen, setQuickViewOpen] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState(null);
 
-  const filteredProducts = products.filter(
-    (product) =>
-      (selectedCategory === "all" || product.category === selectedCategory) &&
-      product.name.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const handleAddToCart = (product) => {
+    console.log("Add to cart:", product);
+  };
 
-  // Notification
-  const showNotification = (message, type = "success") => {
-    setNotification({ show: true, message, type });
-    setTimeout(
-      () => setNotification({ show: false, message: "", type: "success" }),
-      3000
-    );
+  const handleToggleFavorite = (product) => {
+    console.log("Toggle favorite:", product);
+  };
+
+  const handleQuickView = (product) => {
+    setSelectedProduct(product);
+    setQuickViewOpen(true);
   };
 
   return (
     <>
-      <CssBaseline />
-      <Header
-        onMenuClick={() => setDrawerOpen(true)}
-        cartItems={2}
-        onSearch={setSearchQuery}
-        searchQuery={searchQuery}
+      <TopBar />
+      <MainHeader />
+      <NavigationBar />
+      <HeroSection />
+      <FeatureSection />
+      <ProductSection
+        products={mockProducts}
+        onAddToCart={handleAddToCart}
+        onToggleFavorite={handleToggleFavorite}
+        onQuickView={handleQuickView}
       />
-      <SideDrawer
-        open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
-        categories={categories}
-        selectedCategory={selectedCategory}
-        onCategorySelect={(cat) => {
-          setSelectedCategory(cat);
-          setDrawerOpen(false);
-        }}
-      />
-      <Container maxWidth="lg">
-        <Box mt={4}>
-          <HeroSection />
-          <CategoryChips
-            categories={categories}
-            selectedCategory={selectedCategory}
-            onCategorySelect={setSelectedCategory}
-          />
-          <ProductGrid
-            products={filteredProducts}
-            onAddToCart={(product) =>
-              showNotification(`${product.name} has been added to cart!`)
-            }
-            onToggleFavorite={() => {}}
-          />
-        </Box>
-      </Container>
-      <FeaturesSection />
+      <Newsletter />
       <Footer />
-      <Notification
-        notification={notification}
-        onClose={() => setNotification({ show: false })}
+      <ScrollTopButton />
+      <QuickViewProduct
+        open={quickViewOpen}
+        product={selectedProduct}
+        onClose={() => setQuickViewOpen(false)}
+        onAddToCart={handleAddToCart}
+        onToggleFavorite={handleToggleFavorite}
+        onBuyNow={() => console.log("Buy now")}
       />
     </>
   );
-}
+};
+
 export default Home;
