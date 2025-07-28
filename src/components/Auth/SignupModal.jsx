@@ -1,18 +1,21 @@
 import React from "react";
-import { User, X } from "lucide-react";
+import { X, User } from "lucide-react";
 
 const SignupModal = ({
+  isOpen,
+  onClose,
   signupForm,
   setSignupForm,
   handleSignup,
-  setIsSignupModalOpen,
   setIsLoginModalOpen,
 }) => {
+  if (!isOpen) return null;
+
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl max-w-md w-full p-8 relative">
         <button
-          onClick={() => setIsSignupModalOpen(false)}
+          onClick={onClose}
           className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"
         >
           <X className="w-6 h-6" />
@@ -123,7 +126,7 @@ const SignupModal = ({
             Đã có tài khoản?{" "}
             <button
               onClick={() => {
-                setIsSignupModalOpen(false);
+                onClose();
                 setIsLoginModalOpen(true);
               }}
               className="text-blue-500 hover:text-blue-600 font-medium"

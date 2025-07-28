@@ -1,26 +1,22 @@
 import React from "react";
-import { Grid } from "@mui/material";
+import { Grid, List, Filter } from "lucide-react";
+import { categories } from "../../constants/mockData";
 import ProductCard from "./ProductCard";
 
 const ProductSection = ({
-  products,
-  categories,
   selectedCategory,
-  // setSelectedCategory,
   viewMode,
   setViewMode,
+  filteredProducts,
   addToCart,
   toggleWishlist,
   wishlistItems,
+  onQuickView,
 }) => {
-  const filteredProducts =
-    selectedCategory === "all"
-      ? products
-      : products.filter((product) => product.category === selectedCategory);
-
   return (
     <section className="py-16 bg-gray-50">
       <div className="container mx-auto px-4">
+        {/* Section Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between mb-8">
           <div>
             <h2 className="text-3xl font-bold text-gray-800 mb-2">
@@ -33,6 +29,7 @@ const ProductSection = ({
             </p>
           </div>
 
+          {/* View Controls */}
           <div className="flex items-center space-x-4 mt-4 md:mt-0">
             <div className="flex bg-white rounded-lg p-1 border border-gray-200">
               <button
@@ -63,6 +60,7 @@ const ProductSection = ({
           </div>
         </div>
 
+        {/* Products Grid */}
         <div
           className={`grid gap-6 ${
             viewMode === "grid"
@@ -74,10 +72,11 @@ const ProductSection = ({
             <ProductCard
               key={product.id}
               product={product}
-              onAddToCart={addToCart}
-              onToggleWishlist={toggleWishlist}
-              isWishlisted={wishlistItems.includes(product.id)}
               viewMode={viewMode}
+              addToCart={addToCart}
+              toggleWishlist={toggleWishlist}
+              wishlistItems={wishlistItems}
+              onQuickView={onQuickView}
             />
           ))}
         </div>

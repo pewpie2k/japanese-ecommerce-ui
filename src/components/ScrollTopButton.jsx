@@ -1,32 +1,42 @@
-import React from "react";
-import { Box, Fab, Zoom, useScrollTrigger } from "@mui/material";
-import { KeyboardArrowUp as KeyboardArrowUpIcon } from "@mui/icons-material";
+import React, { useState, useEffect } from "react";
+import { ChevronUp } from "lucide-react";
 
-export default function ScrollTopButton() {
-  const trigger = useScrollTrigger({ disableHysteresis: true, threshold: 100 });
-  const handleClick = () => window.scrollTo({ top: 0, behavior: "smooth" });
+const ScrollToButton = () => {
+  const [isVisible, setIsVisible] = useState(false);
+
+  // Show button when page is scrolled down
+  useEffect(() => {
+    const toggleVisibility = () => {
+      if (window.pageYOffset > 300) {
+        setIsVisible(true);
+      } else {
+        setIsVisible(false);
+      }
+    };
+
+    window.addEventListener("scroll", toggleVisibility);
+    return () => window.removeEventListener("scroll", toggleVisibility);
+  }, []);
+
+  // Scroll to top
+  const scrollToTop = () => {
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
+  };
+
+  if (!isVisible) return null;
 
   return (
-    <Zoom in={trigger}>
-      <Box
-        onClick={handleClick}
-        role="presentation"
-        sx={{ position: "fixed", bottom: 16, right: 16 }}
-      >
-        <Fab
-          size="medium"
-          sx={{
-            background: "linear-gradient(45deg, #667eea 30%, #764ba2 90%)",
-            color: "white",
-            "&:hover": {
-              background: "linear-gradient(45deg, #764ba2 30%, #667eea 90%)",
-              transform: "scale(1.1)",
-            },
-          }}
-        >
-          <KeyboardArrowUpIcon />
-        </Fab>
-      </Box>
-    </Zoom>
+    <button
+      onClick={scrollToTop}
+      className="fixed bottom-8 right-8 bg-red-500 hover:bg-red-600 text-white p-3 rounded-full shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-110 z-40"
+      title="Lên đầu trang"
+    >
+      <ChevronUp className="w-6 h-6" />
+    </button>
   );
-}
+};
+
+export default ScrollToButton;

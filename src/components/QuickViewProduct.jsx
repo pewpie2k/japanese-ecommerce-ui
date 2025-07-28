@@ -1,309 +1,190 @@
-import React, { useState } from "react";
-import {
-  Dialog,
-  DialogContent,
-  Grid,
-  Box,
-  Typography,
-  IconButton,
-  Button,
-  Chip,
-  Stack,
-  Zoom,
-  Fade,
-} from "@mui/material";
-import {
-  Close as CloseIcon,
-  Favorite as FavoriteIcon,
-  FavoriteBorder as FavoriteBorderIcon,
-  ShoppingCart as ShoppingCartIcon,
-  FlashOn as FlashOnIcon,
-  LocalOffer as LocalOfferIcon,
-} from "@mui/icons-material";
+import React from "react";
+import { X, Star, Plus, Minus, Heart, ShoppingCart } from "lucide-react";
+import { formatPrice } from "../../utils/formatPrice";
 
-export default function QuickViewProduct({
-  open = false,
-  product,
+const QuickViewProduct = ({
+  isOpen,
   onClose,
-  onAddToCart,
-  onToggleFavorite,
-  onBuyNow,
-}) {
-  const [setIsImageLoaded] = useState(false);
+  product,
+  quantity,
+  setQuantity,
+  addToCart,
+  toggleWishlist,
+  wishlistItems,
+}) => {
+  if (!isOpen || !product) return null;
 
-  if (!product) return null;
+  const handleQuantityChange = (change) => {
+    const newQuantity = Math.max(1, quantity + change);
+    setQuantity(newQuantity);
+  };
 
   const handleAddToCart = () => {
-    if (onAddToCart) onAddToCart({ ...product, quantity: 1 });
-  };
-
-  const handleBuyNow = () => {
-    if (onBuyNow) {
-      onBuyNow({ ...product, quantity: 1 });
-    } else {
-      handleAddToCart();
-      if (onClose) onClose();
+    for (let i = 0; i < quantity; i++) {
+      addToCart(product);
     }
-  };
-
-  const handleToggleFavorite = () => {
-    if (onToggleFavorite) onToggleFavorite(product.id);
+    onClose();
   };
 
   return (
-    <Dialog
-      open={open}
-      onClose={onClose}
-      maxWidth="lg"
-      fullWidth
-      PaperProps={{
-        sx: {
-          borderRadius: 4,
-          maxHeight: "95vh",
-          overflow: "hidden",
-        },
-      }}
-      TransitionComponent={Zoom}
-      transitionDuration={400}
-    >
-      <DialogContent sx={{ p: 0, position: "relative" }}>
-        {/* Close Button */}
-        <IconButton
-          onClick={onClose}
-          sx={{
-            position: "absolute",
-            top: 16,
-            right: 16,
-            zIndex: 10,
-            background: "rgba(255,255,255,0.9)",
-            backdropFilter: "blur(10px)",
-            boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
-            "&:hover": {
-              background: "rgba(255,255,255,1)",
-              transform: "scale(1.1)",
-            },
-          }}
-        >
-          <CloseIcon />
-        </IconButton>
+    <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+        <div className="relative p-8">
+          <button
+            onClick={onClose}
+            className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"
+          >
+            <X className="w-6 h-6" />
+          </button>
 
-        <Grid container sx={{ minHeight: 600 }}>
-          {/* Product Image */}
-          <Grid item xs={12} md={6}>
-            <Box
-              sx={{
-                position: "relative",
-                height: { xs: 400, md: 600 },
-                background: "linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%)",
-                overflow: "hidden",
-              }}
-            >
-              <Fade in timeout={600}>
-                <img
-                  src={product.image}
-                  alt={product.name}
-                  style={{
-                    width: "100%",
-                    height: "100%",
-                    objectFit: "cover",
-                  }}
-                  onLoad={() => setIsImageLoaded(true)}
-                />
-              </Fade>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+            {/* Product Image */}
+            <div className="relative">
+              <img
+                src={product.image}
+                alt={product.name}
+                className="w-full h-96 object-cover rounded-xl"
+              />
+              {product.badge && (
+                <span className="absolute top-4 left-4 bg-gradient-to-r from-red-500 to-pink-500 text-white px-3 py-1 rounded-full text-sm font-semibold">
+                  {product.badge}
+                </span>
+              )}
+            </div>
 
-              {/* Badges */}
-              <Box
-                sx={{
-                  position: "absolute",
-                  top: 20,
-                  left: 20,
-                  display: "flex",
-                  gap: 1,
-                }}
-              >
-                {product.isNew && (
-                  <Chip
-                    icon={<FlashOnIcon sx={{ fontSize: "0.9rem" }} />}
-                    label="MỚI"
-                    size="medium"
-                    sx={{
-                      background: "linear-gradient(45deg, #FF6B6B, #4ECDC4)",
-                      color: "white",
-                      fontWeight: 700,
-                      fontSize: "0.8rem",
-                      boxShadow: "0 4px 12px rgba(0,0,0,0.2)",
-                      border: "2px solid rgba(255,255,255,0.3)",
-                    }}
-                  />
-                )}
-                {product.discount && (
-                  <Chip
-                    icon={<LocalOfferIcon sx={{ fontSize: "0.9rem" }} />}
-                    label={`-${product.discount}%`}
-                    size="medium"
-                    sx={{
-                      background:
-                        "linear-gradient(45deg, #f093fb 0%, #f5576c 100%)",
-                      color: "white",
-                      fontWeight: 700,
-                      fontSize: "0.8rem",
-                      boxShadow: "0 4px 12px rgba(0,0,0,0.2)",
-                      border: "2px solid rgba(255,255,255,0.3)",
-                    }}
-                  />
-                )}
-              </Box>
+            {/* Product Info */}
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-2xl font-bold text-gray-800 mb-2">
+                  {product.name}
+                </h2>
 
-              {/* Favorite Button */}
-              <IconButton
-                onClick={handleToggleFavorite}
-                sx={{
-                  position: "absolute",
-                  bottom: 20,
-                  right: 20,
-                  background: "rgba(255,255,255,0.95)",
-                  backdropFilter: "blur(10px)",
-                  boxShadow: "0 8px 25px rgba(0,0,0,0.15)",
-                  width: 56,
-                  height: 56,
-                  "&:hover": {
-                    background: "rgba(255,255,255,1)",
-                    transform: "scale(1.1)",
-                  },
-                }}
-              >
-                {product.isFavorite ? (
-                  <FavoriteIcon sx={{ color: "#E53E3E", fontSize: "1.5rem" }} />
-                ) : (
-                  <FavoriteBorderIcon sx={{ fontSize: "1.5rem" }} />
-                )}
-              </IconButton>
-            </Box>
-          </Grid>
+                {/* Rating */}
+                <div className="flex items-center space-x-2 mb-4">
+                  <div className="flex items-center">
+                    {[...Array(5)].map((_, i) => (
+                      <Star
+                        key={i}
+                        className={`w-5 h-5 ${
+                          i < Math.floor(product.rating)
+                            ? "text-yellow-400 fill-current"
+                            : "text-gray-300"
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  <span className="text-gray-600">
+                    {product.rating} ({product.reviews} đánh giá)
+                  </span>
+                </div>
 
-          {/* Product Info */}
-          <Grid item xs={12} md={6}>
-            <Box
-              sx={{
-                p: { xs: 3, md: 4 },
-                height: "100%",
-                display: "flex",
-                flexDirection: "column",
-              }}
-            >
-              {/* Name */}
-              <Typography
-                variant="h4"
-                sx={{
-                  fontWeight: 800,
-                  mb: 3,
-                  lineHeight: 1.2,
-                  color: "text.primary",
-                }}
-              >
-                {product.name}
-              </Typography>
+                {/* Price */}
+                <div className="mb-6">
+                  <div className="flex items-center space-x-3">
+                    <span className="text-3xl font-bold text-red-500">
+                      {formatPrice(product.price)}
+                    </span>
+                    {product.originalPrice && (
+                      <span className="text-lg text-gray-500 line-through">
+                        {formatPrice(product.originalPrice)}
+                      </span>
+                    )}
+                  </div>
+                  {product.originalPrice && (
+                    <span className="text-green-600 font-semibold">
+                      Tiết kiệm{" "}
+                      {formatPrice(product.originalPrice - product.price)}
+                    </span>
+                  )}
+                </div>
+              </div>
 
               {/* Description */}
-              <Typography
-                variant="body1"
-                sx={{
-                  color: "text.secondary",
-                  mb: 4,
-                  lineHeight: 1.7,
-                  fontSize: "1.05rem",
-                }}
-              >
-                {product.description}
-              </Typography>
+              <div>
+                <h3 className="font-semibold text-gray-800 mb-2">
+                  Mô tả sản phẩm
+                </h3>
+                <p className="text-gray-600 leading-relaxed">
+                  Sản phẩm chính hãng nhập khẩu trực tiếp từ Nhật Bản. Chất
+                  lượng cao, thiết kế tinh tế và đảm bảo an toàn cho sức khỏe
+                  người sử dụng.
+                </p>
+              </div>
 
-              {/* Price */}
-              <Box sx={{ mb: 4 }}>
-                <Box
-                  sx={{ display: "flex", alignItems: "center", gap: 2, mb: 1 }}
-                >
-                  <Typography
-                    variant="h3"
-                    sx={{
-                      color: "#E53E3E",
-                      fontWeight: 800,
-                      fontSize: { xs: "2rem", md: "2.5rem" },
-                    }}
-                  >
-                    ¥{product.price.toLocaleString()}
-                  </Typography>
-                  {product.originalPrice && (
-                    <Typography
-                      variant="h6"
-                      sx={{
-                        color: "#A0AEC0",
-                        textDecoration: "line-through",
-                        fontWeight: 500,
-                      }}
+              {/* Quantity */}
+              <div>
+                <h3 className="font-semibold text-gray-800 mb-3">Số lượng</h3>
+                <div className="flex items-center space-x-4">
+                  <div className="flex items-center border border-gray-300 rounded-lg">
+                    <button
+                      onClick={() => handleQuantityChange(-1)}
+                      className="p-2 hover:bg-gray-100 transition-colors"
                     >
-                      ¥{product.originalPrice.toLocaleString()}
-                    </Typography>
-                  )}
-                </Box>
-              </Box>
+                      <Minus className="w-4 h-4" />
+                    </button>
+                    <span className="px-4 py-2 font-medium">{quantity}</span>
+                    <button
+                      onClick={() => handleQuantityChange(1)}
+                      className="p-2 hover:bg-gray-100 transition-colors"
+                    >
+                      <Plus className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <span className="text-gray-600">
+                    Tổng:{" "}
+                    <span className="font-semibold text-red-500">
+                      {formatPrice(product.price * quantity)}
+                    </span>
+                  </span>
+                </div>
+              </div>
 
-              {/* Action Buttons */}
-              <Stack
-                direction={{ xs: "column", sm: "row" }}
-                spacing={2}
-                sx={{ mt: "auto" }}
-              >
-                <Button
-                  variant="outlined"
-                  size="large"
-                  startIcon={<ShoppingCartIcon />}
+              {/* Actions */}
+              <div className="flex space-x-4">
+                <button
                   onClick={handleAddToCart}
-                  sx={{
-                    py: 2,
-                    px: 4,
-                    fontSize: "1rem",
-                    fontWeight: 700,
-                    borderWidth: 2,
-                    borderRadius: 3,
-                    textTransform: "uppercase",
-                    "&:hover": {
-                      borderWidth: 2,
-                      transform: "translateY(-2px)",
-                      boxShadow: "0 8px 25px rgba(0,0,0,0.15)",
-                    },
-                  }}
+                  className="flex-1 bg-red-500 hover:bg-red-600 text-white px-6 py-3 rounded-lg font-semibold transition-colors flex items-center justify-center space-x-2"
                 >
-                  Thêm vào giỏ
-                </Button>
-                <Button
-                  variant="contained"
-                  size="large"
-                  onClick={handleBuyNow}
-                  sx={{
-                    py: 2,
-                    px: 4,
-                    fontSize: "1rem",
-                    fontWeight: 700,
-                    borderRadius: 3,
-                    textTransform: "uppercase",
-                    background:
-                      "linear-gradient(45deg, #667eea 30%, #764ba2 90%)",
-                    boxShadow: "0 4px 15px rgba(102, 126, 234, 0.4)",
-                    "&:hover": {
-                      background:
-                        "linear-gradient(45deg, #764ba2 30%, #667eea 90%)",
-                      transform: "translateY(-2px)",
-                      boxShadow: "0 8px 25px rgba(102, 126, 234, 0.6)",
-                    },
-                  }}
+                  <ShoppingCart className="w-5 h-5" />
+                  <span>Thêm Vào Giỏ</span>
+                </button>
+                <button
+                  onClick={() => toggleWishlist(product.id)}
+                  className={`px-4 py-3 rounded-lg border-2 transition-colors flex items-center justify-center ${
+                    wishlistItems.includes(product.id)
+                      ? "border-red-500 text-red-500 bg-red-50"
+                      : "border-gray-300 text-gray-600 hover:border-red-500 hover:text-red-500"
+                  }`}
                 >
-                  Mua ngay
-                </Button>
-              </Stack>
-            </Box>
-          </Grid>
-        </Grid>
-      </DialogContent>
-    </Dialog>
+                  <Heart
+                    className={`w-5 h-5 ${
+                      wishlistItems.includes(product.id) ? "fill-current" : ""
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {/* Additional Info */}
+              <div className="bg-gray-50 rounded-lg p-4 space-y-2">
+                <div className="flex justify-between text-sm">
+                  <span className="text-gray-600">Danh mục:</span>
+                  <span className="font-medium">{product.category}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-gray-600">Kho:</span>
+                  <span className="font-medium text-green-600">Còn hàng</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-gray-600">Vận chuyển:</span>
+                  <span className="font-medium">Miễn phí từ 500k</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
   );
-}
+};
+
+export default QuickViewProduct;

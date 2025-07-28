@@ -1,34 +1,29 @@
 import React from "react";
 import {
-  Search,
   ShoppingCart,
+  Search,
+  Menu,
+  X,
+  Bell,
   LogIn,
   LogOut,
   User,
   Settings,
   Package,
   Heart,
-  Bell,
-  Menu,
-  X,
 } from "lucide-react";
 
 const MainHeader = ({
-  user,
-  cartItems,
   isMenuOpen,
   setIsMenuOpen,
-  setIsLoginModalOpen,
-  setIsSignupModalOpen,
+  cartItems,
+  user,
   isUserMenuOpen,
   setIsUserMenuOpen,
+  setIsLoginModalOpen,
+  setIsSignupModalOpen,
   handleLogout,
 }) => {
-  const totalCartQuantity = cartItems.reduce(
-    (sum, item) => sum + item.quantity,
-    0
-  );
-
   return (
     <div className="container mx-auto px-4 py-4">
       <div className="flex items-center justify-between">
@@ -57,6 +52,7 @@ const MainHeader = ({
 
         {/* Right Section */}
         <div className="flex items-center space-x-4">
+          {/* Notifications */}
           {user && (
             <div className="relative">
               <Bell className="w-6 h-6 text-gray-700 hover:text-red-500 cursor-pointer" />
@@ -66,15 +62,17 @@ const MainHeader = ({
             </div>
           )}
 
+          {/* Cart */}
           <div className="relative">
             <ShoppingCart className="w-6 h-6 text-gray-700 hover:text-red-500 cursor-pointer" />
-            {totalCartQuantity > 0 && (
+            {cartItems.length > 0 && (
               <span className="absolute -top-2 -right-2 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
-                {totalCartQuantity}
+                {cartItems.reduce((sum, item) => sum + item.quantity, 0)}
               </span>
             )}
           </div>
 
+          {/* User Account */}
           <div className="relative">
             {user ? (
               <div className="flex items-center space-x-2">
@@ -91,6 +89,8 @@ const MainHeader = ({
                     {user.name}
                   </span>
                 </button>
+
+                {/* User Dropdown Menu */}
                 {isUserMenuOpen && (
                   <div className="absolute right-0 top-full mt-2 w-64 bg-white rounded-2xl shadow-2xl border border-gray-100 py-2 z-50">
                     <div className="px-4 py-3 border-b border-gray-100">
@@ -108,41 +108,45 @@ const MainHeader = ({
                         </div>
                       </div>
                     </div>
+
                     <div className="py-2">
                       <a
                         href="#"
                         className="flex items-center space-x-3 px-4 py-2 text-gray-700 hover:bg-gray-50"
                       >
-                        <User className="w-4 h-4" />{" "}
+                        <User className="w-4 h-4" />
                         <span>Thông Tin Cá Nhân</span>
                       </a>
                       <a
                         href="#"
                         className="flex items-center space-x-3 px-4 py-2 text-gray-700 hover:bg-gray-50"
                       >
-                        <Package className="w-4 h-4" />{" "}
+                        <Package className="w-4 h-4" />
                         <span>Đơn Hàng Của Tôi</span>
                       </a>
                       <a
                         href="#"
                         className="flex items-center space-x-3 px-4 py-2 text-gray-700 hover:bg-gray-50"
                       >
-                        <Heart className="w-4 h-4" />{" "}
+                        <Heart className="w-4 h-4" />
                         <span>Sản Phẩm Yêu Thích</span>
                       </a>
                       <a
                         href="#"
                         className="flex items-center space-x-3 px-4 py-2 text-gray-700 hover:bg-gray-50"
                       >
-                        <Settings className="w-4 h-4" /> <span>Cài Đặt</span>
+                        <Settings className="w-4 h-4" />
+                        <span>Cài Đặt</span>
                       </a>
                     </div>
+
                     <div className="border-t border-gray-100 pt-2">
                       <button
                         onClick={handleLogout}
                         className="flex items-center space-x-3 px-4 py-2 text-red-600 hover:bg-red-50 w-full text-left"
                       >
-                        <LogOut className="w-4 h-4" /> <span>Đăng Xuất</span>
+                        <LogOut className="w-4 h-4" />
+                        <span>Đăng Xuất</span>
                       </button>
                     </div>
                   </div>
@@ -154,7 +158,7 @@ const MainHeader = ({
                   onClick={() => setIsLoginModalOpen(true)}
                   className="flex items-center space-x-2 text-gray-700 hover:text-red-500 px-3 py-2 rounded-lg hover:bg-gray-50 transition-colors"
                 >
-                  <LogIn className="w-5 h-5" />{" "}
+                  <LogIn className="w-5 h-5" />
                   <span className="hidden md:block">Đăng Nhập</span>
                 </button>
                 <button
@@ -167,6 +171,7 @@ const MainHeader = ({
             )}
           </div>
 
+          {/* Mobile Menu Toggle */}
           <button
             onClick={() => setIsMenuOpen(!isMenuOpen)}
             className="md:hidden"
@@ -180,6 +185,7 @@ const MainHeader = ({
         </div>
       </div>
 
+      {/* Mobile Search */}
       <div className="md:hidden mt-4">
         <div className="relative">
           <input
