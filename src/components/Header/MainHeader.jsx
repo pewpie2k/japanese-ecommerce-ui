@@ -29,11 +29,15 @@ const MainHeader = ({
       <div className="flex items-center justify-between">
         {/* Logo */}
         <div className="flex items-center space-x-2">
-          <div className="w-12 h-12 bg-gradient-to-br from-red-500 to-pink-500 rounded-full flex items-center justify-center text-white font-bold text-xl">
-            N
+          <div>
+            <img
+              src="/assets/sakura-home.svg"
+              alt="Logo"
+              className="w-[65px] h-[65px] object-contain"
+            />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-gray-800">Nihon Store</h1>
+            <h1 className="text-2xl font-bold text-gray-800">Sakura Home</h1>
             <p className="text-sm text-gray-600">Đồ Nhật Chính Hãng</p>
           </div>
         </div>

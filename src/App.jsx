@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import "./styles/styles.css";
 import Header from "./components/Header/Header";
 import HeroSection from "./components/HeroSection";
 import FeatureSection from "./components/FeatureSection";
@@ -8,7 +9,7 @@ import Footer from "./components/Footer";
 import LoginModal from "./components/Auth/LoginModal";
 import SignupModal from "./components/Auth/SignupModal";
 import QuickViewProduct from "./components/Product/QuickViewProduct";
-import ScrollToButton from "./components/ScrollToButton";
+import ScrollToButton from "./components/ScrollToPButton";
 import NotificationBar from "./components/NotificationBar";
 import { products } from "./constants/mockData";
 

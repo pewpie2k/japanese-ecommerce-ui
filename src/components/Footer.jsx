@@ -7,7 +7,7 @@ import {
   Instagram,
   Youtube,
 } from "lucide-react";
-import { footerLinks, contactInfo } from "../../constants/mockData";
+import { footerLinks, contactInfo } from "../constants/mockData";
 
 const Footer = () => {
   return (
@@ -17,10 +17,14 @@ const Footer = () => {
           {/* Company Info */}
           <div>
             <div className="flex items-center space-x-2 mb-4">
-              <div className="w-10 h-10 bg-gradient-to-br from-red-500 to-pink-500 rounded-full flex items-center justify-center text-white font-bold">
-                N
+              <div>
+                <img
+                  src="/assets/sakura-home.svg"
+                  alt="Logo"
+                  className="w-[40px] h-[40px] object-contain"
+                />
               </div>
-              <span className="text-xl font-bold">Nihon Store</span>
+              <span className="text-xl font-bold">Sakura Home</span>
             </div>
             <p className="text-gray-400 mb-4">
               Chuyên cung cấp các sản phẩm chính hãng từ Nhật Bản với chất lượng
@@ -88,7 +92,7 @@ const Footer = () => {
         </div>
 
         <div className="border-t border-gray-800 mt-12 pt-8 text-center text-gray-400">
-          <p>&copy; 2025 Nihon Store. Tất cả quyền được bảo lưu.</p>
+          <p>&copy; 2025 Sakura Home. Tất cả quyền được bảo lưu.</p>
         </div>
       </div>
     </footer>

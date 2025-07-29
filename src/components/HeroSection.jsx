@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { heroSlides } from '../../constants/mockData';
+import React, { useState, useEffect } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { heroSlides } from "../constants/mockData";
 
 const HeroSection = () => {
   const [currentSlide, setCurrentSlide] = useState(0);
@@ -19,7 +19,7 @@ const HeroSection = () => {
         <div
           key={index}
           className={`absolute inset-0 transition-opacity duration-1000 ${
-            index === currentSlide ? 'opacity-100' : 'opacity-0'
+            index === currentSlide ? "opacity-100" : "opacity-0"
           }`}
         >
           <div
@@ -51,7 +51,7 @@ const HeroSection = () => {
             key={index}
             onClick={() => setCurrentSlide(index)}
             className={`w-3 h-3 rounded-full transition-colors ${
-              index === currentSlide ? 'bg-white' : 'bg-white bg-opacity-50'
+              index === currentSlide ? "bg-white" : "bg-white bg-opacity-50"
             }`}
           />
         ))}
@@ -59,13 +59,19 @@ const HeroSection = () => {
 
       {/* Arrow Controls */}
       <button
-        onClick={() => setCurrentSlide((prev) => (prev - 1 + heroSlides.length) % heroSlides.length)}
+        onClick={() =>
+          setCurrentSlide(
+            (prev) => (prev - 1 + heroSlides.length) % heroSlides.length
+          )
+        }
         className="absolute left-4 top-1/2 transform -translate-y-1/2 bg-black bg-opacity-30 hover:bg-opacity-50 text-white p-2 rounded-full"
       >
         <ChevronLeft className="w-6 h-6" />
       </button>
       <button
-        onClick={() => setCurrentSlide((prev) => (prev + 1) % heroSlides.length)}
+        onClick={() =>
+          setCurrentSlide((prev) => (prev + 1) % heroSlides.length)
+        }
         className="absolute right-4 top-1/2 transform -translate-y-1/2 bg-black bg-opacity-30 hover:bg-opacity-50 text-white p-2 rounded-full"
       >
         <ChevronRight className="w-6 h-6" />
