@@ -17,7 +17,6 @@ import {
   Newspaper,
   ChevronDown,
 } from "lucide-react";
-import ProductSection from "./ProductSection";
 const Header = ({
   isMenuOpen = false,
   setIsMenuOpen = () => {},
