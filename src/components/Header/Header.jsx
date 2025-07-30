@@ -178,10 +178,17 @@ const Header = ({
 
             <div className="flex items-center space-x-3">
               <div className="hidden md:flex items-center space-x-3">
-                <Facebook
-                  size={16}
-                  className="hover:text-red-200 cursor-pointer transition-all duration-200 hover:scale-110"
-                />
+                <a
+                  href="https://www.facebook.com/nguyen.thanh.at.688733/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <Facebook
+                    size={16}
+                    className="hover:text-red-200 cursor-pointer transition-all duration-200 hover:scale-110"
+                  />
+                </a>
+
                 <Instagram
                   size={16}
                   className="hover:text-red-200 cursor-pointer transition-all duration-200 hover:scale-110"

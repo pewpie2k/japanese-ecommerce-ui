@@ -1,5 +1,12 @@
 import React, { useState } from "react";
 import "./styles/styles.css";
+import {
+  BrowserRouter as Router,
+  Routes,
+  Route,
+  useParams,
+  useNavigate,
+} from "react-router-dom";
 import Header from "./components/Header/Header";
 import HeroSection from "./components/HeroSection";
 import FeatureSection from "./components/FeatureSection";
@@ -11,6 +18,7 @@ import SignupModal from "./components/Auth/SignupModal";
 import QuickViewProduct from "./components/Product/QuickViewProduct";
 import ScrollToButton from "./components/ScrollToPButton";
 import NotificationBar from "./components/NotificationBar";
+import ProductDetailPage from "./components/Product/ProductDetailPage";
 import { products } from "./constants/mockData";
 
 const App = () => {
@@ -38,23 +46,10 @@ const App = () => {
     confirmPassword: "",
   });
 
-  // Filter products by category
-  const filteredProducts =
-    selectedCategory === "all"
-      ? products
-      : products.filter((product) => product.category === selectedCategory);
-
   // Add notification
   const addNotification = (type, title, message) => {
-    const newNotification = {
-      id: Date.now(),
-      type,
-      title,
-      message,
-    };
+    const newNotification = { id: Date.now(), type, title, message };
     setNotifications((prev) => [...prev, newNotification]);
-
-    // Auto remove after 5 seconds
     setTimeout(() => {
       setNotifications((prev) =>
         prev.filter((n) => n.id !== newNotification.id)
@@ -97,8 +92,7 @@ const App = () => {
   const toggleWishlist = (productId) => {
     const product = products.find((p) => p.id === productId);
     setWishlistItems((prev) => {
-      const isInWishlist = prev.includes(productId);
-      if (isInWishlist) {
+      if (prev.includes(productId)) {
         addNotification(
           "info",
           "Đã xóa!",
@@ -123,8 +117,6 @@ const App = () => {
       addNotification("error", "Lỗi!", "Vui lòng điền đầy đủ thông tin");
       return;
     }
-
-    // Simulate login
     setUser({
       name: "Nguyễn Văn A",
       email: loginForm.email,
@@ -143,13 +135,10 @@ const App = () => {
       addNotification("error", "Lỗi!", "Vui lòng điền đầy đủ thông tin");
       return;
     }
-
     if (signupForm.password !== signupForm.confirmPassword) {
       addNotification("error", "Lỗi!", "Mật khẩu không khớp");
       return;
     }
-
-    // Simulate signup
     setUser({
       name: signupForm.name,
       email: signupForm.email,
@@ -158,7 +147,7 @@ const App = () => {
     });
     setIsSignupModalOpen(false);
     setSignupForm({ name: "", email: "", password: "", confirmPassword: "" });
-    addNotification("success", "Chào mừng!", "Đăng ký tài khoản thành công");
+    addNotification("success", "Chào mừng!", "Đăng ký thành công");
   };
 
   // Handle logout
@@ -170,11 +159,6 @@ const App = () => {
     addNotification("info", "Hẹn gặp lại!", "Đã đăng xuất thành công");
   };
 
-  // Handle newsletter subscription
-  // const handleNewsletterSubscribe = (email) => {
-  //   addNotification('success', 'Cảm ơn!', 'Đã đăng ký nhận tin thành công');
-  // };
-
   // Handle quick view
   const handleQuickView = (product) => {
     setQuickViewProduct(product);
@@ -183,14 +167,11 @@ const App = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Notifications */}
+    <Router>
       <NotificationBar
         notifications={notifications}
         onClose={removeNotification}
       />
-
-      {/* Header */}
       <Header
         isMenuOpen={isMenuOpen}
         setIsMenuOpen={setIsMenuOpen}
@@ -205,31 +186,43 @@ const App = () => {
         handleLogout={handleLogout}
       />
 
-      {/* Hero Section */}
-      <HeroSection />
+      <Routes>
+        <Route
+          path="/"
+          element={
+            <>
+              <HeroSection />
+              <FeatureSection />
+              <ProductSection
+                selectedCategory={selectedCategory}
+                viewMode={viewMode}
+                setViewMode={setViewMode}
+                filteredProducts={
+                  selectedCategory === "all"
+                    ? products
+                    : products.filter((p) => p.category === selectedCategory)
+                }
+                addToCart={addToCart}
+                toggleWishlist={toggleWishlist}
+                wishlistItems={wishlistItems}
+                onQuickView={handleQuickView}
+              />
+              <Footer />
+            </>
+          }
+        />
+        <Route
+          path="/product/:id"
+          element={
+            <ProductDetailWrapper
+              addToCart={addToCart}
+              toggleWishlist={toggleWishlist}
+              wishlistItems={wishlistItems}
+            />
+          }
+        />
+      </Routes>
 
-      {/* Features Section */}
-      <FeatureSection />
-
-      {/* Products Section */}
-      <ProductSection
-        selectedCategory={selectedCategory}
-        viewMode={viewMode}
-        setViewMode={setViewMode}
-        filteredProducts={filteredProducts}
-        addToCart={addToCart}
-        toggleWishlist={toggleWishlist}
-        wishlistItems={wishlistItems}
-        onQuickView={handleQuickView}
-      />
-
-      {/* Newsletter */}
-      {/* <Newsletter onSubscribe={handleNewsletterSubscribe} /> */}
-
-      {/* Footer */}
-      <Footer />
-
-      {/* Modals */}
       <LoginModal
         isOpen={isLoginModalOpen}
         onClose={() => setIsLoginModalOpen(false)}
@@ -238,7 +231,6 @@ const App = () => {
         handleLogin={handleLogin}
         setIsSignupModalOpen={setIsSignupModalOpen}
       />
-
       <SignupModal
         isOpen={isSignupModalOpen}
         onClose={() => setIsSignupModalOpen(false)}
@@ -247,7 +239,6 @@ const App = () => {
         handleSignup={handleSignup}
         setIsLoginModalOpen={setIsLoginModalOpen}
       />
-
       <QuickViewProduct
         isOpen={isQuickViewOpen}
         onClose={() => setIsQuickViewOpen(false)}
@@ -259,10 +250,22 @@ const App = () => {
         wishlistItems={wishlistItems}
       />
 
-      {/* Scroll to Top Button */}
       <ScrollToButton />
-    </div>
+    </Router>
   );
 };
+
+function ProductDetailWrapper({ addToCart, toggleWishlist, wishlistItems }) {
+  const { id } = useParams();
+  const product = products.find((p) => p.id === parseInt(id, 10));
+  return (
+    <ProductDetailPage
+      product={product}
+      addToCart={addToCart}
+      toggleWishlist={toggleWishlist}
+      wishlistItems={wishlistItems}
+    />
+  );
+}
 
 export default App;

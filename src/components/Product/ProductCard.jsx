@@ -1,5 +1,6 @@
 import React from "react";
 import { Star, Heart, Plus, Eye } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { formatPrice } from "../../utils/formatPrice";
 
 const ProductCard = ({
@@ -10,9 +11,12 @@ const ProductCard = ({
   wishlistItems,
   onQuickView,
 }) => {
+  const navigate = useNavigate();
+
   return (
     <div
-      className={`bg-white rounded-2xl shadow-sm hover:shadow-2xl transition-all duration-500 overflow-hidden group relative ${
+      onClick={() => navigate(`/product/${product.id}`)}
+      className={`cursor-pointer bg-white rounded-2xl shadow-sm hover:shadow-2xl transition-all duration-500 overflow-hidden group relative ${
         viewMode === "list" ? "flex" : ""
       }`}
     >
@@ -23,7 +27,7 @@ const ProductCard = ({
         }`}
       >
         <img
-          src={product.image}
+          src={product.image || product.mainImage}
           alt={product.name}
           className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
         />
@@ -39,7 +43,10 @@ const ProductCard = ({
         <div className="absolute top-3 right-3 flex flex-col space-y-2 opacity-0 group-hover:opacity-100 transform translate-x-4 group-hover:translate-x-0 transition-all duration-300">
           {/* Add to Cart */}
           <button
-            onClick={() => addToCart(product)}
+            onClick={(e) => {
+              e.stopPropagation();
+              addToCart(product);
+            }}
             className="w-12 h-12 bg-white rounded-full flex items-center justify-center shadow-lg hover:shadow-xl transition-all duration-300 hover:bg-red-500 hover:text-white group/btn"
             title="Thêm vào giỏ"
           >
@@ -48,7 +55,10 @@ const ProductCard = ({
 
           {/* Add to Wishlist */}
           <button
-            onClick={() => toggleWishlist(product.id)}
+            onClick={(e) => {
+              e.stopPropagation();
+              toggleWishlist(product.id);
+            }}
             className="w-12 h-12 bg-white rounded-full flex items-center justify-center shadow-lg hover:shadow-xl transition-all duration-300 hover:bg-pink-500 hover:text-white group/btn"
             title="Thêm vào yêu thích"
           >
@@ -63,7 +73,10 @@ const ProductCard = ({
 
           {/* Quick View */}
           <button
-            onClick={() => onQuickView(product)}
+            onClick={(e) => {
+              e.stopPropagation();
+              onQuickView(product);
+            }}
             className="w-12 h-12 bg-white rounded-full flex items-center justify-center shadow-lg hover:shadow-xl transition-all duration-300 hover:bg-blue-500 hover:text-white group/btn"
             title="Xem nhanh"
           >
@@ -96,7 +109,7 @@ const ProductCard = ({
             ))}
           </div>
           <span className="text-sm text-gray-600">
-            {product.rating} ({product.reviews})
+            {product.rating} ({product.reviewCount || product.reviews.length})
           </span>
         </div>
 
