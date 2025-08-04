@@ -1,207 +1,490 @@
-import React from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
 import {
-  ShoppingCart,
   Search,
+  Heart,
+  ShoppingCart,
+  User,
+  Home,
+  Package,
+  Info,
+  MessageCircle,
+  Newspaper,
+  Phone,
+  Mail,
+  Facebook,
+  Instagram,
+  Youtube,
   Menu,
   X,
-  Bell,
-  LogIn,
-  LogOut,
-  User,
-  Settings,
-  Package,
-  Heart,
 } from "lucide-react";
+import WishlistModal from "../Wishlist/WishlistModal";
+import UserMenu from "../Auth/UserMenu";
+import { products } from "../../constants/appConstants";
 
-const MainHeader = ({
-  isMenuOpen,
-  setIsMenuOpen,
-  cartItems,
-  user,
-  isUserMenuOpen,
-  setIsUserMenuOpen,
-  setIsLoginModalOpen,
-  setIsSignupModalOpen,
-  handleLogout,
-}) => {
+function Header({
+  cartItems = [],
+  wishlistItems = [],
+  openCart = () => {},
+  user = null,
+  isUserMenuOpen = false,
+  setIsUserMenuOpen = () => {},
+  setIsLoginModalOpen = () => {},
+  setIsSignupModalOpen = () => {},
+  handleLogout = () => {},
+  addToCart = () => {},
+  toggleWishlist = () => {},
+  onQuickView = () => {},
+}) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [isScrolled, setIsScrolled] = useState(false);
+  const [isSearchFocused, setIsSearchFocused] = useState(false);
+  const [searchValue, setSearchValue] = useState("");
+  const [showWishlist, setShowWishlist] = useState(false);
+
+  // Refs for smooth scroll handling
+  const lastScrollY = useRef(0);
+  const isScrolling = useRef(false);
+
+  // Optimized scroll handler with requestAnimationFrame
+  const handleScroll = useCallback(() => {
+    if (isScrolling.current) return;
+
+    isScrolling.current = true;
+
+    requestAnimationFrame(() => {
+      const currentScrollY = window.scrollY;
+      const threshold = 80;
+
+      if (currentScrollY > threshold && !isScrolled) {
+        setIsScrolled(true);
+      } else if (currentScrollY <= threshold && isScrolled) {
+        setIsScrolled(false);
+      }
+
+      lastScrollY.current = currentScrollY;
+      isScrolling.current = false;
+    });
+  }, [isScrolled]);
+
+  // Scroll listener with throttling
+  useEffect(() => {
+    let ticking = false;
+
+    const throttledScroll = () => {
+      if (!ticking) {
+        requestAnimationFrame(() => {
+          handleScroll();
+          ticking = false;
+        });
+        ticking = true;
+      }
+    };
+
+    window.addEventListener("scroll", throttledScroll, { passive: true });
+    return () => window.removeEventListener("scroll", throttledScroll);
+  }, [handleScroll]);
+
+  // Navigation items
+  const navigationItems = [
+    { id: "home", name: "Trang chủ", icon: Home, path: "/" },
+    { id: "products", name: "Sản phẩm", icon: Package, path: "/products" },
+    { id: "about", name: "Giới thiệu", icon: Info, path: "/about" },
+    { id: "contact", name: "Liên hệ", icon: MessageCircle, path: "/contact" },
+    { id: "news", name: "Tin tức", icon: Newspaper, path: "/news" },
+  ];
+
+  const cartItemsCount = cartItems?.length || 0;
+
   return (
-    <div className="container mx-auto px-4 py-4">
-      <div className="flex items-center justify-between">
-        {/* Logo */}
-        <div className="flex items-center space-x-2">
-          <div>
-            <img
-              src="/assets/sakura-home.svg"
-              alt="Logo"
-              className="w-[65px] h-[65px] object-contain"
-            />
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold text-gray-800">Sakura Home</h1>
-            <p className="text-sm text-gray-600">Đồ Nhật Chính Hãng</p>
-          </div>
-        </div>
+    <div className="header-wrapper">
+      {/* TOP BAR - Slide animation */}
+      <div
+        className={`top-bar-container ${
+          isScrolled ? "top-bar-hidden" : "top-bar-visible"
+        }`}
+      >
+        <div className="bg-gradient-to-r from-red-500 to-red-600 text-white">
+          <div className="container mx-auto px-4 py-2">
+            <div className="flex justify-between items-center text-sm">
+              <div className="flex items-center space-x-6">
+                <div className="flex items-center space-x-2 hover:text-red-200 transition-colors duration-200">
+                  <Phone size={14} />
+                  <span>1900-1234</span>
+                </div>
+                <div className="hidden md:flex items-center space-x-2 hover:text-red-200 transition-colors duration-200">
+                  <Mail size={14} />
+                  <span>info@sakurahome.vn</span>
+                </div>
+              </div>
 
-        {/* Search Bar */}
-        <div className="hidden md:flex flex-1 max-w-xl mx-8">
-          <div className="relative w-full">
-            <input
-              type="text"
-              placeholder="Tìm kiếm sản phẩm Nhật Bản..."
-              className="w-full pl-12 pr-4 py-3 border-2 border-gray-200 rounded-full focus:border-red-500 focus:outline-none"
-            />
-            <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
-          </div>
-        </div>
-
-        {/* Right Section */}
-        <div className="flex items-center space-x-4">
-          {/* Notifications */}
-          {user && (
-            <div className="relative">
-              <Bell className="w-6 h-6 text-gray-700 hover:text-red-500 cursor-pointer" />
-              <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full w-4 h-4 flex items-center justify-center">
-                3
-              </span>
+              <div className="flex items-center space-x-3">
+                <a
+                  href="https://www.facebook.com/nguyen.thanh.at.688733/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-red-200 transition-all duration-200 hover:scale-110"
+                >
+                  <Facebook size={16} />
+                </a>
+                <Instagram
+                  size={16}
+                  className="hover:text-red-200 transition-all duration-200 hover:scale-110"
+                />
+                <Youtube
+                  size={16}
+                  className="hover:text-red-200 transition-all duration-200 hover:scale-110"
+                />
+              </div>
             </div>
-          )}
-
-          {/* Cart */}
-          <div className="relative">
-            <ShoppingCart className="w-6 h-6 text-gray-700 hover:text-red-500 cursor-pointer" />
-            {cartItems.length > 0 && (
-              <span className="absolute -top-2 -right-2 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
-                {cartItems.reduce((sum, item) => sum + item.quantity, 0)}
-              </span>
-            )}
           </div>
+        </div>
+      </div>
 
-          {/* User Account */}
-          <div className="relative">
-            {user ? (
-              <div className="flex items-center space-x-2">
+      {/* MAIN HEADER - Compact on scroll */}
+      <header
+        className={`main-header ${
+          isScrolled ? "main-header-compact" : "main-header-expanded"
+        }`}
+      >
+        <div className="container mx-auto px-4">
+          <div
+            className={`flex items-center justify-between gap-4 transition-all duration-300 ease-out ${
+              isScrolled ? "py-3" : "py-4"
+            }`}
+          >
+            {/* LOGO - Scaling animation */}
+            <div
+              className="flex items-center space-x-3 cursor-pointer"
+              onClick={() => navigate("/")}
+            >
+              <img
+                src="/assets/sakura-home.svg"
+                alt="Logo"
+                className={`transition-all duration-300 ease-out ${
+                  isScrolled ? "w-12 h-12" : "w-16 h-16"
+                }`}
+              />
+              <div>
+                <h1
+                  className={`font-bold text-gray-800 transition-all duration-300 ease-out ${
+                    isScrolled ? "text-2xl" : "text-3xl"
+                  }`}
+                  style={{ fontFamily: "Otsutome, sans-serif" }}
+                >
+                  Sakura Home
+                </h1>
+                <p
+                  className={`text-gray-500 transition-all duration-300 ease-out ${
+                    isScrolled ? "text-xs opacity-70" : "text-sm opacity-100"
+                  }`}
+                >
+                  Đồ Nhật Chính Hãng
+                </p>
+              </div>
+            </div>
+
+            {/* SEARCH - Hide on products page, show on other pages */}
+            {location.pathname !== "/products" && (
+              <div
+                className={`flex-1 transition-all duration-300 ease-out ${
+                  isScrolled ? "max-w-sm mx-4" : "max-w-xl mx-8"
+                }`}
+              >
+                <div
+                  className={`relative group transition-all duration-200 ${
+                    isSearchFocused
+                      ? "transform scale-105"
+                      : "transform scale-100"
+                  }`}
+                >
+                  <input
+                    type="text"
+                    placeholder="Tìm kiếm sản phẩm..."
+                    value={searchValue}
+                    onChange={(e) => setSearchValue(e.target.value)}
+                    onFocus={() => setIsSearchFocused(true)}
+                    onBlur={() => setIsSearchFocused(false)}
+                    className={`w-full border border-gray-300 rounded-full transition-all duration-300 ease-out
+                      focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent
+                      hover:border-gray-400 focus:shadow-lg ${
+                        isScrolled
+                          ? "py-2 px-4 pl-10 text-sm"
+                          : "py-3 px-4 pl-12 text-base"
+                      }`}
+                  />
+                  <Search
+                    size={isScrolled ? 16 : 20}
+                    className={`absolute top-1/2 transform -translate-y-1/2 text-gray-400 transition-all duration-300 ease-out ${
+                      isScrolled ? "left-3" : "left-4"
+                    } ${isSearchFocused ? "text-red-500" : "text-gray-400"}`}
+                  />
+                  {searchValue && (
+                    <button
+                      onClick={() => setSearchValue("")}
+                      className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors duration-200"
+                    >
+                      <X size={16} />
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* ACTION BUTTONS - Adaptive sizing */}
+            <div className="flex items-center space-x-3 flex-shrink-0">
+              {/* Wishlist Button */}
+              <div className="relative">
+                <button
+                  onClick={() => setShowWishlist(true)}
+                  className="action-button group"
+                >
+                  <Heart
+                    size={isScrolled ? 20 : 24}
+                    className="text-gray-700 group-hover:text-red-500 transition-all duration-200 group-hover:scale-110"
+                  />
+                  {wishlistItems.length > 0 && (
+                    <span
+                      className={`badge ${
+                        isScrolled ? "badge-small" : "badge-normal"
+                      }`}
+                    >
+                      {wishlistItems.length}
+                    </span>
+                  )}
+                </button>
+              </div>
+
+              {/* Cart Button */}
+              <button onClick={openCart} className="action-button group">
+                <ShoppingCart
+                  size={isScrolled ? 20 : 24}
+                  className="text-gray-700 group-hover:text-red-500 transition-all duration-200 group-hover:scale-110"
+                />
+                {cartItems.length > 0 && (
+                  <span
+                    className={`badge ${
+                      isScrolled ? "badge-small" : "badge-normal"
+                    }`}
+                  >
+                    {cartItems.length}
+                  </span>
+                )}
+              </button>
+
+              {/* User Menu */}
+              <div className="relative">
                 <button
                   onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
-                  className="flex items-center space-x-2 bg-gray-100 hover:bg-gray-200 rounded-full px-3 py-2 transition-colors"
+                  className="action-button group"
                 >
-                  <img
-                    src={user.avatar}
-                    alt={user.name}
-                    className="w-8 h-8 rounded-full object-cover"
+                  <User
+                    size={isScrolled ? 20 : 24}
+                    className="text-gray-700 group-hover:text-blue-500 transition-all duration-200 group-hover:scale-110"
                   />
-                  <span className="hidden md:block text-sm font-medium text-gray-700">
-                    {user.name}
-                  </span>
                 </button>
 
-                {/* User Dropdown Menu */}
-                {isUserMenuOpen && (
-                  <div className="absolute right-0 top-full mt-2 w-64 bg-white rounded-2xl shadow-2xl border border-gray-100 py-2 z-50">
-                    <div className="px-4 py-3 border-b border-gray-100">
-                      <div className="flex items-center space-x-3">
-                        <img
-                          src={user.avatar}
-                          alt={user.name}
-                          className="w-12 h-12 rounded-full object-cover"
-                        />
-                        <div>
-                          <p className="font-semibold text-gray-800">
-                            {user.name}
-                          </p>
-                          <p className="text-sm text-gray-600">{user.email}</p>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="py-2">
-                      <a
-                        href="#"
-                        className="flex items-center space-x-3 px-4 py-2 text-gray-700 hover:bg-gray-50"
-                      >
-                        <User className="w-4 h-4" />
-                        <span>Thông Tin Cá Nhân</span>
-                      </a>
-                      <a
-                        href="#"
-                        className="flex items-center space-x-3 px-4 py-2 text-gray-700 hover:bg-gray-50"
-                      >
-                        <Package className="w-4 h-4" />
-                        <span>Đơn Hàng Của Tôi</span>
-                      </a>
-                      <a
-                        href="#"
-                        className="flex items-center space-x-3 px-4 py-2 text-gray-700 hover:bg-gray-50"
-                      >
-                        <Heart className="w-4 h-4" />
-                        <span>Sản Phẩm Yêu Thích</span>
-                      </a>
-                      <a
-                        href="#"
-                        className="flex items-center space-x-3 px-4 py-2 text-gray-700 hover:bg-gray-50"
-                      >
-                        <Settings className="w-4 h-4" />
-                        <span>Cài Đặt</span>
-                      </a>
-                    </div>
-
-                    <div className="border-t border-gray-100 pt-2">
-                      <button
-                        onClick={handleLogout}
-                        className="flex items-center space-x-3 px-4 py-2 text-red-600 hover:bg-red-50 w-full text-left"
-                      >
-                        <LogOut className="w-4 h-4" />
-                        <span>Đăng Xuất</span>
-                      </button>
-                    </div>
-                  </div>
-                )}
+                <UserMenu
+                  isOpen={isUserMenuOpen}
+                  user={user}
+                  onClose={() => setIsUserMenuOpen(false)}
+                  setIsLoginModalOpen={setIsLoginModalOpen}
+                  setIsSignupModalOpen={setIsSignupModalOpen}
+                  handleLogout={handleLogout}
+                />
               </div>
-            ) : (
-              <div className="flex items-center space-x-2">
-                <button
-                  onClick={() => setIsLoginModalOpen(true)}
-                  className="flex items-center space-x-2 text-gray-700 hover:text-red-500 px-3 py-2 rounded-lg hover:bg-gray-50 transition-colors"
-                >
-                  <LogIn className="w-5 h-5" />
-                  <span className="hidden md:block">Đăng Nhập</span>
-                </button>
-                <button
-                  onClick={() => setIsSignupModalOpen(true)}
-                  className="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg font-medium transition-colors"
-                >
-                  Đăng Ký
-                </button>
-              </div>
-            )}
+            </div>
           </div>
-
-          {/* Mobile Menu Toggle */}
-          <button
-            onClick={() => setIsMenuOpen(!isMenuOpen)}
-            className="md:hidden"
-          >
-            {isMenuOpen ? (
-              <X className="w-6 h-6" />
-            ) : (
-              <Menu className="w-6 h-6" />
-            )}
-          </button>
         </div>
-      </div>
 
-      {/* Mobile Search */}
-      <div className="md:hidden mt-4">
-        <div className="relative">
-          <input
-            type="text"
-            placeholder="Tìm kiếm sản phẩm..."
-            className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg"
-          />
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
-        </div>
-      </div>
+        {/* NAVIGATION - Smooth transitions */}
+        <nav
+          className={`border-t border-gray-200 transition-all duration-300 ease-out ${
+            isScrolled ? "opacity-95" : "opacity-100"
+          }`}
+        >
+          <div className="container mx-auto px-4">
+            <div
+              className={`flex items-center justify-center space-x-6 transition-all duration-300 ease-out ${
+                isScrolled ? "py-2" : "py-3"
+              }`}
+            >
+              {navigationItems.map((item) => {
+                const Icon = item.icon;
+                const isActive = location.pathname === item.path;
+
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => navigate(item.path)}
+                    className={`nav-button group ${
+                      isActive ? "nav-button-active" : "nav-button-normal"
+                    } ${
+                      isScrolled ? "nav-button-compact" : "nav-button-expanded"
+                    }`}
+                  >
+                    <Icon
+                      size={isScrolled ? 16 : 18}
+                      className="transition-all duration-200"
+                    />
+                    <span className="font-medium transition-all duration-200">
+                      {item.name}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </nav>
+      </header>
+
+      {/* Wishlist Modal */}
+      <WishlistModal
+        isOpen={showWishlist}
+        onClose={() => setShowWishlist(false)}
+        wishlistItems={wishlistItems}
+        products={products}
+        addToCart={addToCart}
+        removeFromWishlist={toggleWishlist}
+        onQuickView={onQuickView}
+      />
+
+      {/* Professional Header Styles */}
+      <style jsx>{`
+        .header-wrapper {
+          position: sticky;
+          top: 0;
+          left: 0;
+          right: 0;
+          z-index: 40;
+          background: white;
+          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .top-bar-container {
+          position: relative;
+          transition: all 0.3s ease-out;
+          transform: translateZ(0);
+        }
+
+        .top-bar-visible {
+          transform: translateY(0);
+          opacity: 1;
+          max-height: 44px;
+        }
+
+        .top-bar-hidden {
+          transform: translateY(-100%);
+          opacity: 0;
+          max-height: 0;
+          overflow: hidden;
+        }
+
+        .main-header {
+          background: white;
+          transition: all 0.3s ease-out;
+          transform: translateZ(0);
+          position: relative;
+        }
+
+        .main-header-expanded {
+          background: white;
+          backdrop-filter: none;
+        }
+
+        .main-header-compact {
+          background: rgba(255, 255, 255, 0.95);
+          backdrop-filter: blur(10px);
+          border-bottom: 1px solid rgba(229, 231, 235, 0.8);
+          box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+        }
+
+        .action-button {
+          position: relative;
+          padding: 0.5rem;
+          border-radius: 9999px;
+          transition: all 0.2s ease-out;
+        }
+
+        .action-button:hover {
+          background-color: rgba(243, 244, 246, 1);
+          transform: scale(1.05);
+        }
+
+        .badge {
+          position: absolute;
+          top: -4px;
+          right: -4px;
+          background: linear-gradient(135deg, #ef4444, #dc2626);
+          color: white;
+          border-radius: 9999px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-weight: 600;
+          transition: all 0.2s ease-out;
+          box-shadow: 0 2px 4px rgba(239, 68, 68, 0.3);
+        }
+
+        .badge-normal {
+          width: 1.25rem;
+          height: 1.25rem;
+          font-size: 0.75rem;
+          min-width: 1.25rem;
+        }
+
+        .badge-small {
+          width: 1rem;
+          height: 1rem;
+          font-size: 0.625rem;
+          min-width: 1rem;
+        }
+
+        .nav-button {
+          display: flex;
+          align-items: center;
+          gap: 0.5rem;
+          border-radius: 0.5rem;
+          font-weight: 500;
+          transition: all 0.2s ease-out;
+        }
+
+        .nav-button:hover {
+          transform: scale(1.05);
+        }
+
+        .nav-button:active {
+          transform: scale(0.95);
+        }
+
+        .nav-button-expanded {
+          padding: 0.5rem 1rem;
+          font-size: 1rem;
+        }
+
+        .nav-button-compact {
+          padding: 0.375rem 0.75rem;
+          font-size: 0.875rem;
+        }
+
+        .nav-button-active {
+          background: linear-gradient(135deg, #ef4444, #dc2626);
+          color: white;
+          box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
+        }
+
+        .nav-button-normal {
+          color: #374151;
+        }
+
+        .nav-button-normal:hover {
+          background-color: rgba(243, 244, 246, 1);
+          color: #111827;
+        }
+      `}</style>
     </div>
   );
-};
+}
 
-export default MainHeader;
+export default Header;

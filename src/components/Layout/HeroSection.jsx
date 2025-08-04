@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { heroSlides } from "../constants/mockData";
+import { heroSlides } from "../../constants/appConstants";
 
 const HeroSection = () => {
   const [currentSlide, setCurrentSlide] = useState(0);

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import {
   Box,
   Container,
@@ -19,10 +19,6 @@ import {
   ListItemText,
   ListItemIcon,
   IconButton,
-  Badge,
-  Accordion,
-  AccordionSummary,
-  AccordionDetails,
   Paper,
   Stack,
   Alert,
@@ -31,98 +27,20 @@ import {
 import {
   ShoppingCart,
   FavoriteBorder,
+  Favorite,
   Share,
   Verified,
   LocalShipping,
   Security,
-  Schedule,
-  Info,
-  ExpandMore,
-  Star,
-  Person,
-  CalendarToday,
-  Scale,
-  Straighten,
-  Public,
   CheckCircle,
   Add,
   Remove,
+  Public,
+  Scale,
+  Straighten,
+  CalendarToday,
 } from "@mui/icons-material";
-
-// Mock data dựa trên ProductDetailDto
-const mockProductData = {
-  id: 1,
-  name: "Serum Vitamin C Klairs Freshly Juiced",
-  description:
-    "Serum Vitamin C Klairs với 5% Vitamin C tự nhiên, giúp làm sáng da, chống oxy hóa và cải thiện tông màu da hiệu quả.",
-  price: 450000,
-  originalPrice: 550000,
-  imageUrl: "https://images.unsplash.com/photo-1556228578-8c89e6adf883?w=500",
-  images: [
-    "https://images.unsplash.com/photo-1556228578-8c89e6adf883?w=500",
-    "https://images.unsplash.com/photo-1598300042247-d088f8ab3a91?w=500",
-    "https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=500",
-  ],
-  stock: 50,
-  categoryName: "Serum & Tinh Chất",
-  brandName: "Klairs",
-  rating: 4.8,
-  totalReviews: 324,
-
-  // Thông tin từ ProductDetailDto
-  origin: "Hàn Quốc",
-  isAuthentic: true,
-  authenticityInfo:
-    "Sản phẩm chính hãng được nhập khẩu trực tiếp từ Klairs Korea. Có tem chống hàng giả và mã QR kiểm tra.",
-  usageGuide:
-    "Sử dụng 2-3 giọt serum sau bước toner, massage nhẹ nhàng lên mặt và cổ. Sử dụng 1-2 lần/ngày, tốt nhất là buổi tối.",
-  expiryDate: "2026-12-31",
-  weight: 35,
-  dimensions: "3.5cm x 3.5cm x 10cm",
-  metaTitle: "Serum Vitamin C Klairs - Làm sáng da chính hãng",
-  metaDescription:
-    "Serum Vitamin C Klairs chính hãng, làm sáng da, chống oxy hóa hiệu quả. Xuất xứ Hàn Quốc, cam kết 100% authentic.",
-
-  reviews: [
-    {
-      id: 1,
-      userName: "Minh Anh",
-      rating: 5,
-      comment: "Sản phẩm rất tốt, da sáng lên rõ rệt sau 2 tuần sử dụng",
-      date: "2024-01-15",
-      avatar:
-        "https://images.unsplash.com/photo-1494790108755-2616b612b098?w=100",
-    },
-    {
-      id: 2,
-      userName: "Thu Thảo",
-      rating: 4,
-      comment: "Chất lượng ổn, giao hàng nhanh. Sẽ mua lại",
-      date: "2024-01-10",
-      avatar:
-        "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=100",
-    },
-  ],
-
-  relatedProducts: [
-    {
-      id: 2,
-      name: "Toner Klairs Supple Preparation",
-      price: 320000,
-      imageUrl:
-        "https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=300",
-      rating: 4.7,
-    },
-    {
-      id: 3,
-      name: "Moisturizer Klairs Rich Moist",
-      price: 380000,
-      imageUrl:
-        "https://images.unsplash.com/photo-1598300042247-d088f8ab3a91?w=300",
-      rating: 4.6,
-    },
-  ],
-};
+import { formatPrice, getProductBadges } from "../../utils/dataTransform";
 
 function TabPanel({ children, value, index, ...other }) {
   return (
@@ -138,20 +56,23 @@ function TabPanel({ children, value, index, ...other }) {
   );
 }
 
-const ProductDetailPage = () => {
-  const [product, setProduct] = useState(null);
+const ProductDetailPage = ({
+  product,
+  addToCart,
+  toggleWishlist,
+  wishlistItems,
+}) => {
   const [selectedImage, setSelectedImage] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [tabValue, setTabValue] = useState(0);
-  const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    // Simulate API call
-    setTimeout(() => {
-      setProduct(mockProductData);
-      setLoading(false);
-    }, 1000);
-  }, []);
+  if (!product) {
+    return (
+      <Container maxWidth="lg" sx={{ py: 4 }}>
+        <Alert severity="error">Không thể tải thông tin sản phẩm</Alert>
+      </Container>
+    );
+  }
 
   const handleTabChange = (event, newValue) => {
     setTabValue(newValue);
@@ -165,31 +86,24 @@ const ProductDetailPage = () => {
     }
   };
 
-  const formatPrice = (price) => {
-    return new Intl.NumberFormat("vi-VN", {
-      style: "currency",
-      currency: "VND",
-    }).format(price);
+  const handleAddToCart = () => {
+    for (let i = 0; i < quantity; i++) {
+      addToCart(product);
+    }
   };
 
-  if (loading) {
-    return (
-      <Container maxWidth="lg" sx={{ py: 4 }}>
-        <LinearProgress />
-        <Typography variant="h6" align="center" sx={{ mt: 2 }}>
-          Đang tải thông tin sản phẩm...
-        </Typography>
-      </Container>
-    );
-  }
+  const handleToggleWishlist = () => {
+    toggleWishlist(product.id);
+  };
 
-  if (!product) {
-    return (
-      <Container maxWidth="lg" sx={{ py: 4 }}>
-        <Alert severity="error">Không thể tải thông tin sản phẩm</Alert>
-      </Container>
-    );
-  }
+  const isInWishlist = wishlistItems.includes(product.id);
+  const badges = getProductBadges(product);
+
+  // Fallback cho images nếu không có từ API
+  const productImages =
+    product.images && product.images.length > 0
+      ? product.images.map((img) => img.imageUrl || img)
+      : [product.mainImage || product.image];
 
   return (
     <Container maxWidth="lg" sx={{ py: 4 }}>
@@ -200,49 +114,65 @@ const ProductDetailPage = () => {
             <CardMedia
               component="img"
               height="400"
-              image={product.images[selectedImage]}
+              image={productImages[selectedImage]}
               alt={product.name}
               sx={{ objectFit: "cover" }}
             />
           </Card>
 
-          <Stack direction="row" spacing={1} sx={{ mt: 2 }}>
-            {product.images.map((image, index) => (
-              <Card
-                key={index}
-                sx={{
-                  width: 80,
-                  height: 80,
-                  cursor: "pointer",
-                  border: selectedImage === index ? 2 : 0,
-                  borderColor: "primary.main",
-                }}
-                onClick={() => setSelectedImage(index)}
-              >
-                <CardMedia
-                  component="img"
-                  height="80"
-                  image={image}
-                  alt={`${product.name} ${index + 1}`}
-                />
-              </Card>
-            ))}
-          </Stack>
+          {productImages.length > 1 && (
+            <Stack
+              direction="row"
+              spacing={1}
+              sx={{ mt: 2, overflowX: "auto" }}
+            >
+              {productImages.map((image, index) => (
+                <Card
+                  key={index}
+                  sx={{
+                    width: 80,
+                    height: 80,
+                    cursor: "pointer",
+                    border: selectedImage === index ? 2 : 0,
+                    borderColor: "primary.main",
+                    flexShrink: 0,
+                  }}
+                  onClick={() => setSelectedImage(index)}
+                >
+                  <CardMedia
+                    component="img"
+                    height="80"
+                    image={image}
+                    alt={`${product.name} ${index + 1}`}
+                  />
+                </Card>
+              ))}
+            </Stack>
+          )}
         </Grid>
 
         {/* Product Info */}
         <Grid item xs={12} md={6}>
           <Box>
-            {/* Authenticity Badge */}
-            {product.isAuthentic && (
-              <Chip
-                icon={<Verified />}
-                label="Chính hãng 100%"
-                color="success"
-                variant="outlined"
-                sx={{ mb: 2 }}
-              />
-            )}
+            {/* Badges */}
+            <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
+              {product.isAuthentic && (
+                <Chip
+                  icon={<Verified />}
+                  label="Chính hãng 100%"
+                  color="success"
+                  variant="outlined"
+                />
+              )}
+              {badges.slice(0, 2).map((badge, index) => (
+                <Chip
+                  key={index}
+                  label={badge.text}
+                  color={badge.text.includes("-") ? "error" : "primary"}
+                  size="small"
+                />
+              ))}
+            </Stack>
 
             <Typography variant="h4" component="h1" gutterBottom>
               {product.name}
@@ -256,7 +186,7 @@ const ProductDetailPage = () => {
             >
               <Rating value={product.rating} precision={0.1} readOnly />
               <Typography variant="body2" color="text.secondary">
-                ({product.totalReviews} đánh giá)
+                ({product.reviewCount} đánh giá)
               </Typography>
             </Stack>
 
@@ -269,91 +199,129 @@ const ProductDetailPage = () => {
               <Typography variant="h5" color="primary" fontWeight="bold">
                 {formatPrice(product.price)}
               </Typography>
-              {product.originalPrice && (
-                <Typography
-                  variant="h6"
-                  color="text.secondary"
-                  sx={{ textDecoration: "line-through" }}
-                >
-                  {formatPrice(product.originalPrice)}
-                </Typography>
-              )}
-              {product.originalPrice && (
-                <Chip
-                  label={`-${Math.round(
-                    (1 - product.price / product.originalPrice) * 100
-                  )}%`}
-                  color="error"
-                  size="small"
-                />
-              )}
+              {product.originalPrice &&
+                product.originalPrice > product.price && (
+                  <>
+                    <Typography
+                      variant="h6"
+                      color="text.secondary"
+                      sx={{ textDecoration: "line-through" }}
+                    >
+                      {formatPrice(product.originalPrice)}
+                    </Typography>
+                    <Chip
+                      label={`-${Math.round(
+                        ((product.originalPrice - product.price) /
+                          product.originalPrice) *
+                          100
+                      )}%`}
+                      color="error"
+                      size="small"
+                    />
+                  </>
+                )}
             </Stack>
 
             {/* Product Details */}
             <List dense>
-              <ListItem>
-                <ListItemIcon>
-                  <Public />
-                </ListItemIcon>
-                <ListItemText primary={`Xuất xứ: ${product.origin}`} />
-              </ListItem>
-              <ListItem>
-                <ListItemIcon>
-                  <Scale />
-                </ListItemIcon>
-                <ListItemText primary={`Trọng lượng: ${product.weight}g`} />
-              </ListItem>
-              <ListItem>
-                <ListItemIcon>
-                  <Straighten />
-                </ListItemIcon>
-                <ListItemText primary={`Kích thước: ${product.dimensions}`} />
-              </ListItem>
-              <ListItem>
-                <ListItemIcon>
-                  <CalendarToday />
-                </ListItemIcon>
-                <ListItemText
-                  primary={`Hạn sử dụng: ${new Date(
-                    product.expiryDate
-                  ).toLocaleDateString("vi-VN")}`}
-                />
-              </ListItem>
+              {product.brand && (
+                <ListItem>
+                  <ListItemIcon>
+                    <Verified />
+                  </ListItemIcon>
+                  <ListItemText
+                    primary={`Thương hiệu: ${
+                      product.brand.name || product.brandName
+                    }`}
+                  />
+                </ListItem>
+              )}
+              {product.categoryInfo && (
+                <ListItem>
+                  <ListItemIcon>
+                    <Public />
+                  </ListItemIcon>
+                  <ListItemText
+                    primary={`Danh mục: ${
+                      product.categoryInfo.name || product.categoryName
+                    }`}
+                  />
+                </ListItem>
+              )}
+              {product.origin && (
+                <ListItem>
+                  <ListItemIcon>
+                    <Public />
+                  </ListItemIcon>
+                  <ListItemText primary={`Xuất xứ: ${product.origin}`} />
+                </ListItem>
+              )}
+              {product.weight && (
+                <ListItem>
+                  <ListItemIcon>
+                    <Scale />
+                  </ListItemIcon>
+                  <ListItemText primary={`Trọng lượng: ${product.weight}g`} />
+                </ListItem>
+              )}
+              {product.dimensions && (
+                <ListItem>
+                  <ListItemIcon>
+                    <Straighten />
+                  </ListItemIcon>
+                  <ListItemText primary={`Kích thước: ${product.dimensions}`} />
+                </ListItem>
+              )}
             </List>
 
             <Divider sx={{ my: 2 }} />
 
-            {/* Quantity Selector */}
-            <Stack
-              direction="row"
-              alignItems="center"
-              spacing={2}
-              sx={{ mb: 3 }}
+            {/* Stock Status */}
+            <Alert
+              severity={product.isInStock ? "success" : "error"}
+              sx={{ mb: 2 }}
             >
-              <Typography variant="body1">Số lượng:</Typography>
-              <Box
-                sx={{
-                  display: "flex",
-                  alignItems: "center",
-                  border: 1,
-                  borderColor: "divider",
-                  borderRadius: 1,
-                }}
+              {product.isInStock
+                ? `Còn ${product.stock} sản phẩm có sẵn`
+                : "Hết hàng"}
+            </Alert>
+
+            {/* Quantity Selector */}
+            {product.isInStock && (
+              <Stack
+                direction="row"
+                alignItems="center"
+                spacing={2}
+                sx={{ mb: 3 }}
               >
-                <IconButton onClick={() => handleQuantityChange("decrease")}>
-                  <Remove />
-                </IconButton>
-                <Typography sx={{ px: 2, minWidth: 40, textAlign: "center" }}>
-                  {quantity}
-                </Typography>
-                <IconButton onClick={() => handleQuantityChange("increase")}>
-                  <Add />
-                </IconButton>
-              </Box>
-              <Typography variant="body2" color="text.secondary">
-                ({product.stock} sản phẩm có sẵn)
-              </Typography>
-            </Stack>
+                <Typography variant="body1">Số lượng:</Typography>
+                <Box
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    border: 1,
+                    borderColor: "divider",
+                    borderRadius: 1,
+                  }}
+                >
+                  <IconButton
+                    onClick={() => handleQuantityChange("decrease")}
+                    disabled={quantity <= 1}
+                  >
+                    <Remove />
+                  </IconButton>
+                  <Typography sx={{ px: 2, minWidth: 40, textAlign: "center" }}>
+                    {quantity}
+                  </Typography>
+                  <IconButton
+                    onClick={() => handleQuantityChange("increase")}
+                    disabled={quantity >= product.stock}
+                  >
+                    <Add />
+                  </IconButton>
+                </Box>
+              </Stack>
+            )}
 
             {/* Action Buttons */}
             <Stack direction="row" spacing={2} sx={{ mb: 3 }}>
@@ -362,11 +330,19 @@ const ProductDetailPage = () => {
                 size="large"
                 startIcon={<ShoppingCart />}
                 sx={{ flex: 1 }}
+                onClick={handleAddToCart}
+                disabled={!product.isInStock}
               >
-                Thêm vào giỏ hàng
+                {product.isInStock ? "Thêm vào giỏ hàng" : "Hết hàng"}
               </Button>
-              <IconButton color="primary">
-                <FavoriteBorder />
+              <IconButton
+                color="primary"
+                onClick={handleToggleWishlist}
+                sx={{
+                  color: isInWishlist ? "error.main" : "primary.main",
+                }}
+              >
+                {isInWishlist ? <Favorite /> : <FavoriteBorder />}
               </IconButton>
               <IconButton color="primary">
                 <Share />
@@ -410,27 +386,41 @@ const ProductDetailPage = () => {
             <Tab label="Mô tả sản phẩm" />
             <Tab label="Hướng dẫn sử dụng" />
             <Tab label="Thông tin xác thực" />
-            <Tab label={`Đánh giá (${product.reviews.length})`} />
+            <Tab label={`Đánh giá (${product.reviewCount || 0})`} />
           </Tabs>
 
           <TabPanel value={tabValue} index={0}>
             <Typography variant="body1" paragraph>
-              {product.description}
+              {product.description || product.shortDescription}
             </Typography>
 
             <Typography variant="h6" gutterBottom sx={{ mt: 3 }}>
               Thông tin chi tiết:
             </Typography>
             <List>
-              <ListItem>
-                <ListItemText primary={`Thương hiệu: ${product.brandName}`} />
-              </ListItem>
-              <ListItem>
-                <ListItemText primary={`Danh mục: ${product.categoryName}`} />
-              </ListItem>
-              <ListItem>
-                <ListItemText primary={`Xuất xứ: ${product.origin}`} />
-              </ListItem>
+              {product.brand && (
+                <ListItem>
+                  <ListItemText
+                    primary={`Thương hiệu: ${product.brand.name}`}
+                  />
+                </ListItem>
+              )}
+              {product.categoryInfo && (
+                <ListItem>
+                  <ListItemText
+                    primary={`Danh mục: ${product.categoryInfo.name}`}
+                  />
+                </ListItem>
+              )}
+              {product.condition && (
+                <ListItem>
+                  <ListItemText
+                    primary={`Tình trạng: ${
+                      product.condition === 1 ? "Mới" : "Cũ"
+                    }`}
+                  />
+                </ListItem>
+              )}
             </List>
           </TabPanel>
 
@@ -439,14 +429,14 @@ const ProductDetailPage = () => {
               Cách sử dụng:
             </Typography>
             <Typography variant="body1" paragraph>
-              {product.usageGuide}
+              {product.usageGuide ||
+                "Thông tin hướng dẫn sử dụng sẽ được cập nhật sớm."}
             </Typography>
 
             <Alert severity="info" sx={{ mt: 2 }}>
               <Typography variant="body2">
-                <strong>Lưu ý:</strong> Nên patch test trước khi sử dụng. Tránh
-                vùng mắt. Sử dụng kem chống nắng khi dùng sản phẩm này vào ban
-                ngày.
+                <strong>Lưu ý:</strong> Đọc kỹ hướng dẫn sử dụng trước khi sử
+                dụng sản phẩm. Liên hệ với chúng tôi nếu có bất kỳ thắc mắc nào.
               </Typography>
             </Alert>
           </TabPanel>
@@ -458,7 +448,8 @@ const ProductDetailPage = () => {
                   Sản phẩm chính hãng được xác thực
                 </Typography>
                 <Typography variant="body2">
-                  {product.authenticityInfo}
+                  {product.authenticityInfo ||
+                    "Sản phẩm được đảm bảo chính hãng 100% từ nhà phân phối uy tín."}
                 </Typography>
               </Alert>
 
@@ -494,89 +485,111 @@ const ProductDetailPage = () => {
 
           <TabPanel value={tabValue} index={3}>
             <Stack spacing={3}>
-              {product.reviews.map((review) => (
-                <Card key={review.id}>
-                  <CardContent>
-                    <Stack direction="row" spacing={2}>
-                      <Avatar src={review.avatar} alt={review.userName} />
-                      <Box sx={{ flex: 1 }}>
-                        <Stack
-                          direction="row"
-                          alignItems="center"
-                          spacing={1}
-                          sx={{ mb: 1 }}
-                        >
-                          <Typography variant="subtitle2">
-                            {review.userName}
+              {product.reviews && product.reviews.length > 0 ? (
+                product.reviews.map((review) => (
+                  <Card key={review.id}>
+                    <CardContent>
+                      <Stack direction="row" spacing={2}>
+                        <Avatar
+                          src={review.avatar || review.user?.avatar}
+                          alt={review.userName || review.user?.firstName}
+                        />
+                        <Box sx={{ flex: 1 }}>
+                          <Stack
+                            direction="row"
+                            alignItems="center"
+                            spacing={1}
+                            sx={{ mb: 1 }}
+                          >
+                            <Typography variant="subtitle2">
+                              {review.userName ||
+                                `${review.user?.firstName} ${review.user?.lastName}`}
+                            </Typography>
+                            <Rating
+                              value={review.rating}
+                              size="small"
+                              readOnly
+                            />
+                            <Typography
+                              variant="caption"
+                              color="text.secondary"
+                            >
+                              {new Date(
+                                review.date || review.createdAt
+                              ).toLocaleDateString("vi-VN")}
+                            </Typography>
+                          </Stack>
+                          <Typography variant="body2">
+                            {review.comment}
                           </Typography>
-                          <Rating value={review.rating} size="small" readOnly />
-                          <Typography variant="caption" color="text.secondary">
-                            {new Date(review.date).toLocaleDateString("vi-VN")}
-                          </Typography>
-                        </Stack>
-                        <Typography variant="body2">
-                          {review.comment}
-                        </Typography>
-                      </Box>
-                    </Stack>
-                  </CardContent>
-                </Card>
-              ))}
+                        </Box>
+                      </Stack>
+                    </CardContent>
+                  </Card>
+                ))
+              ) : (
+                <Alert severity="info">
+                  Chưa có đánh giá nào cho sản phẩm này. Hãy là người đầu tiên
+                  đánh giá!
+                </Alert>
+              )}
             </Stack>
           </TabPanel>
         </Paper>
       </Box>
 
       {/* Related Products */}
-      <Box sx={{ mt: 6 }}>
-        <Typography variant="h5" gutterBottom>
-          Sản phẩm liên quan
-        </Typography>
-        <Grid container spacing={3}>
-          {product.relatedProducts.map((relatedProduct) => (
-            <Grid item xs={12} sm={6} md={4} key={relatedProduct.id}>
-              <Card
-                sx={{
-                  height: "100%",
-                  cursor: "pointer",
-                  "&:hover": { transform: "translateY(-4px)" },
-                  transition: "transform 0.2s",
-                }}
-              >
-                <CardMedia
-                  component="img"
-                  height="200"
-                  image={relatedProduct.imageUrl}
-                  alt={relatedProduct.name}
-                />
-                <CardContent>
-                  <Typography variant="h6" noWrap gutterBottom>
-                    {relatedProduct.name}
-                  </Typography>
-                  <Stack
-                    direction="row"
-                    alignItems="center"
-                    spacing={1}
-                    sx={{ mb: 1 }}
-                  >
-                    <Rating
-                      value={relatedProduct.rating}
-                      size="small"
-                      readOnly
-                    />
-                    <Typography variant="caption">
-                      ({relatedProduct.rating})
+      {product.relatedProducts && product.relatedProducts.length > 0 && (
+        <Box sx={{ mt: 6 }}>
+          <Typography variant="h5" gutterBottom>
+            Sản phẩm liên quan
+          </Typography>
+          <Grid container spacing={3}>
+            {product.relatedProducts.map((relatedProduct) => (
+              <Grid item xs={12} sm={6} md={4} key={relatedProduct.id}>
+                <Card
+                  sx={{
+                    height: "100%",
+                    cursor: "pointer",
+                    "&:hover": { transform: "translateY(-4px)" },
+                    transition: "transform 0.2s",
+                  }}
+                >
+                  <CardMedia
+                    component="img"
+                    height="200"
+                    image={relatedProduct.imageUrl || relatedProduct.mainImage}
+                    alt={relatedProduct.name}
+                  />
+                  <CardContent>
+                    <Typography variant="h6" noWrap gutterBottom>
+                      {relatedProduct.name}
                     </Typography>
-                  </Stack>
-                  <Typography variant="h6" color="primary">
-                    {formatPrice(relatedProduct.price)}
-                  </Typography>
-                </CardContent>
-              </Card>
-            </Grid>
-          ))}
-        </Grid>
-      </Box>
+                    <Stack
+                      direction="row"
+                      alignItems="center"
+                      spacing={1}
+                      sx={{ mb: 1 }}
+                    >
+                      <Rating
+                        value={relatedProduct.rating}
+                        size="small"
+                        readOnly
+                      />
+                      <Typography variant="caption">
+                        ({relatedProduct.reviewCount || 0})
+                      </Typography>
+                    </Stack>
+                    <Typography variant="h6" color="primary">
+                      {formatPrice(relatedProduct.price)}
+                    </Typography>
+                  </CardContent>
+                </Card>
+              </Grid>
+            ))}
+          </Grid>
+        </Box>
+      )}
     </Container>
   );
 };

@@ -1,58 +1,29 @@
-import React, { useState } from "react";
-import TopBar from "../components/Header/TopBar";
-import MainHeader from "../components/Header/MainHeader";
-import NavigationBar from "../components/Header/NavigationBar";
-import HeroSection from "../components/HeroSection";
-import FeatureSection from "../components/FeatureSection";
-import ProductSection from "../components/Product/ProductSection";
-import Newsletter from "../components/Newsletter";
-import Footer from "../components/Footer";
-import ScrollTopButton from "../components/ScrollTopButton";
-import QuickViewProduct from "../components/QuickViewProduct";
-import mockProducts from "../mockData"; // Giả sử bạn có mock data
+import React from "react";
+import HeroSection from "../components/Layout/HeroSection.jsx";
+import FeatureSection from "../components/Layout/FeatureSection.jsx";
+import Newsletter from "../components/Layout/Newsletter.jsx";
+import FeaturedProducts from "../components/Product/FeaturedProducts.jsx";
 
-const Home = () => {
-  const [quickViewOpen, setQuickViewOpen] = useState(false);
-  const [selectedProduct, setSelectedProduct] = useState(null);
-
-  const handleAddToCart = (product) => {
-    console.log("Add to cart:", product);
-  };
-
-  const handleToggleFavorite = (product) => {
-    console.log("Toggle favorite:", product);
-  };
-
-  const handleQuickView = (product) => {
-    setSelectedProduct(product);
-    setQuickViewOpen(true);
-  };
-
+const Home = ({ addToCart, toggleWishlist, wishlistItems, onQuickView }) => {
   return (
-    <>
-      <TopBar />
-      <MainHeader />
-      <NavigationBar />
+    <div className="min-h-screen">
+      {/* Hero Section */}
       <HeroSection />
+
+      {/* Featured Products */}
+      <FeaturedProducts
+        addToCart={addToCart}
+        toggleWishlist={toggleWishlist}
+        wishlistItems={wishlistItems}
+        onQuickView={onQuickView}
+      />
+
+      {/* Features Section */}
       <FeatureSection />
-      <ProductSection
-        products={mockProducts}
-        onAddToCart={handleAddToCart}
-        onToggleFavorite={handleToggleFavorite}
-        onQuickView={handleQuickView}
-      />
+
+      {/* Newsletter */}
       <Newsletter />
-      <Footer />
-      <ScrollTopButton />
-      <QuickViewProduct
-        open={quickViewOpen}
-        product={selectedProduct}
-        onClose={() => setQuickViewOpen(false)}
-        onAddToCart={handleAddToCart}
-        onToggleFavorite={handleToggleFavorite}
-        onBuyNow={() => console.log("Buy now")}
-      />
-    </>
+    </div>
   );
 };
 

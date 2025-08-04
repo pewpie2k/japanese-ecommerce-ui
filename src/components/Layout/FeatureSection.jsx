@@ -1,6 +1,6 @@
 import React from "react";
 import { Shield, Zap, Clock, RefreshCw } from "lucide-react";
-import { features, stats } from "../constants/mockData";
+import { features, stats } from "../../constants/appConstants";
 
 const FeatureSection = () => {
   const getIcon = (iconName) => {

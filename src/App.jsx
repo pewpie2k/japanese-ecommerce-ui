@@ -5,23 +5,38 @@ import {
   Routes,
   Route,
   useParams,
-  useNavigate,
 } from "react-router-dom";
-import Header from "./components/Header/Header";
-import HeroSection from "./components/HeroSection";
-import FeatureSection from "./components/FeatureSection";
-import ProductSection from "./components/Product/ProductSection";
-import Newsletter from "./components/Newsletter";
-import Footer from "./components/Footer";
-import LoginModal from "./components/Auth/LoginModal";
-import SignupModal from "./components/Auth/SignupModal";
-import QuickViewProduct from "./components/Product/QuickViewProduct";
-import ScrollToButton from "./components/ScrollToPButton";
-import NotificationBar from "./components/NotificationBar";
-import ProductDetailPage from "./components/Product/ProductDetailPage";
-import { products } from "./constants/mockData";
+import Header from "./components/Header/MainHeader";
+import { Footer } from "./components/Layout";
+import { Home, ProductsPage } from "./pages";
+import { LoginModal, SignupModal } from "./components/Auth";
+import { QuickViewProduct, ProductDetailPage } from "./components/Product";
+import { ScrollTopButton, NotificationBar } from "./components/Common";
+import { ShoppingCart } from "./components/Cart";
+import { CartProvider } from "./contexts/CartContext";
+import { useCart, useProduct } from "./hooks";
+import { transformProduct } from "./utils/dataTransform";
 
 const App = () => {
+  return (
+    <CartProvider>
+      <AppContent />
+    </CartProvider>
+  );
+};
+
+const AppContent = () => {
+  const {
+    cartItems,
+    isCartOpen,
+    addToCart: addToCartContext,
+    removeFromCart,
+    updateQuantity,
+    clearCart,
+    openCart,
+    closeCart,
+  } = useCart();
+
   // UI States
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [viewMode, setViewMode] = useState("grid");
@@ -34,7 +49,6 @@ const App = () => {
   const [quickViewQuantity, setQuickViewQuantity] = useState(1);
 
   // Data States
-  const [cartItems, setCartItems] = useState([]);
   const [wishlistItems, setWishlistItems] = useState([]);
   const [user, setUser] = useState(null);
   const [notifications, setNotifications] = useState([]);
@@ -46,10 +60,32 @@ const App = () => {
     confirmPassword: "",
   });
 
-  // Add notification
+  // Add notification with duplicate prevention
   const addNotification = (type, title, message) => {
-    const newNotification = { id: Date.now(), type, title, message };
-    setNotifications((prev) => [...prev, newNotification]);
+    const newNotification = {
+      id: Date.now() + Math.random(), // More unique ID
+      type,
+      title,
+      message,
+    };
+
+    setNotifications((prev) => {
+      // Check for recent duplicate notifications (same message within 1 second)
+      const recentDuplicate = prev.find(
+        (n) =>
+          n.message === message &&
+          n.type === type &&
+          newNotification.id - n.id < 1000
+      );
+
+      if (recentDuplicate) {
+        return prev; // Don't add duplicate
+      }
+
+      return [...prev, newNotification];
+    });
+
+    // Auto remove after 5 seconds
     setTimeout(() => {
       setNotifications((prev) =>
         prev.filter((n) => n.id !== newNotification.id)
@@ -62,52 +98,57 @@ const App = () => {
     setNotifications((prev) => prev.filter((n) => n.id !== id));
   };
 
-  // Add to cart
+  // Enhanced add to cart with notifications
   const addToCart = (product) => {
-    setCartItems((prev) => {
-      const existing = prev.find((item) => item.id === product.id);
-      if (existing) {
-        const updated = prev.map((item) =>
-          item.id === product.id
-            ? { ...item, quantity: item.quantity + 1 }
-            : item
-        );
-        addNotification(
-          "success",
-          "Thành công!",
-          `Đã cập nhật ${product.name} trong giỏ hàng`
-        );
-        return updated;
-      }
-      addNotification(
-        "success",
-        "Thành công!",
-        `Đã thêm ${product.name} vào giỏ hàng`
-      );
-      return [...prev, { ...product, quantity: 1 }];
-    });
+    addToCartContext(product);
+    addNotification(
+      "success",
+      "Thành công!",
+      `Đã thêm ${product.name} vào giỏ hàng`
+    );
   };
 
   // Toggle wishlist
   const toggleWishlist = (productId) => {
-    const product = products.find((p) => p.id === productId);
     setWishlistItems((prev) => {
       if (prev.includes(productId)) {
         addNotification(
           "info",
           "Đã xóa!",
-          `Đã xóa ${product?.name} khỏi danh sách yêu thích`
+          `Đã xóa sản phẩm khỏi danh sách yêu thích`
         );
         return prev.filter((id) => id !== productId);
       } else {
         addNotification(
           "success",
           "Đã thêm!",
-          `Đã thêm ${product?.name} vào danh sách yêu thích`
+          `Đã thêm sản phẩm vào danh sách yêu thích`
         );
         return [...prev, productId];
       }
     });
+  };
+
+  // Add to wishlist from cart
+  const addToWishlist = (productId) => {
+    if (!wishlistItems.includes(productId)) {
+      setWishlistItems((prev) => [...prev, productId]);
+      addNotification(
+        "success",
+        "Đã thêm!",
+        "Đã chuyển sản phẩm vào danh sách yêu thích"
+      );
+    }
+  };
+
+  // Handle checkout
+  const handleCheckout = () => {
+    addNotification(
+      "info",
+      "Chức năng đang phát triển",
+      "Tính năng thanh toán sẽ có trong phiên bản tiếp theo"
+    );
+    closeCart();
   };
 
   // Handle login
@@ -154,7 +195,7 @@ const App = () => {
   const handleLogout = () => {
     setUser(null);
     setIsUserMenuOpen(false);
-    setCartItems([]);
+    clearCart();
     setWishlistItems([]);
     addNotification("info", "Hẹn gặp lại!", "Đã đăng xuất thành công");
   };
@@ -178,50 +219,62 @@ const App = () => {
         selectedCategory={selectedCategory}
         setSelectedCategory={setSelectedCategory}
         cartItems={cartItems}
+        wishlistItems={wishlistItems}
         user={user}
         isUserMenuOpen={isUserMenuOpen}
         setIsUserMenuOpen={setIsUserMenuOpen}
         setIsLoginModalOpen={setIsLoginModalOpen}
         setIsSignupModalOpen={setIsSignupModalOpen}
         handleLogout={handleLogout}
+        openCart={openCart}
+        addToCart={addToCart}
+        toggleWishlist={toggleWishlist}
+        onQuickView={handleQuickView}
       />
 
-      <Routes>
-        <Route
-          path="/"
-          element={
-            <>
-              <HeroSection />
-              <FeatureSection />
-              <ProductSection
-                selectedCategory={selectedCategory}
-                viewMode={viewMode}
-                setViewMode={setViewMode}
-                filteredProducts={
-                  selectedCategory === "all"
-                    ? products
-                    : products.filter((p) => p.category === selectedCategory)
-                }
+      <div className="pt-0">
+        {" "}
+        {/* Remove padding since header is now sticky */}
+        <Routes>
+          <Route
+            path="/"
+            element={
+              <Home
                 addToCart={addToCart}
                 toggleWishlist={toggleWishlist}
                 wishlistItems={wishlistItems}
                 onQuickView={handleQuickView}
               />
-              <Footer />
-            </>
-          }
-        />
-        <Route
-          path="/product/:id"
-          element={
-            <ProductDetailWrapper
-              addToCart={addToCart}
-              toggleWishlist={toggleWishlist}
-              wishlistItems={wishlistItems}
-            />
-          }
-        />
-      </Routes>
+            }
+          />
+          <Route
+            path="/products"
+            element={
+              <ProductsPage
+                selectedCategory={selectedCategory}
+                setSelectedCategory={setSelectedCategory}
+                addToCart={addToCart}
+                toggleWishlist={toggleWishlist}
+                wishlistItems={wishlistItems}
+                onQuickView={handleQuickView}
+              />
+            }
+          />
+          <Route
+            path="/product/:id"
+            element={
+              <ProductDetailWrapper
+                addToCart={addToCart}
+                toggleWishlist={toggleWishlist}
+                wishlistItems={wishlistItems}
+              />
+            }
+          />
+        </Routes>
+      </div>
+
+      {/* Footer */}
+      <Footer />
 
       <LoginModal
         isOpen={isLoginModalOpen}
@@ -250,14 +303,49 @@ const App = () => {
         wishlistItems={wishlistItems}
       />
 
-      <ScrollToButton />
+      <ShoppingCart
+        isOpen={isCartOpen}
+        onClose={closeCart}
+        cartItems={cartItems}
+        updateQuantity={updateQuantity}
+        removeFromCart={removeFromCart}
+        addToWishlist={addToWishlist}
+        onCheckout={handleCheckout}
+      />
+
+      <ScrollTopButton />
     </Router>
   );
 };
 
 function ProductDetailWrapper({ addToCart, toggleWishlist, wishlistItems }) {
   const { id } = useParams();
-  const product = products.find((p) => p.id === parseInt(id, 10));
+  const { product: rawProduct, loading, error } = useProduct(parseInt(id, 10));
+  const product = transformProduct(rawProduct);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-red-600"></div>
+      </div>
+    );
+  }
+
+  if (error || !product) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <h2 className="text-2xl font-bold text-gray-800 mb-2">
+            Không tìm thấy sản phẩm
+          </h2>
+          <p className="text-gray-600">
+            Sản phẩm bạn tìm kiếm không tồn tại hoặc đã bị xóa.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <ProductDetailPage
       product={product}

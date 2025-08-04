@@ -7,7 +7,7 @@ import {
   Instagram,
   Youtube,
 } from "lucide-react";
-import { footerLinks, contactInfo } from "../constants/mockData";
+import { footerLinks, contactInfo } from "../constants/appConstants";
 
 const Footer = () => {
   return (
