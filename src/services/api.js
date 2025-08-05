@@ -4,6 +4,10 @@ import config from "../config/index.js";
 
 const { API_BASE_URL, API_TIMEOUT } = config;
 
+console.log("🔧 API Configuration Debug:");
+console.log("📍 API_BASE_URL:", API_BASE_URL);
+console.log("⏱️ API_TIMEOUT:", API_TIMEOUT);
+
 // Create axios instance
 const axiosInstance = axios.create({
   baseURL: API_BASE_URL,

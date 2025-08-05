@@ -1,4 +1,5 @@
 import React from "react";
+import { useNavigate } from "react-router-dom";
 import {
   User,
   Settings,
@@ -17,7 +18,14 @@ const UserMenu = ({
   setIsSignupModalOpen,
   handleLogout,
 }) => {
+  const navigate = useNavigate();
+
   if (!isOpen) return null;
+
+  const handleNavigateToProfile = () => {
+    onClose();
+    navigate("/profile");
+  };
 
   const handleLogin = () => {
     onClose();
@@ -56,7 +64,7 @@ const UserMenu = ({
           <div className="py-2">
             <button
               className="w-full px-4 py-3 flex items-center space-x-3 text-gray-700 hover:bg-gray-50 transition-colors"
-              onClick={onClose}
+              onClick={handleNavigateToProfile}
             >
               <User className="w-5 h-5" />
               <span>Thông tin cá nhân</span>

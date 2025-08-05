@@ -1,5 +1,6 @@
+// SignupModal.jsx - Updated with loading state
 import React from "react";
-import { X, User } from "lucide-react";
+import { X, User, Loader2 } from "lucide-react";
 
 const SignupModal = ({
   isOpen,
@@ -8,44 +9,71 @@ const SignupModal = ({
   setSignupForm,
   handleSignup,
   setIsLoginModalOpen,
+  isLoading = false,
 }) => {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl max-w-md w-full p-8 relative">
+    <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4 overflow-y-auto">
+      <div className="bg-white rounded-2xl max-w-md w-full p-8 relative my-8 max-h-[90vh] overflow-y-auto">
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"
+          disabled={isLoading}
+          className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 disabled:opacity-50"
         >
           <X className="w-6 h-6" />
         </button>
 
         <div className="text-center mb-8">
           <div className="w-16 h-16 bg-gradient-to-br from-blue-500 to-purple-500 rounded-full flex items-center justify-center mx-auto mb-4">
-            <User className="w-8 h-8 text-white" />
+            {isLoading ? (
+              <Loader2 className="w-8 h-8 text-white animate-spin" />
+            ) : (
+              <User className="w-8 h-8 text-white" />
+            )}
           </div>
           <h2 className="text-2xl font-bold text-gray-800">Đăng Ký</h2>
           <p className="text-gray-600 mt-2">
-            Tạo tài khoản để trải nghiệm tốt hơn
+            {isLoading
+              ? "Đang tạo tài khoản..."
+              : "Tạo tài khoản để trải nghiệm tốt hơn"}
           </p>
         </div>
 
         <form onSubmit={handleSignup} className="space-y-6">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Họ và tên
-            </label>
-            <input
-              type="text"
-              required
-              value={signupForm.name}
-              onChange={(e) =>
-                setSignupForm({ ...signupForm, name: e.target.value })
-              }
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              placeholder="Nguyễn Văn A"
-            />
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Họ
+              </label>
+              <input
+                type="text"
+                required
+                disabled={isLoading}
+                value={signupForm.firstName}
+                onChange={(e) =>
+                  setSignupForm({ ...signupForm, firstName: e.target.value })
+                }
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed"
+                placeholder="Nguyễn"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Tên
+              </label>
+              <input
+                type="text"
+                required
+                disabled={isLoading}
+                value={signupForm.lastName}
+                onChange={(e) =>
+                  setSignupForm({ ...signupForm, lastName: e.target.value })
+                }
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed"
+                placeholder="Văn A"
+              />
+            </div>
           </div>
 
           <div>
@@ -55,11 +83,12 @@ const SignupModal = ({
             <input
               type="email"
               required
+              disabled={isLoading}
               value={signupForm.email}
               onChange={(e) =>
                 setSignupForm({ ...signupForm, email: e.target.value })
               }
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed"
               placeholder="your@email.com"
             />
           </div>
@@ -71,11 +100,12 @@ const SignupModal = ({
             <input
               type="password"
               required
+              disabled={isLoading}
               value={signupForm.password}
               onChange={(e) =>
                 setSignupForm({ ...signupForm, password: e.target.value })
               }
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed"
               placeholder="••••••••"
             />
           </div>
@@ -87,6 +117,7 @@ const SignupModal = ({
             <input
               type="password"
               required
+              disabled={isLoading}
               value={signupForm.confirmPassword}
               onChange={(e) =>
                 setSignupForm({
@@ -94,20 +125,35 @@ const SignupModal = ({
                   confirmPassword: e.target.value,
                 })
               }
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed"
               placeholder="••••••••"
             />
           </div>
 
           <div className="flex items-start">
-            <input type="checkbox" required className="mr-2 mt-1" />
+            <input
+              type="checkbox"
+              required
+              className="mr-2 mt-1"
+              disabled={isLoading}
+            />
             <span className="text-sm text-gray-600">
               Tôi đồng ý với{" "}
-              <a href="#" className="text-blue-500 hover:text-blue-600">
+              <a
+                href="#"
+                className={`text-blue-500 hover:text-blue-600 ${
+                  isLoading ? "pointer-events-none opacity-50" : ""
+                }`}
+              >
                 Điều khoản sử dụng
               </a>{" "}
               và{" "}
-              <a href="#" className="text-blue-500 hover:text-blue-600">
+              <a
+                href="#"
+                className={`text-blue-500 hover:text-blue-600 ${
+                  isLoading ? "pointer-events-none opacity-50" : ""
+                }`}
+              >
                 Chính sách bảo mật
               </a>
             </span>
@@ -115,9 +161,17 @@ const SignupModal = ({
 
           <button
             type="submit"
-            className="w-full bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600 text-white py-3 rounded-lg font-semibold transition-all"
+            disabled={isLoading}
+            className="w-full bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600 text-white py-3 rounded-lg font-semibold transition-all disabled:bg-gray-400 disabled:cursor-not-allowed flex items-center justify-center space-x-2"
           >
-            Tạo Tài Khoản
+            {isLoading ? (
+              <>
+                <Loader2 className="w-5 h-5 animate-spin" />
+                <span>Đang tạo tài khoản...</span>
+              </>
+            ) : (
+              <span>Tạo Tài Khoản</span>
+            )}
           </button>
         </form>
 
@@ -126,10 +180,13 @@ const SignupModal = ({
             Đã có tài khoản?{" "}
             <button
               onClick={() => {
-                onClose();
-                setIsLoginModalOpen(true);
+                if (!isLoading) {
+                  onClose();
+                  setIsLoginModalOpen(true);
+                }
               }}
-              className="text-blue-500 hover:text-blue-600 font-medium"
+              disabled={isLoading}
+              className="text-blue-500 hover:text-blue-600 font-medium disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Đăng nhập
             </button>

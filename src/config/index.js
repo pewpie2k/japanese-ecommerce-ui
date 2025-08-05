@@ -1,11 +1,8 @@
 // Environment configuration
 export const config = {
-  // API Configuration - Use proxy in development, full URL in production
+  // API Configuration - All APIs use the same base URL
   API_BASE_URL:
-    import.meta.env.VITE_API_BASE_URL ||
-    (import.meta.env.MODE === "development"
-      ? "/api" // Use Vite proxy in development
-      : "http://localhost:5273/api"), // Direct URL in production
+    import.meta.env.VITE_API_BASE_URL || "http://localhost:5273/api", // All APIs under /api
   API_TIMEOUT: parseInt(import.meta.env.VITE_API_TIMEOUT) || 10000,
 
   // App Configuration

@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+// App.jsx - Updated with real authentication
+import React, { useState, useEffect } from "react";
 import "./styles/styles.css";
 import {
   BrowserRouter as Router,
@@ -8,7 +9,7 @@ import {
 } from "react-router-dom";
 import Header from "./components/Header/MainHeader";
 import { Footer } from "./components/Layout";
-import { Home, ProductsPage } from "./pages";
+import { Home, ProductsPage, UserProfile } from "./pages";
 import { LoginModal, SignupModal } from "./components/Auth";
 import { QuickViewProduct, ProductDetailPage } from "./components/Product";
 import { ScrollTopButton, NotificationBar } from "./components/Common";
@@ -16,6 +17,7 @@ import { ShoppingCart } from "./components/Cart";
 import { CartProvider } from "./contexts/CartContext";
 import { useCart, useProduct } from "./hooks";
 import { transformProduct } from "./utils/dataTransform";
+import { userService } from "./services";
 
 const App = () => {
   return (
@@ -39,7 +41,6 @@ const AppContent = () => {
 
   // UI States
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [viewMode, setViewMode] = useState("grid");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
@@ -48,29 +49,60 @@ const AppContent = () => {
   const [quickViewProduct, setQuickViewProduct] = useState(null);
   const [quickViewQuantity, setQuickViewQuantity] = useState(1);
 
+  // Auth States
+  const [user, setUser] = useState(null);
+  const [isAuthLoading, setIsAuthLoading] = useState(false);
+
   // Data States
   const [wishlistItems, setWishlistItems] = useState([]);
-  const [user, setUser] = useState(null);
   const [notifications, setNotifications] = useState([]);
   const [loginForm, setLoginForm] = useState({ email: "", password: "" });
   const [signupForm, setSignupForm] = useState({
-    name: "",
+    firstName: "",
+    lastName: "",
     email: "",
     password: "",
     confirmPassword: "",
   });
 
+  // Check for stored user data on app load
+  useEffect(() => {
+    const checkStoredUser = () => {
+      if (userService.isLoggedIn()) {
+        const storedUser = userService.getStoredUser();
+        if (storedUser) {
+          setUser({
+            id: storedUser.id,
+            name:
+              storedUser.fullName ||
+              `${storedUser.firstName} ${storedUser.lastName}`,
+            email: storedUser.email,
+            firstName: storedUser.firstName,
+            lastName: storedUser.lastName,
+            avatar:
+              storedUser.avatar ||
+              "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100&h=100&fit=crop&crop=face",
+            tier: storedUser.tier,
+            points: storedUser.points,
+            totalSpent: storedUser.totalSpent,
+          });
+        }
+      }
+    };
+
+    checkStoredUser();
+  }, []);
+
   // Add notification with duplicate prevention
   const addNotification = (type, title, message) => {
     const newNotification = {
-      id: Date.now() + Math.random(), // More unique ID
+      id: Date.now() + Math.random(),
       type,
       title,
       message,
     };
 
     setNotifications((prev) => {
-      // Check for recent duplicate notifications (same message within 1 second)
       const recentDuplicate = prev.find(
         (n) =>
           n.message === message &&
@@ -79,13 +111,12 @@ const AppContent = () => {
       );
 
       if (recentDuplicate) {
-        return prev; // Don't add duplicate
+        return prev;
       }
 
       return [...prev, newNotification];
     });
 
-    // Auto remove after 5 seconds
     setTimeout(() => {
       setNotifications((prev) =>
         prev.filter((n) => n.id !== newNotification.id)
@@ -143,6 +174,16 @@ const AppContent = () => {
 
   // Handle checkout
   const handleCheckout = () => {
+    if (!user) {
+      addNotification(
+        "warning",
+        "Cần đăng nhập",
+        "Vui lòng đăng nhập để tiếp tục thanh toán"
+      );
+      setIsLoginModalOpen(true);
+      return;
+    }
+
     addNotification(
       "info",
       "Chức năng đang phát triển",
@@ -151,53 +192,167 @@ const AppContent = () => {
     closeCart();
   };
 
-  // Handle login
-  const handleLogin = (e) => {
+  // Handle real login with API
+  const handleLogin = async (e) => {
     e.preventDefault();
+
     if (!loginForm.email || !loginForm.password) {
       addNotification("error", "Lỗi!", "Vui lòng điền đầy đủ thông tin");
       return;
     }
-    setUser({
-      name: "Nguyễn Văn A",
-      email: loginForm.email,
-      avatar:
-        "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100&h=100&fit=crop&crop=face",
-    });
-    setIsLoginModalOpen(false);
-    setLoginForm({ email: "", password: "" });
-    addNotification("success", "Chào mừng!", "Đăng nhập thành công");
+
+    setIsAuthLoading(true);
+
+    try {
+      const response = await userService.login({
+        email: loginForm.email,
+        password: loginForm.password,
+      });
+
+      if (response.success && response.user) {
+        // Set user data from API response
+        setUser({
+          id: response.user.id,
+          name:
+            response.user.fullName ||
+            `${response.user.firstName} ${response.user.lastName}`,
+          email: response.user.email,
+          firstName: response.user.firstName,
+          lastName: response.user.lastName,
+          avatar:
+            response.user.avatar ||
+            "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100&h=100&fit=crop&crop=face",
+          tier: response.user.tier,
+          points: response.user.points,
+          totalSpent: response.user.totalSpent,
+        });
+
+        setIsLoginModalOpen(false);
+        setLoginForm({ email: "", password: "" });
+        addNotification(
+          "success",
+          "Chào mừng!",
+          `Xin chào ${response.user.fullName || response.user.firstName}!`
+        );
+      } else {
+        addNotification(
+          "error",
+          "Đăng nhập thất bại",
+          response.message || "Thông tin đăng nhập không chính xác"
+        );
+      }
+    } catch (error) {
+      console.error("Login error:", error);
+      addNotification(
+        "error",
+        "Lỗi đăng nhập",
+        error.message || "Không thể kết nối đến server"
+      );
+    } finally {
+      setIsAuthLoading(false);
+    }
   };
 
-  // Handle signup
-  const handleSignup = (e) => {
+  // Handle real signup with API
+  const handleSignup = async (e) => {
     e.preventDefault();
-    if (!signupForm.name || !signupForm.email || !signupForm.password) {
+
+    if (
+      !signupForm.firstName ||
+      !signupForm.lastName ||
+      !signupForm.email ||
+      !signupForm.password
+    ) {
       addNotification("error", "Lỗi!", "Vui lòng điền đầy đủ thông tin");
       return;
     }
+
     if (signupForm.password !== signupForm.confirmPassword) {
       addNotification("error", "Lỗi!", "Mật khẩu không khớp");
       return;
     }
-    setUser({
-      name: signupForm.name,
-      email: signupForm.email,
-      avatar:
-        "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100&h=100&fit=crop&crop=face",
-    });
-    setIsSignupModalOpen(false);
-    setSignupForm({ name: "", email: "", password: "", confirmPassword: "" });
-    addNotification("success", "Chào mừng!", "Đăng ký thành công");
+
+    setIsAuthLoading(true);
+
+    try {
+      const response = await userService.register({
+        firstName: signupForm.firstName,
+        lastName: signupForm.lastName,
+        email: signupForm.email,
+        password: signupForm.password,
+        confirmPassword: signupForm.confirmPassword,
+      });
+
+      if (response.success && response.user) {
+        // Set user data from API response
+        setUser({
+          id: response.user.id,
+          name:
+            response.user.fullName ||
+            `${response.user.firstName} ${response.user.lastName}`,
+          email: response.user.email,
+          firstName: response.user.firstName,
+          lastName: response.user.lastName,
+          avatar:
+            response.user.avatar ||
+            "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100&h=100&fit=crop&crop=face",
+          tier: response.user.tier,
+          points: response.user.points,
+          totalSpent: response.user.totalSpent,
+        });
+
+        setIsSignupModalOpen(false);
+        setSignupForm({
+          firstName: "",
+          lastName: "",
+          email: "",
+          password: "",
+          confirmPassword: "",
+        });
+        addNotification(
+          "success",
+          "Chào mừng!",
+          `Tài khoản ${
+            response.user.fullName || response.user.firstName
+          } đã được tạo thành công!`
+        );
+      } else {
+        addNotification(
+          "error",
+          "Đăng ký thất bại",
+          response.message || "Không thể tạo tài khoản"
+        );
+      }
+    } catch (error) {
+      console.error("Signup error:", error);
+      addNotification(
+        "error",
+        "Lỗi đăng ký",
+        error.message || "Không thể kết nối đến server"
+      );
+    } finally {
+      setIsAuthLoading(false);
+    }
   };
 
   // Handle logout
-  const handleLogout = () => {
-    setUser(null);
-    setIsUserMenuOpen(false);
-    clearCart();
-    setWishlistItems([]);
-    addNotification("info", "Hẹn gặp lại!", "Đã đăng xuất thành công");
+  const handleLogout = async () => {
+    try {
+      await userService.logout();
+      setUser(null);
+      setIsUserMenuOpen(false);
+      clearCart();
+      setWishlistItems([]);
+      addNotification("info", "Hẹn gặp lại!", "Đã đăng xuất thành công");
+    } catch (error) {
+      console.error("Logout error:", error);
+      // Still log out locally even if API call fails
+      setUser(null);
+      setIsUserMenuOpen(false);
+      clearCart();
+      setWishlistItems([]);
+      addNotification("info", "Hẹn gặp lại!", "Đã đăng xuất thành công");
+    }
   };
 
   // Handle quick view
@@ -233,8 +388,6 @@ const AppContent = () => {
       />
 
       <div className="pt-0">
-        {" "}
-        {/* Remove padding since header is now sticky */}
         <Routes>
           <Route
             path="/"
@@ -270,10 +423,10 @@ const AppContent = () => {
               />
             }
           />
+          <Route path="/profile" element={<UserProfile />} />
         </Routes>
       </div>
 
-      {/* Footer */}
       <Footer />
 
       <LoginModal
@@ -283,6 +436,7 @@ const AppContent = () => {
         setLoginForm={setLoginForm}
         handleLogin={handleLogin}
         setIsSignupModalOpen={setIsSignupModalOpen}
+        isLoading={isAuthLoading}
       />
       <SignupModal
         isOpen={isSignupModalOpen}
@@ -291,6 +445,7 @@ const AppContent = () => {
         setSignupForm={setSignupForm}
         handleSignup={handleSignup}
         setIsLoginModalOpen={setIsLoginModalOpen}
+        isLoading={isAuthLoading}
       />
       <QuickViewProduct
         isOpen={isQuickViewOpen}
