@@ -162,8 +162,19 @@ export const filterProductsByCategory = (products, categorySlug) => {
 
 // Get price formatting (keeping existing format)
 export const formatPrice = (price) => {
-  if (typeof price !== "number") return "0đ";
-  return price.toLocaleString("vi-VN") + "đ";
+  // Handle invalid inputs
+  if (price === null || price === undefined || isNaN(price)) {
+    return "0đ";
+  }
+
+  // Convert to number if it's a string
+  const numPrice = typeof price === "string" ? parseFloat(price) : price;
+
+  if (isNaN(numPrice)) {
+    return "0đ";
+  }
+
+  return numPrice.toLocaleString("vi-VN") + "đ";
 };
 
 // Get discount percentage

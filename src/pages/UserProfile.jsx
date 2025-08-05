@@ -22,7 +22,7 @@ import {
   Award,
   Star,
 } from "lucide-react";
-import { userService } from "../services";
+import { userService, addressService } from "../services";
 import AddressManager from "../components/Profile/AddressManager";
 import OrderHistory from "../components/Profile/OrderHistory_new";
 import WishlistTab from "../components/Profile/WishlistTab";
@@ -47,10 +47,16 @@ const UserProfile = () => {
 
   const fetchUserProfile = useCallback(async () => {
     try {
-      const response = await userService.getProfile();
-      if (response.success) {
+      const response = await userService.getCurrentUser();
+      if (response.success && response.user) {
         setUser(response.user);
         setEditForm(response.user);
+      } else {
+        addNotification(
+          "error",
+          "Lỗi",
+          response.message || "Không thể tải thông tin cá nhân"
+        );
       }
     } catch (error) {
       console.error("Error fetching user profile:", error);
@@ -62,11 +68,13 @@ const UserProfile = () => {
 
   const fetchUserActivities = useCallback(async () => {
     try {
-      // This would be an API call to get user activities
-      // const response = await userService.getActivities();
-      // setUserActivities(response.data);
-
-      // Mock data for now
+      const response = await userService.getUserActivities();
+      if (response.success) {
+        setUserActivities(response.activities || []);
+      }
+    } catch (error) {
+      console.error("Error fetching activities:", error);
+      // Keep mock data as fallback
       setUserActivities([
         {
           id: 1,
@@ -83,8 +91,6 @@ const UserProfile = () => {
           createdAt: new Date(Date.now() - 86400000).toISOString(),
         },
       ]);
-    } catch (error) {
-      console.error("Error fetching activities:", error);
     }
   }, []);
 
@@ -109,13 +115,19 @@ const UserProfile = () => {
   const handleEditProfile = async () => {
     try {
       const response = await userService.updateProfile(editForm);
-      if (response.success) {
+      if (response.success && response.user) {
         setUser(response.user);
         setIsEditing(false);
         addNotification(
           "success",
           "Thành công",
-          "Cập nhật thông tin thành công"
+          response.message || "Cập nhật thông tin thành công"
+        );
+      } else {
+        addNotification(
+          "error",
+          "Lỗi",
+          response.message || "Không thể cập nhật thông tin"
         );
       }
     } catch (error) {
@@ -238,7 +250,7 @@ const UserProfile = () => {
 
               {/* User Info */}
               <div className="flex-1">
-                <h1 className="text-2xl font-bold text-gray-900">
+                <h1 className="text-2xl font-bold ">
                   {user?.firstName} {user?.lastName}
                 </h1>
                 <p className="text-gray-600">{user?.email}</p>
@@ -410,7 +422,8 @@ const ProfileTab = ({
               onChange={(e) =>
                 setEditForm({ ...editForm, firstName: e.target.value })
               }
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
+              className="w-full px-3 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 focus:bg-white placeholder-gray-500"
+              placeholder="Nhập họ của bạn"
             />
           ) : (
             <p className="text-gray-900">
@@ -430,7 +443,8 @@ const ProfileTab = ({
               onChange={(e) =>
                 setEditForm({ ...editForm, lastName: e.target.value })
               }
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
+              className="w-full px-3 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 focus:bg-white placeholder-gray-500"
+              placeholder="Nhập tên của bạn"
             />
           ) : (
             <p className="text-gray-900">{user?.lastName || "Chưa cập nhật"}</p>
@@ -461,7 +475,8 @@ const ProfileTab = ({
               onChange={(e) =>
                 setEditForm({ ...editForm, phoneNumber: e.target.value })
               }
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
+              className="w-full px-3 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 focus:bg-white placeholder-gray-500"
+              placeholder="Nhập số điện thoại"
             />
           ) : (
             <div className="flex items-center space-x-2">
@@ -496,7 +511,7 @@ const ProfileTab = ({
               onChange={(e) =>
                 setEditForm({ ...editForm, dateOfBirth: e.target.value })
               }
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
+              className="w-full px-3 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 focus:bg-white"
             />
           ) : (
             <div className="flex items-center space-x-2">
@@ -520,12 +535,20 @@ const ProfileTab = ({
               onChange={(e) =>
                 setEditForm({ ...editForm, gender: e.target.value })
               }
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
+              className="w-full px-3 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 focus:bg-white"
             >
-              <option value="">Chọn giới tính</option>
-              <option value="Male">Nam</option>
-              <option value="Female">Nữ</option>
-              <option value="Other">Khác</option>
+              <option value="" className="text-gray-500">
+                Chọn giới tính
+              </option>
+              <option value="Male" className="text-gray-900">
+                Nam
+              </option>
+              <option value="Female" className="text-gray-900">
+                Nữ
+              </option>
+              <option value="Other" className="text-gray-900">
+                Khác
+              </option>
             </select>
           ) : (
             <p className="text-gray-900">
@@ -550,11 +573,17 @@ const ProfileTab = ({
               onChange={(e) =>
                 setEditForm({ ...editForm, preferredLanguage: e.target.value })
               }
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
+              className="w-full px-3 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 focus:bg-white"
             >
-              <option value="vi">Tiếng Việt</option>
-              <option value="en">English</option>
-              <option value="ja">日本語</option>
+              <option value="vi" className="text-gray-900">
+                Tiếng Việt
+              </option>
+              <option value="en" className="text-gray-900">
+                English
+              </option>
+              <option value="ja" className="text-gray-900">
+                日本語
+              </option>
             </select>
           ) : (
             <div className="flex items-center space-x-2">
@@ -582,11 +611,17 @@ const ProfileTab = ({
               onChange={(e) =>
                 setEditForm({ ...editForm, preferredCurrency: e.target.value })
               }
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
+              className="w-full px-3 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 focus:bg-white"
             >
-              <option value="VND">VND - Việt Nam Đồng</option>
-              <option value="USD">USD - US Dollar</option>
-              <option value="JPY">JPY - Japanese Yen</option>
+              <option value="VND" className="text-gray-900">
+                VND - Việt Nam Đồng
+              </option>
+              <option value="USD" className="text-gray-900">
+                USD - US Dollar
+              </option>
+              <option value="JPY" className="text-gray-900">
+                JPY - Japanese Yen
+              </option>
             </select>
           ) : (
             <p className="text-gray-900">{user?.preferredCurrency || "VND"}</p>
@@ -667,7 +702,8 @@ const SecurityTab = ({
                   currentPassword: e.target.value,
                 })
               }
-              className="w-full px-3 py-2 pr-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
+              className="w-full px-3 py-2 pr-10 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 focus:bg-white placeholder-gray-500"
+              placeholder="Nhập mật khẩu hiện tại"
               required
             />
             <button
@@ -703,7 +739,8 @@ const SecurityTab = ({
                   newPassword: e.target.value,
                 })
               }
-              className="w-full px-3 py-2 pr-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
+              className="w-full px-3 py-2 pr-10 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 focus:bg-white placeholder-gray-500"
+              placeholder="Nhập mật khẩu mới"
               required
             />
             <button
@@ -739,7 +776,8 @@ const SecurityTab = ({
                   confirmPassword: e.target.value,
                 })
               }
-              className="w-full px-3 py-2 pr-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
+              className="w-full px-3 py-2 pr-10 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 focus:bg-white placeholder-gray-500"
+              placeholder="Nhập lại mật khẩu mới"
               required
             />
             <button

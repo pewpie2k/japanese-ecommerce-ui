@@ -89,7 +89,7 @@ const ProductCard = ({
           {/* Product Info */}
           <div className="flex-1 ml-4 flex flex-col justify-between">
             <div>
-              <h3 className="text-lg font-semibold text-gray-800 mb-2 line-clamp-2 group-hover:text-red-600 transition-colors">
+              <h3 className="text-xl font-semibold text-gray-800 mb-2 line-clamp-2 group-hover:text-red-600 transition-colors">
                 {product.name}
               </h3>
 
@@ -251,7 +251,7 @@ const ProductCard = ({
       <div className="p-4 flex flex-col flex-1 justify-between">
         {/* Product Name - Fixed height */}
         <div className="mb-3">
-          <h3 className="font-semibold text-gray-800 line-clamp-2 group-hover:text-red-600 transition-colors min-h-[3rem] text-sm leading-6">
+          <h3 className="text-lg font-semibold text-gray-800 line-clamp-2 group-hover:text-red-600 transition-colors min-h-[3rem] text-sm leading-6">
             {product.name}
           </h3>
         </div>

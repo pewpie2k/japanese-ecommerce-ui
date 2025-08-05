@@ -35,17 +35,21 @@ axiosInstance.interceptors.request.use(
 // Response interceptor
 axiosInstance.interceptors.response.use(
   (response) => {
-    // Check if API response has success field
-    if (response.data && response.data.success === false) {
-      throw new Error(response.data.message || "API request failed");
-    }
+    console.log("🔄 API Response interceptor:", response.data);
+
+    // Return the entire response data structure
+    // Backend returns: { success: true, message: "...", data: {...}, errors: [], timestamp: "..." }
     return response.data;
   },
   (error) => {
+    console.error("❌ API Response error interceptor:", error);
+
     if (error.response) {
       // Server responded with error status
+      const errorData = error.response.data;
       const errorMessage =
-        error.response.data?.message ||
+        errorData?.message ||
+        errorData?.errors?.[0] ||
         error.response.statusText ||
         `HTTP ${error.response.status}`;
       throw new Error(errorMessage);

@@ -15,9 +15,10 @@ import { QuickViewProduct, ProductDetailPage } from "./components/Product";
 import { ScrollTopButton, NotificationBar } from "./components/Common";
 import { ShoppingCart } from "./components/Cart";
 import { CartProvider } from "./contexts/CartContext";
-import { useCart, useProduct } from "./hooks";
+import { useCart, useWishlist, useProduct } from "./hooks";
 import { transformProduct } from "./utils/dataTransform";
 import { userService } from "./services";
+import ApiTestComponent from "./components/Debug/ApiTestComponent";
 
 const App = () => {
   return (
@@ -31,13 +32,26 @@ const AppContent = () => {
   const {
     cartItems,
     isCartOpen,
+    loading: cartLoading,
+    error: cartError,
     addToCart: addToCartContext,
     removeFromCart,
     updateQuantity,
     clearCart,
     openCart,
     closeCart,
+    applyCoupon,
+    removeCoupon,
   } = useCart();
+
+  const {
+    wishlistItems,
+    loading: wishlistLoading,
+    addToWishlist,
+    removeFromWishlist,
+    toggleWishlist,
+    isInWishlist,
+  } = useWishlist();
 
   // UI States
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -54,7 +68,6 @@ const AppContent = () => {
   const [isAuthLoading, setIsAuthLoading] = useState(false);
 
   // Data States
-  const [wishlistItems, setWishlistItems] = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [loginForm, setLoginForm] = useState({ email: "", password: "" });
   const [signupForm, setSignupForm] = useState({
@@ -137,39 +150,6 @@ const AppContent = () => {
       "Thành công!",
       `Đã thêm ${product.name} vào giỏ hàng`
     );
-  };
-
-  // Toggle wishlist
-  const toggleWishlist = (productId) => {
-    setWishlistItems((prev) => {
-      if (prev.includes(productId)) {
-        addNotification(
-          "info",
-          "Đã xóa!",
-          `Đã xóa sản phẩm khỏi danh sách yêu thích`
-        );
-        return prev.filter((id) => id !== productId);
-      } else {
-        addNotification(
-          "success",
-          "Đã thêm!",
-          `Đã thêm sản phẩm vào danh sách yêu thích`
-        );
-        return [...prev, productId];
-      }
-    });
-  };
-
-  // Add to wishlist from cart
-  const addToWishlist = (productId) => {
-    if (!wishlistItems.includes(productId)) {
-      setWishlistItems((prev) => [...prev, productId]);
-      addNotification(
-        "success",
-        "Đã thêm!",
-        "Đã chuyển sản phẩm vào danh sách yêu thích"
-      );
-    }
   };
 
   // Handle checkout
@@ -342,7 +322,6 @@ const AppContent = () => {
       setUser(null);
       setIsUserMenuOpen(false);
       clearCart();
-      setWishlistItems([]);
       addNotification("info", "Hẹn gặp lại!", "Đã đăng xuất thành công");
     } catch (error) {
       console.error("Logout error:", error);
@@ -350,7 +329,6 @@ const AppContent = () => {
       setUser(null);
       setIsUserMenuOpen(false);
       clearCart();
-      setWishlistItems([]);
       addNotification("info", "Hẹn gặp lại!", "Đã đăng xuất thành công");
     }
   };
@@ -424,6 +402,7 @@ const AppContent = () => {
             }
           />
           <Route path="/profile" element={<UserProfile />} />
+          <Route path="/debug/api" element={<ApiTestComponent />} />
         </Routes>
       </div>
 
@@ -466,6 +445,10 @@ const AppContent = () => {
         removeFromCart={removeFromCart}
         addToWishlist={addToWishlist}
         onCheckout={handleCheckout}
+        loading={cartLoading}
+        error={cartError}
+        applyCoupon={applyCoupon}
+        removeCoupon={removeCoupon}
       />
 
       <ScrollTopButton />

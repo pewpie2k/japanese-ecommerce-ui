@@ -1,7 +1,11 @@
 import React, { createContext, useReducer, useEffect, useState } from "react";
+import cartService from "../services/cartService.js";
 
 // Cart actions
 const CART_ACTIONS = {
+  SET_LOADING: "SET_LOADING",
+  SET_CART: "SET_CART",
+  SET_ERROR: "SET_ERROR",
   ADD_TO_CART: "ADD_TO_CART",
   REMOVE_FROM_CART: "REMOVE_FROM_CART",
   UPDATE_QUANTITY: "UPDATE_QUANTITY",
@@ -12,6 +16,29 @@ const CART_ACTIONS = {
 // Cart reducer
 const cartReducer = (state, action) => {
   switch (action.type) {
+    case CART_ACTIONS.SET_LOADING:
+      return {
+        ...state,
+        loading: action.payload,
+      };
+
+    case CART_ACTIONS.SET_ERROR:
+      return {
+        ...state,
+        error: action.payload,
+        loading: false,
+      };
+
+    case CART_ACTIONS.SET_CART:
+      return {
+        ...state,
+        items: action.payload.items || [],
+        totalAmount: action.payload.totalAmount || 0,
+        totalItems: action.payload.totalItems || 0,
+        loading: false,
+        error: null,
+      };
+
     case CART_ACTIONS.ADD_TO_CART: {
       const { product, quantity = 1 } = action.payload;
       const existingItem = state.items.find((item) => item.id === product.id);
@@ -61,6 +88,8 @@ const cartReducer = (state, action) => {
       return {
         ...state,
         items: [],
+        totalAmount: 0,
+        totalItems: 0,
       };
 
     case CART_ACTIONS.LOAD_CART:
@@ -77,6 +106,10 @@ const cartReducer = (state, action) => {
 // Initial state
 const initialState = {
   items: [],
+  totalAmount: 0,
+  totalItems: 0,
+  loading: false,
+  error: null,
   isOpen: false,
 };
 
@@ -88,52 +121,190 @@ export const CartProvider = ({ children }) => {
   const [state, dispatch] = useReducer(cartReducer, initialState);
   const [isOpen, setIsOpen] = useState(false);
 
-  // Load cart from localStorage on mount
+  // Load cart from API on mount
   useEffect(() => {
-    try {
-      const savedCart = localStorage.getItem("cart");
-      if (savedCart) {
-        const cartData = JSON.parse(savedCart);
-        dispatch({ type: CART_ACTIONS.LOAD_CART, payload: cartData });
-      }
-    } catch (error) {
-      console.error("Error loading cart from localStorage:", error);
-    }
+    loadCart();
   }, []);
 
-  // Save cart to localStorage whenever it changes
-  useEffect(() => {
+  const loadCart = async () => {
     try {
-      localStorage.setItem("cart", JSON.stringify(state.items));
+      dispatch({ type: CART_ACTIONS.SET_LOADING, payload: true });
+
+      const response = await cartService.getCart();
+      console.log("🛒 CartContext.loadCart: API response:", response);
+
+      if (response.success) {
+        console.log("🛒 Cart items from API:", response.items);
+        dispatch({
+          type: CART_ACTIONS.SET_CART,
+          payload: {
+            items: response.items || [],
+            totalAmount: response.totalAmount || 0,
+            totalItems: response.totalItems || 0,
+          },
+        });
+      } else {
+        dispatch({ type: CART_ACTIONS.SET_ERROR, payload: response.message });
+      }
     } catch (error) {
-      console.error("Error saving cart to localStorage:", error);
+      console.error("Error loading cart:", error);
+      dispatch({
+        type: CART_ACTIONS.SET_ERROR,
+        payload: "Không thể tải giỏ hàng",
+      });
     }
-  }, [state.items]);
-
-  // Cart actions
-  const addToCart = (product, quantity = 1) => {
-    dispatch({
-      type: CART_ACTIONS.ADD_TO_CART,
-      payload: { product, quantity },
-    });
   };
 
-  const removeFromCart = (productId) => {
-    dispatch({
-      type: CART_ACTIONS.REMOVE_FROM_CART,
-      payload: productId,
-    });
+  // Cart actions with API calls
+  const addToCart = async (product, quantity = 1) => {
+    try {
+      dispatch({ type: CART_ACTIONS.SET_LOADING, payload: true });
+
+      const response = await cartService.addToCart({
+        productId: product.id,
+        quantity: quantity,
+        variantId: product.variantId || null,
+      });
+
+      if (response.success) {
+        // Reload cart to get updated data from server
+        await loadCart();
+        return { success: true, message: "Thêm vào giỏ hàng thành công" };
+      } else {
+        dispatch({ type: CART_ACTIONS.SET_ERROR, payload: response.message });
+        return { success: false, message: response.message };
+      }
+    } catch (error) {
+      console.error("Error adding to cart:", error);
+      dispatch({
+        type: CART_ACTIONS.SET_ERROR,
+        payload: "Không thể thêm vào giỏ hàng",
+      });
+      return { success: false, message: "Không thể thêm vào giỏ hàng" };
+    }
   };
 
-  const updateQuantity = (productId, quantity) => {
-    dispatch({
-      type: CART_ACTIONS.UPDATE_QUANTITY,
-      payload: { id: productId, quantity },
-    });
+  const removeFromCart = async (productId) => {
+    try {
+      dispatch({ type: CART_ACTIONS.SET_LOADING, payload: true });
+
+      const response = await cartService.removeFromCart(productId);
+
+      if (response.success) {
+        await loadCart();
+        return { success: true, message: "Xóa khỏi giỏ hàng thành công" };
+      } else {
+        dispatch({ type: CART_ACTIONS.SET_ERROR, payload: response.message });
+        return { success: false, message: response.message };
+      }
+    } catch (error) {
+      console.error("Error removing from cart:", error);
+      dispatch({
+        type: CART_ACTIONS.SET_ERROR,
+        payload: "Không thể xóa khỏi giỏ hàng",
+      });
+      return { success: false, message: "Không thể xóa khỏi giỏ hàng" };
+    }
   };
 
-  const clearCart = () => {
-    dispatch({ type: CART_ACTIONS.CLEAR_CART });
+  const updateQuantity = async (productId, quantity) => {
+    try {
+      dispatch({ type: CART_ACTIONS.SET_LOADING, payload: true });
+
+      if (quantity <= 0) {
+        return await removeFromCart(productId);
+      }
+
+      const response = await cartService.updateCartItem(productId, quantity);
+
+      if (response.success) {
+        await loadCart();
+        return { success: true, message: "Cập nhật số lượng thành công" };
+      } else {
+        dispatch({ type: CART_ACTIONS.SET_ERROR, payload: response.message });
+        return { success: false, message: response.message };
+      }
+    } catch (error) {
+      console.error("Error updating cart item:", error);
+      dispatch({
+        type: CART_ACTIONS.SET_ERROR,
+        payload: "Không thể cập nhật số lượng",
+      });
+      return { success: false, message: "Không thể cập nhật số lượng" };
+    }
+  };
+
+  const clearCart = async () => {
+    try {
+      dispatch({ type: CART_ACTIONS.SET_LOADING, payload: true });
+
+      const response = await cartService.clearCart();
+
+      if (response.success) {
+        dispatch({ type: CART_ACTIONS.CLEAR_CART });
+        return { success: true, message: "Xóa toàn bộ giỏ hàng thành công" };
+      } else {
+        dispatch({ type: CART_ACTIONS.SET_ERROR, payload: response.message });
+        return { success: false, message: response.message };
+      }
+    } catch (error) {
+      console.error("Error clearing cart:", error);
+      dispatch({
+        type: CART_ACTIONS.SET_ERROR,
+        payload: "Không thể xóa giỏ hàng",
+      });
+      return { success: false, message: "Không thể xóa giỏ hàng" };
+    }
+  };
+
+  const applyCoupon = async (couponCode) => {
+    try {
+      dispatch({ type: CART_ACTIONS.SET_LOADING, payload: true });
+
+      const response = await cartService.applyCoupon(couponCode);
+
+      if (response.success) {
+        await loadCart(); // Reload to get updated totals
+        return {
+          success: true,
+          message: "Áp dụng mã giảm giá thành công",
+          discount: response.discount,
+        };
+      } else {
+        dispatch({ type: CART_ACTIONS.SET_ERROR, payload: response.message });
+        return { success: false, message: response.message };
+      }
+    } catch (error) {
+      console.error("Error applying coupon:", error);
+      dispatch({
+        type: CART_ACTIONS.SET_ERROR,
+        payload: "Không thể áp dụng mã giảm giá",
+      });
+      return { success: false, message: "Không thể áp dụng mã giảm giá" };
+    }
+  };
+
+  const removeCoupon = async () => {
+    try {
+      dispatch({ type: CART_ACTIONS.SET_LOADING, payload: true });
+
+      const response = await cartService.removeCoupon();
+
+      if (response.success) {
+        await loadCart();
+        return { success: true, message: "Xóa mã giảm giá thành công" };
+      } else {
+        dispatch({ type: CART_ACTIONS.SET_ERROR, payload: response.message });
+        return { success: false, message: response.message };
+      }
+    } catch (error) {
+      console.error("Error removing coupon:", error);
+      dispatch({
+        type: CART_ACTIONS.SET_ERROR,
+        payload: "Không thể xóa mã giảm giá",
+      });
+      return { success: false, message: "Không thể xóa mã giảm giá" };
+    }
   };
 
   const openCart = () => {
@@ -146,13 +317,16 @@ export const CartProvider = ({ children }) => {
 
   // Cart utilities
   const getCartItemCount = () => {
-    return state.items.reduce((total, item) => total + item.quantity, 0);
+    return (
+      state.totalItems ||
+      state.items.reduce((total, item) => total + item.quantity, 0)
+    );
   };
 
   const getCartTotal = () => {
-    return state.items.reduce(
-      (total, item) => total + item.price * item.quantity,
-      0
+    return (
+      state.totalAmount ||
+      state.items.reduce((total, item) => total + item.price * item.quantity, 0)
     );
   };
 
@@ -170,6 +344,10 @@ export const CartProvider = ({ children }) => {
     cartItems: state.items,
     cartItemCount: getCartItemCount(),
     cartTotal: getCartTotal(),
+    totalAmount: state.totalAmount,
+    totalItems: state.totalItems,
+    loading: state.loading,
+    error: state.error,
     isCartOpen: isOpen,
 
     // Actions
@@ -177,8 +355,11 @@ export const CartProvider = ({ children }) => {
     removeFromCart,
     updateQuantity,
     clearCart,
+    applyCoupon,
+    removeCoupon,
     openCart,
     closeCart,
+    loadCart,
 
     // Utilities
     isInCart,

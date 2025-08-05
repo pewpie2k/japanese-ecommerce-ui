@@ -3,6 +3,8 @@
 // API Base URL: http://localhost:5273/api
 // All authentication endpoints under /api/auth/*
 import apiClient from "./api.js";
+import cartService from "./cartService.js";
+import { wishlistService } from "./wishlistService.js";
 
 // User API Services
 export const userService = {
@@ -379,10 +381,83 @@ export const userService = {
   },
 
   updateProfile: async (userData) => {
-    // This would need to be implemented based on your backend API
-    // For now, just return the getCurrentUser data
-    console.log("Profile update requested:", userData);
-    return await userService.getCurrentUser();
+    try {
+      console.log(
+        "🔄 userService.updateProfile: Updating profile with:",
+        userData
+      );
+      const response = await apiClient.put("/user/profile", userData);
+      console.log("✅ userService.updateProfile: Success:", response);
+
+      // Update stored user data
+      if (response.data) {
+        localStorage.setItem("user_data", JSON.stringify(response.data));
+      }
+
+      return {
+        user: response.data || null,
+        success: response.success,
+        message: response.message || "Cập nhật thông tin thành công",
+      };
+    } catch (error) {
+      console.error("❌ userService.updateProfile: Error:", error);
+      throw error;
+    }
+  },
+
+  // Get user statistics
+  getUserStats: async () => {
+    try {
+      const response = await apiClient.get("/user/stats");
+      return {
+        stats: response.data || null,
+        success: response.success,
+        message: response.message,
+      };
+    } catch (error) {
+      console.error("❌ userService.getUserStats: Error:", error);
+      throw error;
+    }
+  },
+
+  // Get user activities/audit log
+  getUserActivities: async (params = {}) => {
+    try {
+      const response = await apiClient.get("/user/activities", {
+        page: params.page || 1,
+        pageSize: params.pageSize || 20,
+        ...params,
+      });
+      return {
+        activities: response.data || [],
+        pagination: response.pagination || {},
+        success: response.success,
+        message: response.message,
+      };
+    } catch (error) {
+      console.error("❌ userService.getUserActivities: Error:", error);
+      // Return mock data for now if API not implemented
+      return {
+        activities: [
+          {
+            id: 1,
+            activityType: "Login",
+            description: "Đăng nhập hệ thống",
+            ipAddress: "192.168.1.1",
+            createdAt: new Date().toISOString(),
+          },
+          {
+            id: 2,
+            activityType: "ChangePassword",
+            description: "Thay đổi mật khẩu",
+            ipAddress: "192.168.1.1",
+            createdAt: new Date(Date.now() - 86400000).toISOString(),
+          },
+        ],
+        success: true,
+        message: "Activities loaded (mock data)",
+      };
+    }
   },
 };
 
@@ -774,87 +849,9 @@ export const brandService = {
   },
 };
 
-// Wishlist API Services
-export const wishlistService = {
-  // Get user wishlist
-  getWishlist: async (params = {}) => {
-    try {
-      const response = await apiClient.get("/user/wishlist", {
-        page: params.page || 1,
-        pageSize: params.pageSize || 20,
-        ...params,
-      });
-
-      return {
-        items: response.data || [],
-        pagination: response.pagination || {},
-        totalCount: response.totalCount || 0,
-        success: response.success,
-        message: response.message,
-      };
-    } catch (error) {
-      console.error("❌ wishlistService.getWishlist: Error:", error);
-      throw error;
-    }
-  },
-
-  // Add to wishlist
-  addToWishlist: async (productId) => {
-    try {
-      const response = await apiClient.post("/user/wishlist", {
-        productId: productId,
-      });
-
-      return {
-        success: response.success,
-        message: response.message,
-      };
-    } catch (error) {
-      console.error(
-        `❌ wishlistService.addToWishlist: Error adding product ${productId}:`,
-        error
-      );
-      throw error;
-    }
-  },
-
-  // Remove from wishlist
-  removeFromWishlist: async (productId) => {
-    try {
-      const response = await apiClient.delete(`/user/wishlist/${productId}`);
-
-      return {
-        success: response.success,
-        message: response.message,
-      };
-    } catch (error) {
-      console.error(
-        `❌ wishlistService.removeFromWishlist: Error removing product ${productId}:`,
-        error
-      );
-      throw error;
-    }
-  },
-
-  // Check if product is in wishlist
-  isInWishlist: async (productId) => {
-    try {
-      const response = await apiClient.get(`/user/wishlist/${productId}`);
-
-      return {
-        isInWishlist: response.data?.isInWishlist || false,
-        success: response.success,
-        message: response.message,
-      };
-    } catch (error) {
-      console.error(
-        `❌ wishlistService.isInWishlist: Error checking product ${productId}:`,
-        error
-      );
-      return { isInWishlist: false, success: false };
-    }
-  },
-};
+// Re-export dedicated services
+export { default as cartService } from "./cartService.js";
+export { wishlistService } from "./wishlistService.js";
 
 // Order API Services
 export const orderService = {
@@ -1154,6 +1151,7 @@ export default {
   productService,
   categoryService,
   brandService,
+  cartService,
   wishlistService,
   orderService,
   addressService,

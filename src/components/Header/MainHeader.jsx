@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import WishlistModal from "../Wishlist/WishlistModal";
 import UserMenu from "../Auth/UserMenu";
-import { products } from "../../constants/appConstants";
+import { productService } from "../../services";
 
 function Header({
   cartItems = [],
@@ -42,10 +42,56 @@ function Header({
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [searchValue, setSearchValue] = useState("");
   const [showWishlist, setShowWishlist] = useState(false);
+  const [searchSuggestions, setSearchSuggestions] = useState([]);
+  const [isSearching, setIsSearching] = useState(false);
 
   // Refs for smooth scroll handling
   const lastScrollY = useRef(0);
   const isScrolling = useRef(false);
+  const searchTimeoutRef = useRef(null);
+
+  // Handle search input with debounce
+  const handleSearchChange = useCallback(async (value) => {
+    setSearchValue(value);
+
+    if (searchTimeoutRef.current) {
+      clearTimeout(searchTimeoutRef.current);
+    }
+
+    if (value.trim().length >= 2) {
+      setIsSearching(true);
+
+      searchTimeoutRef.current = setTimeout(async () => {
+        try {
+          const response = await productService.searchProducts(value.trim(), {
+            pageSize: 5, // Limit suggestions
+          });
+          setSearchSuggestions(response.products || []);
+        } catch (error) {
+          console.error("Search error:", error);
+          setSearchSuggestions([]);
+        } finally {
+          setIsSearching(false);
+        }
+      }, 300);
+    } else {
+      setSearchSuggestions([]);
+      setIsSearching(false);
+    }
+  }, []);
+
+  // Handle search submit
+  const handleSearchSubmit = useCallback(
+    (e) => {
+      e.preventDefault();
+      if (searchValue.trim()) {
+        navigate(`/products?search=${encodeURIComponent(searchValue.trim())}`);
+        setIsSearchFocused(false);
+        setSearchSuggestions([]);
+      }
+    },
+    [searchValue, navigate]
+  );
 
   // Optimized scroll handler with requestAnimationFrame
   const handleScroll = useCallback(() => {
@@ -203,23 +249,33 @@ function Header({
                     type="text"
                     placeholder="Tìm kiếm sản phẩm..."
                     value={searchValue}
-                    onChange={(e) => setSearchValue(e.target.value)}
+                    onChange={(e) => handleSearchChange(e.target.value)}
                     onFocus={() => setIsSearchFocused(true)}
-                    onBlur={() => setIsSearchFocused(false)}
-                    className={`w-full border border-gray-300 rounded-full transition-all duration-300 ease-out
-                      focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent
-                      hover:border-gray-400 focus:shadow-lg ${
-                        isScrolled
-                          ? "py-2 px-4 pl-10 text-sm"
-                          : "py-3 px-4 pl-12 text-base"
-                      }`}
+                    onBlur={() => {
+                      // Delay hiding suggestions to allow clicks
+                      setTimeout(() => setIsSearchFocused(false), 200);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        handleSearchSubmit(e);
+                      }
+                    }}
+                    className={`w-full bg-white text-gray-900 placeholder-gray-500 border border-gray-300 rounded-full transition-all duration-300 ease-out
+                    focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500 focus:bg-white
+                    hover:border-gray-400 focus:shadow-lg shadow-sm ${
+                      isScrolled
+                        ? "py-2 px-4 pl-10 text-sm"
+                        : "py-3 px-4 pl-12 text-base"
+                    }`}
                   />
+
                   <Search
                     size={isScrolled ? 16 : 20}
-                    className={`absolute top-1/2 transform -translate-y-1/2 text-gray-400 transition-all duration-300 ease-out ${
+                    className={`absolute top-1/2 transform -translate-y-1/2 transition-all duration-300 ease-out ${
                       isScrolled ? "left-3" : "left-4"
-                    } ${isSearchFocused ? "text-red-500" : "text-gray-400"}`}
+                    } ${isSearchFocused ? "text-red-500" : "text-gray-600"}`}
                   />
+
                   {searchValue && (
                     <button
                       onClick={() => setSearchValue("")}
@@ -344,7 +400,6 @@ function Header({
         isOpen={showWishlist}
         onClose={() => setShowWishlist(false)}
         wishlistItems={wishlistItems}
-        products={products}
         addToCart={addToCart}
         removeFromWishlist={toggleWishlist}
         onQuickView={onQuickView}
