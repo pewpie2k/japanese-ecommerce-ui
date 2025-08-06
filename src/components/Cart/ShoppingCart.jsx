@@ -269,6 +269,9 @@ const ShoppingCart = ({ isOpen, onClose, className = "" }) => {
             <>
               <div className="flex-1 overflow-y-auto p-4 space-y-4">
                 {cart.items.map((item) => {
+                  // Debug: Log item data to console
+                  console.log("Cart item data:", item);
+                  
                   // Handle different data structures from API
                   // Backend returns: productName, productImage, etc. directly on item
                   const productName =
@@ -315,17 +318,24 @@ const ShoppingCart = ({ isOpen, onClose, className = "" }) => {
 
                         {/* Custom options */}
                         {item.customOptions &&
+                          typeof item.customOptions === 'object' &&
                           Object.keys(item.customOptions).length > 0 && (
                             <div className="mt-1 space-x-2">
                               {Object.entries(item.customOptions).map(
-                                ([key, value]) => (
-                                  <span
-                                    key={key}
-                                    className="text-xs bg-gray-200 px-2 py-1 rounded"
-                                  >
-                                    {key}: {String(value)}
-                                  </span>
-                                )
+                                ([key, value]) => {
+                                  // Only render if value is not an object or array
+                                  if (typeof value === 'object' || value === null || value === undefined) {
+                                    return null;
+                                  }
+                                  return (
+                                    <span
+                                      key={key}
+                                      className="text-xs bg-gray-200 px-2 py-1 rounded"
+                                    >
+                                      {key}: {String(value)}
+                                    </span>
+                                  );
+                                }
                               )}
                             </div>
                           )}
@@ -398,7 +408,7 @@ const ShoppingCart = ({ isOpen, onClose, className = "" }) => {
                 <div className="space-y-2">
                   <div className="flex justify-between text-sm">
                     <span>Tạm tính:</span>
-                    <span>{formatPrice(cart.total)}</span>
+                    <span>{formatPrice(cart.total || cart.items.reduce((total, item) => total + (item.totalPrice || item.unitPrice * item.quantity), 0))}</span>
                   </div>
 
                   {cart.coupon && (
@@ -413,7 +423,7 @@ const ShoppingCart = ({ isOpen, onClose, className = "" }) => {
                   <div className="flex justify-between text-lg font-semibold border-t pt-2">
                     <span>Tổng cộng:</span>
                     <span className="text-red-600">
-                      {formatPrice(cart.totalAmount)}
+                      {formatPrice(cart.totalAmount || cart.items.reduce((total, item) => total + (item.totalPrice || item.unitPrice * item.quantity), 0))}
                     </span>
                   </div>
                 </div>

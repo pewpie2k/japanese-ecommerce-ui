@@ -19,10 +19,21 @@ import { useCart, useWishlist, useProduct } from "./hooks";
 import { transformProduct } from "./utils/dataTransform";
 import { userService } from "./services";
 
+// Import Admin Router
+import AdminRouter from "./admin/AdminRouter";
+
 const App = () => {
   return (
     <CartProvider>
-      <AppContent />
+      <Router>
+        <Routes>
+          {/* Admin Routes */}
+          <Route path="/admin/*" element={<AdminRouter />} />
+
+          {/* Customer Routes */}
+          <Route path="/*" element={<AppContent />} />
+        </Routes>
+      </Router>
     </CartProvider>
   );
 };
@@ -40,12 +51,15 @@ const AppContent = () => {
     useWishlist();
 
   // Debug wishlist data
-  console.log("🔍 App.jsx wishlist debug:", {
-    wishlistItems,
-    wishlistCount,
-    toggleWishlist: typeof toggleWishlist,
-    isInWishlist: typeof isInWishlist,
-  });
+  // Debug information (reduced for performance)
+  if (import.meta.env.DEV && Math.random() < 0.05) {
+    console.log("🔍 App.jsx wishlist debug:", {
+      wishlistItems: wishlistItems.length,
+      wishlistCount,
+      toggleWishlist: typeof toggleWishlist,
+      isInWishlist: typeof isInWishlist,
+    });
+  }
 
   // UI States
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -139,9 +153,12 @@ const AppContent = () => {
   // Enhanced add to cart with notifications
   const addToCart = async (product) => {
     try {
-      console.log("🛒 App.addToCart called with:", product);
+      // Log only important info
+      if (import.meta.env.DEV) {
+        console.log("🛒 App.addToCart:", product.name);
+      }
+
       const result = await addToCartContext(product);
-      console.log("🛒 App.addToCart result:", result);
 
       if (result && result.success) {
         addNotification(
@@ -357,7 +374,7 @@ const AppContent = () => {
   };
 
   return (
-    <Router>
+    <>
       <NotificationBar
         notifications={notifications}
         onClose={removeNotification}
@@ -459,10 +476,14 @@ const AppContent = () => {
         isInWishlist={isInWishlist}
       />
 
-      <ShoppingCart isOpen={isCartOpen} onClose={closeCart} />
+      <ShoppingCart
+        isOpen={isCartOpen}
+        onClose={closeCart}
+        onCheckout={handleCheckout}
+      />
 
       <ScrollTopButton />
-    </Router>
+    </>
   );
 };
 
@@ -505,6 +526,7 @@ function ProductDetailWrapper({
       addToCart={addToCart}
       toggleWishlist={toggleWishlist}
       wishlistItems={wishlistItems}
+      isInWishlist={isInWishlist}
     />
   );
 }

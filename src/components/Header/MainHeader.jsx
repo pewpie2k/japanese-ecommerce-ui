@@ -40,12 +40,14 @@ function Header({
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Debug props
-  console.log("🔍 MainHeader wishlist debug:", {
-    wishlistItems: wishlistItems?.length || 0,
-    wishlistCount,
-    cartItems: cartItems?.length || 0,
-  });
+  // Debug props (reduced frequency)
+  if (import.meta.env.DEV && Math.random() < 0.02) {
+    console.log("🔍 MainHeader wishlist debug:", {
+      wishlistItems: wishlistItems?.length || 0,
+      wishlistCount,
+      cartItems: cartItems?.length || 0,
+    });
+  }
   const [isScrolled, setIsScrolled] = useState(false);
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [searchValue, setSearchValue] = useState("");

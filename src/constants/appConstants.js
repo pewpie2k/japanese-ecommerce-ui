@@ -956,7 +956,7 @@ export const heroSlides = [
   {
     id: 2,
     image:
-      "https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=1200&h=600&fit=crop",
+      "https://images.unsplash.com/photo-1611143669185-af224c5e3252?q=80&w=1932&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
     title: "Đồ Ăn Nhật Bản Cao Cấp",
     subtitle: "Trải nghiệm hương vị đích thực Nhật Bản",
     cta: "Khám Phá",
@@ -966,7 +966,7 @@ export const heroSlides = [
   {
     id: 3,
     image:
-      "https://images.unsplash.com/photo-1578662015955-e9b5b11c5b74?w=1200&h=600&fit=crop",
+      "https://images.unsplash.com/photo-1740679953649-2b30f3fa0314?q=80&w=1170&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
     title: "Đồ Dùng Gia Đình Nhật",
     subtitle: "Chất lượng vượt trội, thiết kế tinh tế",
     cta: "Xem Thêm",
@@ -1195,7 +1195,7 @@ export const footerLinks = {
 // Contact information
 export const contactInfo = {
   company: "Nihon Store Vietnam",
-  address: "123 Đường Nguyễn Du, Phường Bến Nghé, Quận 1, TP.HCM",
+  address: "Tầng KT tòa Ct1A Mễ Trì Plaza, Nam Từ Liêm, Hà Nội",
   phone: "1900-1234",
   email: "info@nihonstore.vn",
   website: "https://nihonstore.vn",

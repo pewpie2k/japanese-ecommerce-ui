@@ -1,5 +1,5 @@
 // hooks/useWishlist.js - Wishlist Management Hook
-import { useState, useEffect, useCallback, useContext } from "react";
+import { useState, useEffect, useCallback, useContext, useMemo } from "react";
 import { wishlistService } from "../services";
 import { useAuth } from "./useAuth";
 import CartContext from "../contexts/CartContext";
@@ -35,14 +35,31 @@ export const useWishlist = () => {
       setLoading(true);
       setError(null);
 
-      const wishlistsData = await wishlistService.getWishlists();
+      const response = await wishlistService.getWishlists();
+
+      // Extract data safely
+      let wishlistsData = [];
+      if (response && response.data) {
+        if (Array.isArray(response.data)) {
+          wishlistsData = response.data;
+        } else if (response.data.data && Array.isArray(response.data.data)) {
+          wishlistsData = response.data.data;
+        }
+      }
+
+      console.log("📋 Extracted wishlists data:", wishlistsData);
       setWishlists(wishlistsData);
 
-      // Find default wishlist
-      const defaultWL = wishlistsData.find((w) => w.isDefault);
+      // Find default wishlist safely
+      const defaultWL = Array.isArray(wishlistsData)
+        ? wishlistsData.find((w) => w.isDefault)
+        : null;
       setDefaultWishlist(defaultWL);
 
-      console.log("📋 Wishlists loaded:", wishlistsData.length);
+      console.log(
+        "📋 Wishlists loaded:",
+        Array.isArray(wishlistsData) ? wishlistsData.length : 0
+      );
     } catch (err) {
       console.error("❌ Error fetching wishlists:", err);
       setError(err.message);
@@ -183,25 +200,40 @@ export const useWishlist = () => {
   }, [user, isInitialized, fetchWishlists, isApiReady]);
 
   // Get all wishlist items for display
-  const wishlistItems = wishlists.reduce((acc, wishlist) => {
-    if (wishlist.items && wishlist.items.length > 0) {
-      acc.push(...wishlist.items);
-    }
-    return acc;
-  }, []);
+  const wishlistItems = useMemo(() => {
+    return Array.isArray(wishlists)
+      ? wishlists.reduce((acc, wishlist) => {
+          if (wishlist.items && wishlist.items.length > 0) {
+            acc.push(...wishlist.items);
+          }
+          return acc;
+        }, [])
+      : [];
+  }, [wishlists]);
 
   // Get total count for badge
   const wishlistCount = wishlistItems.length;
 
-  // Debug wishlist data
-  console.log("🔍 useWishlist debug:", {
-    wishlists: wishlists.length,
-    wishlistItems: wishlistItems.length,
+  // Debug wishlist data (less frequently for performance)
+  useEffect(() => {
+    if (import.meta.env.DEV && Math.random() < 0.1) {
+      console.log("🔍 useWishlist debug:", {
+        wishlists: Array.isArray(wishlists) ? wishlists.length : 0,
+        wishlistItems: wishlistItems.length,
+        wishlistCount,
+        user: user?.name || "not logged in",
+        isInitialized,
+        isApiReady,
+      });
+    }
+  }, [
+    wishlists,
+    wishlistItems.length,
     wishlistCount,
-    user: user?.name || "not logged in",
+    user,
     isInitialized,
     isApiReady,
-  });
+  ]);
 
   // Simple toggle function for product cards with notifications
   const toggleWishlist = useCallback(

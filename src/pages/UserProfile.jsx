@@ -24,9 +24,9 @@ import {
 } from "lucide-react";
 import { userService, addressService } from "../services";
 import AddressManager from "../components/Profile/AddressManager";
-import OrderHistory from "../components/Profile/OrderHistory_new";
+import OrderHistory from "../components/Profile/OrderHistory";
 import WishlistTab from "../components/Profile/WishlistTab";
-import NotificationsTab from "../components/Profile/NotificationsTab_new";
+import NotificationsTab from "../components/Profile/NotificationsTab";
 
 const UserProfile = () => {
   const [user, setUser] = useState(null);

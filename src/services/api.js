@@ -497,8 +497,6 @@ export const cartService = {
 };
 
 // Wishlist Service - Handle all wishlist-related API calls
-// COMMENTED OUT - Using new wishlistService.js instead
-/*
 export const wishlistService = {
   // Get all wishlists for current user
   getWishlists: async () => {
@@ -686,6 +684,5 @@ export const wishlistService = {
     }
   },
 };
-*/
 
 export default apiClient;

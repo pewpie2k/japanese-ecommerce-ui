@@ -2,8 +2,7 @@
 // Updated to match backend API documentation
 // API Base URL: http://localhost:5273/api
 // All authentication endpoints under /api/auth/*
-import apiClient, { cartService } from "./api.js";
-import { wishlistService } from "./wishlistService.js";
+import apiClient, { cartService, wishlistService } from "./api.js";
 
 // User API Services
 export const userService = {
