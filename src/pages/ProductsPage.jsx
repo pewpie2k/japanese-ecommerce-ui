@@ -17,7 +17,9 @@ const ProductsPage = ({
   addToCart,
   toggleWishlist,
   wishlistItems,
+  isInWishlist,
   onQuickView,
+  onNotification,
 }) => {
   // States
   const [viewMode, setViewMode] = useState("grid");
@@ -489,8 +491,10 @@ const ProductsPage = ({
                   product={product}
                   addToCart={addToCart}
                   toggleWishlist={toggleWishlist}
-                  isWishlisted={wishlistItems.includes(product.id)}
+                  wishlistItems={wishlistItems}
+                  isInWishlist={isInWishlist}
                   onQuickView={onQuickView}
+                  onNotification={onNotification}
                   viewMode={viewMode}
                 />
               ))}

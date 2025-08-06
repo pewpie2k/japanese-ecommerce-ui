@@ -2,8 +2,7 @@
 // Updated to match backend API documentation
 // API Base URL: http://localhost:5273/api
 // All authentication endpoints under /api/auth/*
-import apiClient from "./api.js";
-import cartService from "./cartService.js";
+import apiClient, { cartService } from "./api.js";
 import { wishlistService } from "./wishlistService.js";
 
 // User API Services
@@ -849,9 +848,9 @@ export const brandService = {
   },
 };
 
-// Re-export dedicated services
-export { default as cartService } from "./cartService.js";
-export { wishlistService } from "./wishlistService.js";
+// Re-export dedicated services - Now imported from api.js
+// export { default as cartService } from "./cartService.js"; // Removed - now in api.js
+// export { wishlistService } from "./wishlistService.js"; // Removed - now in api.js
 
 // Order API Services
 export const orderService = {
@@ -1158,3 +1157,6 @@ export default {
   couponService,
   analyticsService,
 };
+
+// Export individual services for named imports
+export { cartService, wishlistService };

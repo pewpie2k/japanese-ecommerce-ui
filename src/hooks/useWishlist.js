@@ -1,191 +1,296 @@
-import { useState, useEffect } from "react";
-import { wishlistService } from "../services/wishlistService";
+// hooks/useWishlist.js - Wishlist Management Hook
+import { useState, useEffect, useCallback, useContext } from "react";
+import { wishlistService } from "../services";
+import { useAuth } from "./useAuth";
+import CartContext from "../contexts/CartContext";
 
 export const useWishlist = () => {
-  const [wishlistItems, setWishlistItems] = useState([]);
   const [wishlists, setWishlists] = useState([]);
+  const [defaultWishlist, setDefaultWishlist] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [isApiReady, setIsApiReady] = useState(() => {
+    // Check if we've previously detected API is not ready
+    return localStorage.getItem("wishlist_api_not_ready") !== "true";
+  });
 
-  // Load wishlist from API
-  const loadWishlist = async () => {
+  const { user, isInitialized } = useAuth();
+  const cartContext = useContext(CartContext);
+
+  // Fetch all wishlists
+  const fetchWishlists = useCallback(async () => {
+    // Don't fetch if auth is not initialized yet
+    if (!isInitialized) {
+      console.log("⏳ Waiting for auth initialization...");
+      return;
+    }
+
+    if (!user) {
+      setWishlists([]);
+      setDefaultWishlist(null);
+      return;
+    }
+
     try {
       setLoading(true);
       setError(null);
 
-      const response = await wishlistService.getWishlist();
+      const wishlistsData = await wishlistService.getWishlists();
+      setWishlists(wishlistsData);
 
-      if (response.success) {
-        setWishlists(response.items || []);
+      // Find default wishlist
+      const defaultWL = wishlistsData.find((w) => w.isDefault);
+      setDefaultWishlist(defaultWL);
 
-        // Extract all items from all wishlists for easy checking
-        const allItems = [];
-        if (response.items && Array.isArray(response.items)) {
-          response.items.forEach((wishlist) => {
-            if (wishlist.items && Array.isArray(wishlist.items)) {
-              allItems.push(...wishlist.items);
-            }
-          });
+      console.log("📋 Wishlists loaded:", wishlistsData.length);
+    } catch (err) {
+      console.error("❌ Error fetching wishlists:", err);
+      setError(err.message);
+
+      // If API not ready, set empty state but don't crash
+      if (
+        err.message.includes("chưa được backend implement") ||
+        err.message.includes("404")
+      ) {
+        console.warn("⚠️ Wishlist API not ready, using empty state");
+        setWishlists([]);
+        setDefaultWishlist(null);
+        setIsApiReady(false);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [user, isInitialized]);
+
+  // Add product to wishlist
+  const addToWishlist = useCallback(
+    async (productId, wishlistId = null, notes = "") => {
+      try {
+        const result = await wishlistService.addToWishlist(
+          productId,
+          wishlistId,
+          notes
+        );
+
+        // Refresh wishlists to get updated counts
+        await fetchWishlists();
+
+        console.log("✅ Added to wishlist");
+        return result;
+      } catch (err) {
+        console.error("❌ Error adding to wishlist:", err);
+
+        // Show user-friendly message for API not ready
+        if (
+          err.message.includes("chưa được backend implement") ||
+          err.message.includes("404")
+        ) {
+          throw new Error(
+            "Tính năng wishlist đang được phát triển. Vui lòng thử lại sau."
+          );
         }
-        setWishlistItems(allItems);
-      } else {
-        setError(response.message || "Không thể tải danh sách yêu thích");
+
+        throw err;
       }
-    } catch (error) {
-      console.error("Error loading wishlist:", error);
-      setError("Không thể tải danh sách yêu thích");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Add to wishlist
-  const addToWishlist = async (productId) => {
-    try {
-      setLoading(true);
-
-      const response = await wishlistService.addToWishlist(productId);
-
-      if (response.success) {
-        await loadWishlist(); // Refresh list
-        return { success: true, message: "Đã thêm vào danh sách yêu thích" };
-      } else {
-        setError(response.message);
-        return { success: false, message: response.message };
-      }
-    } catch (error) {
-      console.error("Error adding to wishlist:", error);
-      const errorMessage = "Không thể thêm vào danh sách yêu thích";
-      setError(errorMessage);
-      return { success: false, message: errorMessage };
-    } finally {
-      setLoading(false);
-    }
-  };
+    },
+    [fetchWishlists]
+  );
 
   // Remove from wishlist
-  const removeFromWishlist = async (wishlistItemId) => {
-    try {
-      setLoading(true);
+  const removeFromWishlist = useCallback(
+    async (wishlistItemId) => {
+      try {
+        await wishlistService.removeFromWishlist(wishlistItemId);
 
-      const response = await wishlistService.removeFromWishlist(wishlistItemId);
+        // Refresh wishlists to get updated counts
+        await fetchWishlists();
 
-      if (response.success) {
-        await loadWishlist(); // Refresh list
-        return { success: true, message: "Đã xóa khỏi danh sách yêu thích" };
-      } else {
-        setError(response.message);
-        return { success: false, message: response.message };
+        console.log("✅ Removed from wishlist");
+      } catch (err) {
+        console.error("❌ Error removing from wishlist:", err);
+        throw err;
       }
-    } catch (error) {
-      console.error("Error removing from wishlist:", error);
-      const errorMessage = "Không thể xóa khỏi danh sách yêu thích";
-      setError(errorMessage);
-      return { success: false, message: errorMessage };
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Toggle wishlist status
-  const toggleWishlist = async (productId) => {
-    // Check if product is in any wishlist
-    const existingItem = wishlistItems.find(
-      (item) => (item.productId || item.product?.id) === productId
-    );
-
-    if (existingItem) {
-      // Product exists in wishlist, remove it
-      return await removeFromWishlist(existingItem.id);
-    } else {
-      // Product not in wishlist, add it to default wishlist
-      return await addToWishlist(productId);
-    }
-  };
+    },
+    [fetchWishlists]
+  );
 
   // Check if product is in wishlist
-  const isInWishlist = (productId) => {
-    return wishlistItems.some(
-      (item) => (item.productId || item.product?.id) === productId
-    );
-  };
+  const isInWishlist = useCallback(
+    (productId) => {
+      return wishlists.some((wishlist) =>
+        wishlist.items?.some((item) => item.productId === productId)
+      );
+    },
+    [wishlists]
+  );
 
-  // Move item from wishlist to cart
-  const moveToCart = async (productId) => {
-    try {
-      setLoading(true);
+  // Get wishlist items for a product
+  const getWishlistItems = useCallback(
+    (productId) => {
+      const items = [];
+      wishlists.forEach((wishlist) => {
+        const item = wishlist.items?.find(
+          (item) => item.productId === productId
+        );
+        if (item) {
+          items.push({
+            ...item,
+            wishlistName: wishlist.name,
+            wishlistId: wishlist.id,
+          });
+        }
+      });
+      return items;
+    },
+    [wishlists]
+  );
 
-      const response = await wishlistService.moveToCart(productId);
+  // Move item to cart
+  const moveToCart = useCallback(
+    async (wishlistItemId, quantity = 1) => {
+      try {
+        await wishlistService.moveToCart(wishlistItemId, quantity);
 
-      if (response.success) {
-        await loadWishlist(); // Refresh list after moving
-        return { success: true, message: "Đã chuyển vào giỏ hàng" };
-      } else {
-        setError(response.message);
-        return { success: false, message: response.message };
+        // Refresh both wishlist and cart
+        await fetchWishlists();
+        if (cartContext?.loadCart) {
+          await cartContext.loadCart();
+        }
+
+        console.log("✅ Moved to cart");
+      } catch (err) {
+        console.error("❌ Error moving to cart:", err);
+        throw err;
       }
-    } catch (error) {
-      console.error("Error moving to cart:", error);
-      const errorMessage = "Không thể chuyển vào giỏ hàng";
-      setError(errorMessage);
-      return { success: false, message: errorMessage };
-    } finally {
-      setLoading(false);
-    }
-  };
+    },
+    [fetchWishlists, cartContext]
+  );
 
-  // Move all items to cart
-  const moveAllToCart = async () => {
-    try {
-      setLoading(true);
-
-      const response = await wishlistService.moveAllToCart();
-
-      if (response.success) {
-        await loadWishlist(); // Refresh list after moving all
-        return { success: true, message: "Đã chuyển tất cả vào giỏ hàng" };
-      } else {
-        setError(response.message);
-        return { success: false, message: response.message };
-      }
-    } catch (error) {
-      console.error("Error moving all to cart:", error);
-      const errorMessage = "Không thể chuyển vào giỏ hàng";
-      setError(errorMessage);
-      return { success: false, message: errorMessage };
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Get wishlist item count
-  const getWishlistCount = () => {
-    return wishlistItems.length;
-  };
-
-  // Load wishlist on mount
+  // Initialize - fetch wishlists when user logs in
   useEffect(() => {
-    loadWishlist();
+    if (user && isInitialized) {
+      // Only try to fetch if we haven't detected API is not ready
+      if (isApiReady) {
+        fetchWishlists();
+      } else {
+        console.warn("⚠️ Wishlist API not ready, skipping fetch");
+      }
+    } else {
+      setWishlists([]);
+      setDefaultWishlist(null);
+      setError(null);
+    }
+  }, [user, isInitialized, fetchWishlists, isApiReady]);
+
+  // Get all wishlist items for display
+  const wishlistItems = wishlists.reduce((acc, wishlist) => {
+    if (wishlist.items && wishlist.items.length > 0) {
+      acc.push(...wishlist.items);
+    }
+    return acc;
   }, []);
+
+  // Get total count for badge
+  const wishlistCount = wishlistItems.length;
+
+  // Debug wishlist data
+  console.log("🔍 useWishlist debug:", {
+    wishlists: wishlists.length,
+    wishlistItems: wishlistItems.length,
+    wishlistCount,
+    user: user?.name || "not logged in",
+    isInitialized,
+    isApiReady,
+  });
+
+  // Simple toggle function for product cards with notifications
+  const toggleWishlist = useCallback(
+    async (productId, productName = "sản phẩm", onNotification = null) => {
+      if (!user) {
+        const error = "Vui lòng đăng nhập để sử dụng tính năng yêu thích";
+        if (onNotification) {
+          onNotification("warning", "Cần đăng nhập", error);
+        }
+        throw new Error(error);
+      }
+
+      try {
+        const isCurrentlyInWishlist = isInWishlist(productId);
+
+        if (isCurrentlyInWishlist) {
+          // Find the item to remove
+          const itemToRemove = wishlistItems.find(
+            (item) => item.productId === productId
+          );
+          if (itemToRemove) {
+            await removeFromWishlist(itemToRemove.id);
+            if (onNotification) {
+              onNotification(
+                "info",
+                "Đã xóa",
+                `Đã xóa ${productName} khỏi danh sách yêu thích`
+              );
+            }
+            // Force UI update
+            setTimeout(() => fetchWishlists(), 100);
+          }
+        } else {
+          // Add to default wishlist
+          await addToWishlist(productId);
+          if (onNotification) {
+            onNotification(
+              "success",
+              "Thành công!",
+              `Đã thêm ${productName} vào danh sách yêu thích`
+            );
+          }
+          // Force UI update
+          setTimeout(() => fetchWishlists(), 100);
+        }
+
+        return { success: true, isInWishlist: !isCurrentlyInWishlist };
+      } catch (err) {
+        console.error("❌ Error toggling wishlist:", err);
+        if (onNotification) {
+          onNotification(
+            "error",
+            "Lỗi!",
+            err.message || "Không thể cập nhật danh sách yêu thích"
+          );
+        }
+        throw err;
+      }
+    },
+    [
+      user,
+      isInWishlist,
+      wishlistItems,
+      removeFromWishlist,
+      addToWishlist,
+      fetchWishlists,
+    ]
+  );
 
   return {
     // State
-    wishlistItems,
+    wishlists,
+    defaultWishlist,
+    wishlistItems, // Array of all items from all wishlists
+    wishlistCount, // Total count for badge
     loading,
     error,
-    wishlistCount: getWishlistCount(),
+    isApiReady,
 
     // Actions
+    fetchWishlists,
     addToWishlist,
     removeFromWishlist,
-    toggleWishlist,
-    loadWishlist,
+    toggleWishlist, // Simple toggle for product cards
     moveToCart,
-    moveAllToCart,
 
     // Utilities
     isInWishlist,
-    getWishlistCount,
+    getWishlistItems,
   };
 };
 

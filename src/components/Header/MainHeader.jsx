@@ -25,6 +25,7 @@ import { productService } from "../../services";
 function Header({
   cartItems = [],
   wishlistItems = [],
+  wishlistCount = 0,
   openCart = () => {},
   user = null,
   isUserMenuOpen = false,
@@ -38,6 +39,13 @@ function Header({
 }) {
   const navigate = useNavigate();
   const location = useLocation();
+
+  // Debug props
+  console.log("🔍 MainHeader wishlist debug:", {
+    wishlistItems: wishlistItems?.length || 0,
+    wishlistCount,
+    cartItems: cartItems?.length || 0,
+  });
   const [isScrolled, setIsScrolled] = useState(false);
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [searchValue, setSearchValue] = useState("");
@@ -300,13 +308,13 @@ function Header({
                     size={isScrolled ? 20 : 24}
                     className="text-gray-700 group-hover:text-red-500 transition-all duration-200 group-hover:scale-110"
                   />
-                  {wishlistItems.length > 0 && (
+                  {wishlistCount > 0 && (
                     <span
                       className={`badge ${
                         isScrolled ? "badge-small" : "badge-normal"
                       }`}
                     >
-                      {wishlistItems.length}
+                      {wishlistCount}
                     </span>
                   )}
                 </button>

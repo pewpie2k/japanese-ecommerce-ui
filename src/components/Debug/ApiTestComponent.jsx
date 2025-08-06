@@ -1,7 +1,9 @@
 import React, { useState } from "react";
-import cartService from "../../services/cartService.js";
-import { wishlistService } from "../../services/wishlistService.js";
-import { userService } from "../../services/index.js";
+import {
+  cartService,
+  wishlistService,
+  userService,
+} from "../../services/index.js";
 
 const ApiTestComponent = () => {
   const [results, setResults] = useState([]);

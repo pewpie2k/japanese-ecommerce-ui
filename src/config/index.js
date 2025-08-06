@@ -1,4 +1,9 @@
 // Environment configuration
+console.log(
+  "Environment VITE_API_BASE_URL:",
+  import.meta.env.VITE_API_BASE_URL
+);
+
 export const config = {
   // API Configuration - All APIs use the same base URL
   API_BASE_URL:
@@ -32,6 +37,8 @@ export const config = {
   ENABLE_CART: import.meta.env.VITE_ENABLE_CART !== "false",
   ENABLE_ANALYTICS: import.meta.env.VITE_ENABLE_ANALYTICS === "true",
 };
+
+console.log("Final API_BASE_URL:", config.API_BASE_URL);
 
 // Validate required environment variables
 const requiredEnvVars = [];

@@ -4,7 +4,14 @@ import FeatureSection from "../components/Layout/FeatureSection.jsx";
 import Newsletter from "../components/Layout/Newsletter.jsx";
 import FeaturedProducts from "../components/Product/FeaturedProducts.jsx";
 
-const Home = ({ addToCart, toggleWishlist, wishlistItems, onQuickView }) => {
+const Home = ({
+  addToCart,
+  toggleWishlist,
+  wishlistItems,
+  isInWishlist,
+  onQuickView,
+  onNotification,
+}) => {
   return (
     <div className="min-h-screen">
       {/* Hero Section */}
@@ -15,7 +22,9 @@ const Home = ({ addToCart, toggleWishlist, wishlistItems, onQuickView }) => {
         addToCart={addToCart}
         toggleWishlist={toggleWishlist}
         wishlistItems={wishlistItems}
+        isInWishlist={isInWishlist}
         onQuickView={onQuickView}
+        onNotification={onNotification}
       />
 
       {/* Features Section */}

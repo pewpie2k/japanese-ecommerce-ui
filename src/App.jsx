@@ -18,7 +18,6 @@ import { CartProvider } from "./contexts/CartContext";
 import { useCart, useWishlist, useProduct } from "./hooks";
 import { transformProduct } from "./utils/dataTransform";
 import { userService } from "./services";
-import ApiTestComponent from "./components/Debug/ApiTestComponent";
 
 const App = () => {
   return (
@@ -32,26 +31,21 @@ const AppContent = () => {
   const {
     cartItems,
     isCartOpen,
-    loading: cartLoading,
-    error: cartError,
     addToCart: addToCartContext,
-    removeFromCart,
-    updateQuantity,
-    clearCart,
     openCart,
     closeCart,
-    applyCoupon,
-    removeCoupon,
   } = useCart();
 
-  const {
+  const { wishlistItems, wishlistCount, toggleWishlist, isInWishlist } =
+    useWishlist();
+
+  // Debug wishlist data
+  console.log("🔍 App.jsx wishlist debug:", {
     wishlistItems,
-    loading: wishlistLoading,
-    addToWishlist,
-    removeFromWishlist,
-    toggleWishlist,
-    isInWishlist,
-  } = useWishlist();
+    wishlistCount,
+    toggleWishlist: typeof toggleWishlist,
+    isInWishlist: typeof isInWishlist,
+  });
 
   // UI States
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -143,13 +137,29 @@ const AppContent = () => {
   };
 
   // Enhanced add to cart with notifications
-  const addToCart = (product) => {
-    addToCartContext(product);
-    addNotification(
-      "success",
-      "Thành công!",
-      `Đã thêm ${product.name} vào giỏ hàng`
-    );
+  const addToCart = async (product) => {
+    try {
+      console.log("🛒 App.addToCart called with:", product);
+      const result = await addToCartContext(product);
+      console.log("🛒 App.addToCart result:", result);
+
+      if (result && result.success) {
+        addNotification(
+          "success",
+          "Thành công!",
+          `Đã thêm ${product.name} vào giỏ hàng`
+        );
+      } else {
+        addNotification(
+          "error",
+          "Lỗi!",
+          result?.message || "Không thể thêm sản phẩm vào giỏ hàng"
+        );
+      }
+    } catch (error) {
+      console.error("🛒 App.addToCart error:", error);
+      addNotification("error", "Lỗi!", "Không thể thêm sản phẩm vào giỏ hàng");
+    }
   };
 
   // Handle checkout
@@ -209,10 +219,18 @@ const AppContent = () => {
 
         setIsLoginModalOpen(false);
         setLoginForm({ email: "", password: "" });
+
+        // Force reload cart and wishlist after login
+        setTimeout(() => {
+          window.location.reload();
+        }, 1000);
+
         addNotification(
           "success",
           "Chào mừng!",
-          `Xin chào ${response.user.fullName || response.user.firstName}!`
+          `Xin chào ${
+            response.user.fullName || response.user.firstName
+          }! Đang tải dữ liệu...`
         );
       } else {
         addNotification(
@@ -321,14 +339,12 @@ const AppContent = () => {
       await userService.logout();
       setUser(null);
       setIsUserMenuOpen(false);
-      clearCart();
       addNotification("info", "Hẹn gặp lại!", "Đã đăng xuất thành công");
     } catch (error) {
       console.error("Logout error:", error);
       // Still log out locally even if API call fails
       setUser(null);
       setIsUserMenuOpen(false);
-      clearCart();
       addNotification("info", "Hẹn gặp lại!", "Đã đăng xuất thành công");
     }
   };
@@ -353,6 +369,7 @@ const AppContent = () => {
         setSelectedCategory={setSelectedCategory}
         cartItems={cartItems}
         wishlistItems={wishlistItems}
+        wishlistCount={wishlistCount}
         user={user}
         isUserMenuOpen={isUserMenuOpen}
         setIsUserMenuOpen={setIsUserMenuOpen}
@@ -361,11 +378,11 @@ const AppContent = () => {
         handleLogout={handleLogout}
         openCart={openCart}
         addToCart={addToCart}
-        toggleWishlist={toggleWishlist}
         onQuickView={handleQuickView}
       />
 
       <div className="pt-0">
+        {/* Debug components removed */}
         <Routes>
           <Route
             path="/"
@@ -374,7 +391,9 @@ const AppContent = () => {
                 addToCart={addToCart}
                 toggleWishlist={toggleWishlist}
                 wishlistItems={wishlistItems}
+                isInWishlist={isInWishlist}
                 onQuickView={handleQuickView}
+                onNotification={addNotification}
               />
             }
           />
@@ -387,7 +406,9 @@ const AppContent = () => {
                 addToCart={addToCart}
                 toggleWishlist={toggleWishlist}
                 wishlistItems={wishlistItems}
+                isInWishlist={isInWishlist}
                 onQuickView={handleQuickView}
+                onNotification={addNotification}
               />
             }
           />
@@ -398,11 +419,11 @@ const AppContent = () => {
                 addToCart={addToCart}
                 toggleWishlist={toggleWishlist}
                 wishlistItems={wishlistItems}
+                isInWishlist={isInWishlist}
               />
             }
           />
           <Route path="/profile" element={<UserProfile />} />
-          <Route path="/debug/api" element={<ApiTestComponent />} />
         </Routes>
       </div>
 
@@ -435,28 +456,22 @@ const AppContent = () => {
         addToCart={addToCart}
         toggleWishlist={toggleWishlist}
         wishlistItems={wishlistItems}
+        isInWishlist={isInWishlist}
       />
 
-      <ShoppingCart
-        isOpen={isCartOpen}
-        onClose={closeCart}
-        cartItems={cartItems}
-        updateQuantity={updateQuantity}
-        removeFromCart={removeFromCart}
-        addToWishlist={addToWishlist}
-        onCheckout={handleCheckout}
-        loading={cartLoading}
-        error={cartError}
-        applyCoupon={applyCoupon}
-        removeCoupon={removeCoupon}
-      />
+      <ShoppingCart isOpen={isCartOpen} onClose={closeCart} />
 
       <ScrollTopButton />
     </Router>
   );
 };
 
-function ProductDetailWrapper({ addToCart, toggleWishlist, wishlistItems }) {
+function ProductDetailWrapper({
+  addToCart,
+  toggleWishlist,
+  wishlistItems,
+  isInWishlist,
+}) {
   const { id } = useParams();
   const { product: rawProduct, loading, error } = useProduct(parseInt(id, 10));
   const product = transformProduct(rawProduct);

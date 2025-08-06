@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { wishlistService } from "../../services/wishlistService";
+import { wishlistService } from "../../services/index.js";
 
 const WishlistDebug = () => {
   const [response, setResponse] = useState(null);

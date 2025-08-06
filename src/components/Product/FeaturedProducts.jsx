@@ -9,7 +9,9 @@ const FeaturedProducts = ({
   addToCart,
   toggleWishlist,
   wishlistItems,
+  isInWishlist,
   onQuickView,
+  onNotification,
 }) => {
   const navigate = useNavigate();
   const [products, setProducts] = useState([]);
@@ -123,7 +125,9 @@ const FeaturedProducts = ({
                     addToCart={addToCart}
                     toggleWishlist={toggleWishlist}
                     wishlistItems={wishlistItems}
+                    isInWishlist={isInWishlist}
                     onQuickView={onQuickView}
+                    onNotification={onNotification}
                     viewMode="grid"
                   />
                 </div>

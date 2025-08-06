@@ -2,39 +2,44 @@ import React, { useState } from "react";
 import { Star, Heart, Plus, Eye } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { formatPrice, getProductBadges } from "../../utils/dataTransform";
+import { SimpleAddToCartButton } from "../Cart";
 
 const ProductCard = ({
   product,
   viewMode = "grid", // grid or list
-  addToCart,
   toggleWishlist,
   wishlistItems = [],
+  isInWishlist,
   onQuickView,
+  onNotification,
 }) => {
   const navigate = useNavigate();
   const badges = getProductBadges(product);
-  const isWishlisted = wishlistItems.includes(product.id);
+  const isWishlisted = isInWishlist ? isInWishlist(product.id) : false;
   const [imageLoaded, setImageLoaded] = useState(false);
+
+  // Debug wishlist state
+  console.log(`🔍 ProductCard ${product.name} wishlist debug:`, {
+    productId: product.id,
+    isInWishlist: typeof isInWishlist,
+    isWishlisted,
+    wishlistItems: wishlistItems?.length || 0,
+  });
 
   const handleCardClick = () => {
     navigate(`/product/${product.id}`);
   };
 
-  const handleAddToCart = (e) => {
-    e.stopPropagation();
-    e.preventDefault();
-    console.log("Add to cart clicked for:", product.name);
-    if (addToCart) {
-      addToCart(product);
-    }
-  };
-
-  const handleToggleWishlist = (e) => {
+  const handleToggleWishlist = async (e) => {
     e.stopPropagation();
     e.preventDefault();
     console.log("Toggle wishlist clicked for:", product.name);
     if (toggleWishlist) {
-      toggleWishlist(product.id);
+      try {
+        await toggleWishlist(product.id, product.name, onNotification);
+      } catch (error) {
+        console.error("Toggle wishlist error:", error);
+      }
     }
   };
 
@@ -132,13 +137,16 @@ const ProductCard = ({
 
             {/* Action Buttons */}
             <div className="flex items-center space-x-2 mt-4">
-              <button
-                onClick={handleAddToCart}
+              <SimpleAddToCartButton
+                product={product}
+                quantity={1}
                 className="flex-1 bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg font-medium transition-colors flex items-center justify-center space-x-2"
+                onSuccess={() => console.log("Added to cart successfully")}
+                onError={(error) => console.error("Add to cart error:", error)}
               >
                 <Plus className="w-4 h-4" />
                 <span>Thêm vào giỏ</span>
-              </button>
+              </SimpleAddToCartButton>
 
               <button
                 onClick={handleToggleWishlist}
@@ -209,14 +217,16 @@ const ProductCard = ({
         {/* Hover Action Buttons - Always visible on mobile, hover on desktop */}
         <div className="absolute top-3 right-3 flex flex-col space-y-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 transform translate-x-0 md:translate-x-4 md:group-hover:translate-x-0 transition-all duration-300 z-20">
           {/* Add to Cart */}
-          <button
-            onClick={handleAddToCart}
+          <SimpleAddToCartButton
+            product={product}
+            quantity={1}
             className="w-10 h-10 bg-white rounded-full flex items-center justify-center shadow-lg hover:shadow-xl transition-all duration-300 hover:bg-red-500 hover:text-white group/btn"
+            onSuccess={() => console.log("Added to cart successfully")}
+            onError={(error) => console.error("Add to cart error:", error)}
             title="Thêm vào giỏ"
-            type="button"
           >
             <Plus className="w-4 h-4 group-hover/btn:scale-110 transition-transform" />
-          </button>
+          </SimpleAddToCartButton>
 
           {/* Add to Wishlist */}
           <button

@@ -1,5 +1,6 @@
 // Custom Hooks
 export { useCart } from "./useCart.js";
+export { useCartManagement } from "./useCartManagement.js";
 export { useWishlist } from "./useWishlist.js";
 export {
   useProduct,

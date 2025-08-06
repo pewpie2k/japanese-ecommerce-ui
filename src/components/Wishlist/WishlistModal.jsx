@@ -18,27 +18,45 @@ const WishlistModal = ({ isOpen, onClose }) => {
     try {
       setLoading(true);
       setError(null);
-      const response = await wishlistService.getWishlist();
 
-      console.log("❤️ WishlistModal: Raw wishlist response:", response);
+      // First get all wishlists
+      const wishlists = await wishlistService.getWishlists();
+      console.log("❤️ WishlistModal: Raw wishlist response:", wishlists);
 
-      if (response.success) {
-        // Extract all items from all wishlists
-        const allItems = [];
-        if (response.items && Array.isArray(response.items)) {
-          response.items.forEach((wishlist) => {
-            console.log("❤️ Processing wishlist:", wishlist);
-            if (wishlist.items && Array.isArray(wishlist.items)) {
-              allItems.push(...wishlist.items);
+      // Then get detailed data for each wishlist (to get items)
+      const allItems = [];
+      if (Array.isArray(wishlists)) {
+        for (const wishlist of wishlists) {
+          console.log("❤️ Processing wishlist:", wishlist);
+
+          if (wishlist.itemCount > 0) {
+            try {
+              // Get detailed wishlist with items
+              const detailedWishlist = await wishlistService.getWishlist(
+                wishlist.id
+              );
+              console.log("❤️ Detailed wishlist:", detailedWishlist);
+
+              if (
+                detailedWishlist &&
+                detailedWishlist.items &&
+                Array.isArray(detailedWishlist.items)
+              ) {
+                allItems.push(...detailedWishlist.items);
+              }
+            } catch (error) {
+              console.warn(
+                "❤️ Could not fetch details for wishlist",
+                wishlist.id,
+                error
+              );
             }
-          });
+          }
         }
-
-        console.log("❤️ All wishlist items extracted:", allItems);
-        setWishlistItems(allItems);
-      } else {
-        setError(response.message || "Không thể tải danh sách yêu thích");
       }
+
+      console.log("❤️ All wishlist items extracted:", allItems);
+      setWishlistItems(allItems);
     } catch (error) {
       console.error("Error fetching wishlist:", error);
       setError("Không thể tải danh sách yêu thích");
@@ -55,6 +73,8 @@ const WishlistModal = ({ isOpen, onClose }) => {
         setWishlistItems((prev) =>
           prev.filter((item) => item.productId !== productId)
         );
+        // Refresh wishlist to update counts
+        setTimeout(() => fetchWishlist(), 200);
       } else {
         console.error("Failed to remove from wishlist:", response.message);
       }
@@ -77,8 +97,10 @@ const WishlistModal = ({ isOpen, onClose }) => {
       });
 
       if (response.success) {
-        // Optionally remove from wishlist after adding to cart
+        // Remove from wishlist after adding to cart and refresh
         await handleRemoveFromWishlist(product.productId || product.id);
+        // Refresh the wishlist
+        setTimeout(() => fetchWishlist(), 200);
       } else {
         console.error("Failed to add to cart:", response.message);
       }

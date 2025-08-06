@@ -1,5 +1,11 @@
-import React, { createContext, useReducer, useEffect, useState } from "react";
-import cartService from "../services/cartService.js";
+import React, {
+  createContext,
+  useReducer,
+  useEffect,
+  useState,
+  useCallback,
+} from "react";
+import { cartService } from "../services/api.js";
 
 // Cart actions
 const CART_ACTIONS = {
@@ -11,6 +17,7 @@ const CART_ACTIONS = {
   UPDATE_QUANTITY: "UPDATE_QUANTITY",
   CLEAR_CART: "CLEAR_CART",
   LOAD_CART: "LOAD_CART",
+  MERGE_CART: "MERGE_CART",
 };
 
 // Cart reducer
@@ -35,19 +42,23 @@ const cartReducer = (state, action) => {
         items: action.payload.items || [],
         totalAmount: action.payload.totalAmount || 0,
         totalItems: action.payload.totalItems || 0,
+        coupon: action.payload.coupon || null,
+        isGuestCart: action.payload.isGuestCart || false,
         loading: false,
         error: null,
       };
 
     case CART_ACTIONS.ADD_TO_CART: {
       const { product, quantity = 1 } = action.payload;
-      const existingItem = state.items.find((item) => item.id === product.id);
+      const existingItem = state.items.find(
+        (item) => item.productId === product.id
+      );
 
       if (existingItem) {
         return {
           ...state,
           items: state.items.map((item) =>
-            item.id === product.id
+            item.productId === product.id
               ? { ...item, quantity: item.quantity + quantity }
               : item
           ),
@@ -56,30 +67,41 @@ const cartReducer = (state, action) => {
 
       return {
         ...state,
-        items: [...state.items, { ...product, quantity }],
+        items: [
+          ...state.items,
+          {
+            productId: product.id,
+            product: product,
+            quantity,
+            unitPrice: product.price,
+            totalPrice: product.price * quantity,
+          },
+        ],
       };
     }
 
     case CART_ACTIONS.REMOVE_FROM_CART:
       return {
         ...state,
-        items: state.items.filter((item) => item.id !== action.payload),
+        items: state.items.filter((item) => item.productId !== action.payload),
       };
 
     case CART_ACTIONS.UPDATE_QUANTITY: {
-      const { id, quantity } = action.payload;
+      const { productId, quantity } = action.payload;
 
       if (quantity <= 0) {
         return {
           ...state,
-          items: state.items.filter((item) => item.id !== id),
+          items: state.items.filter((item) => item.productId !== productId),
         };
       }
 
       return {
         ...state,
         items: state.items.map((item) =>
-          item.id === id ? { ...item, quantity } : item
+          item.productId === productId
+            ? { ...item, quantity, totalPrice: item.unitPrice * quantity }
+            : item
         ),
       };
     }
@@ -90,12 +112,22 @@ const cartReducer = (state, action) => {
         items: [],
         totalAmount: 0,
         totalItems: 0,
+        coupon: null,
       };
 
     case CART_ACTIONS.LOAD_CART:
       return {
         ...state,
         items: action.payload || [],
+      };
+
+    case CART_ACTIONS.MERGE_CART:
+      return {
+        ...state,
+        items: action.payload.items || state.items,
+        totalAmount: action.payload.totalAmount || state.totalAmount,
+        totalItems: action.payload.totalItems || state.totalItems,
+        isGuestCart: false, // After merge, it's no longer a guest cart
       };
 
     default:
@@ -108,6 +140,8 @@ const initialState = {
   items: [],
   totalAmount: 0,
   totalItems: 0,
+  coupon: null,
+  isGuestCart: false,
   loading: false,
   error: null,
   isOpen: false,
@@ -120,67 +154,196 @@ const CartContext = createContext();
 export const CartProvider = ({ children }) => {
   const [state, dispatch] = useReducer(cartReducer, initialState);
   const [isOpen, setIsOpen] = useState(false);
+  const [user, setUser] = useState(null);
 
-  // Load cart from API on mount
-  useEffect(() => {
-    loadCart();
-  }, []);
+  console.log("🛒 CartProvider rendered:", {
+    cartItems: state.cartItems?.length || 0,
+    user: user?.name || "guest",
+  });
 
-  const loadCart = async () => {
+  const loadCart = useCallback(async () => {
     try {
+      console.log("🛒 CartContext.loadCart: Starting to load cart...");
       dispatch({ type: CART_ACTIONS.SET_LOADING, payload: true });
 
       const response = await cartService.getCart();
       console.log("🛒 CartContext.loadCart: API response:", response);
 
-      if (response.success) {
-        console.log("🛒 Cart items from API:", response.items);
+      if (response && response.success) {
+        console.log("🛒 Cart items from API:", response.data?.items);
+        console.log("🛒 Full cart response:", response);
+
+        // API returns data nested in response.data according to documentation
+        const cartData = response.data || {};
         dispatch({
           type: CART_ACTIONS.SET_CART,
           payload: {
-            items: response.items || [],
-            totalAmount: response.totalAmount || 0,
-            totalItems: response.totalItems || 0,
+            items: cartData.items || [],
+            totalAmount: cartData.summary?.total || 0,
+            totalItems: cartData.summary?.totalItems || 0,
+            coupon: cartData.coupon || null,
+            isGuestCart: cartData.isGuestCart || false,
           },
         });
       } else {
-        dispatch({ type: CART_ACTIONS.SET_ERROR, payload: response.message });
+        console.log("🛒 Cart load failed or no response:", response);
+        dispatch({
+          type: CART_ACTIONS.SET_ERROR,
+          payload: response?.message || "Không thể tải giỏ hàng",
+        });
       }
     } catch (error) {
       console.error("Error loading cart:", error);
-      dispatch({
-        type: CART_ACTIONS.SET_ERROR,
-        payload: "Không thể tải giỏ hàng",
-      });
+      // Don't show error for guest users - they may not have a cart yet
+      if (user) {
+        dispatch({
+          type: CART_ACTIONS.SET_ERROR,
+          payload: "Không thể tải giỏ hàng",
+        });
+      } else {
+        // For guest users, just set empty cart
+        dispatch({
+          type: CART_ACTIONS.SET_CART,
+          payload: {
+            items: [],
+            totalAmount: 0,
+            totalItems: 0,
+            coupon: null,
+            isGuestCart: true,
+          },
+        });
+      }
+    }
+  }, [user]);
+
+  // Listen for auth changes
+  useEffect(() => {
+    let previousUser = null;
+
+    const handleStorageChange = async () => {
+      const token =
+        localStorage.getItem("accessToken") ||
+        localStorage.getItem("auth_token");
+      const storedUser = localStorage.getItem("user");
+
+      if (token && storedUser) {
+        try {
+          const userData = JSON.parse(storedUser);
+
+          // If user just logged in (was null before), try to merge guest cart
+          if (!previousUser && userData) {
+            console.log(
+              "🔀 User just logged in, attempting to merge guest cart..."
+            );
+            try {
+              const mergeResult = await cartService.mergeGuestCart();
+              if (mergeResult.success) {
+                console.log("✅ Guest cart merged successfully after login");
+                // Reload cart after successful merge
+                loadCart();
+              }
+            } catch (error) {
+              console.error("❌ Error merging guest cart after login:", error);
+              // Don't show error to user, merging is not critical
+            }
+          }
+
+          previousUser = userData;
+          setUser(userData);
+        } catch (error) {
+          console.error("Error parsing user data:", error);
+          setUser(null);
+          previousUser = null;
+        }
+      } else {
+        setUser(null);
+        previousUser = null;
+      }
+    };
+
+    // Initial check
+    handleStorageChange();
+
+    // Listen for storage changes
+    window.addEventListener("storage", handleStorageChange);
+
+    return () => {
+      window.removeEventListener("storage", handleStorageChange);
+    };
+  }, [loadCart]); // Only depend on loadCart
+
+  // Load cart from API on mount and when auth state changes
+  useEffect(() => {
+    console.log("🛒 CartProvider: useEffect triggered, calling loadCart");
+    loadCart();
+  }, [loadCart]);
+
+  // Merge guest cart after login
+  const mergeGuestCart = async () => {
+    try {
+      console.log(
+        "🔀 CartContext.mergeGuestCart: Starting to merge guest cart..."
+      );
+
+      const response = await cartService.mergeGuestCart();
+
+      if (response.success) {
+        console.log("🔀 Guest cart merged successfully");
+        // Reload cart to get updated data
+        await loadCart();
+        return { success: true, message: "Đã gộp giỏ hàng thành công" };
+      } else {
+        console.log(
+          "🔀 No guest cart to merge or merge failed:",
+          response.message
+        );
+        return { success: false, message: response.message };
+      }
+    } catch (error) {
+      console.error("🔀 Error merging guest cart:", error);
+      // Don't throw error, merging is not critical
+      return { success: false, message: "Không thể gộp giỏ hàng" };
     }
   };
 
   // Cart actions with API calls
-  const addToCart = async (product, quantity = 1) => {
+  const addToCart = async (product, quantity = 1, customOptions = {}) => {
     try {
+      console.log("🛒 CartContext.addToCart called with:", {
+        product,
+        quantity,
+        customOptions,
+        userAuth: !!user,
+      });
       dispatch({ type: CART_ACTIONS.SET_LOADING, payload: true });
 
       const response = await cartService.addToCart({
         productId: product.id,
         quantity: quantity,
-        variantId: product.variantId || null,
+        customOptions: customOptions,
       });
 
-      if (response.success) {
+      console.log("🛒 CartContext.addToCart response:", response);
+
+      if (response && response.success) {
+        console.log("🛒 Add to cart successful, reloading cart...");
         // Reload cart to get updated data from server
         await loadCart();
         return { success: true, message: "Thêm vào giỏ hàng thành công" };
       } else {
-        dispatch({ type: CART_ACTIONS.SET_ERROR, payload: response.message });
-        return { success: false, message: response.message };
+        console.error("🛒 Add to cart failed:", response?.message);
+        const errorMessage = response?.message || "Không thể thêm vào giỏ hàng";
+        dispatch({ type: CART_ACTIONS.SET_ERROR, payload: errorMessage });
+        return { success: false, message: errorMessage };
       }
     } catch (error) {
-      console.error("Error adding to cart:", error);
+      console.error("🛒 Error adding to cart:", error);
+      const errorMessage = error.message || "Không thể thêm vào giỏ hàng";
       dispatch({
         type: CART_ACTIONS.SET_ERROR,
-        payload: "Không thể thêm vào giỏ hàng",
+        payload: errorMessage,
       });
-      return { success: false, message: "Không thể thêm vào giỏ hàng" };
+      return { success: false, message: errorMessage };
     }
   };
 
@@ -188,7 +351,9 @@ export const CartProvider = ({ children }) => {
     try {
       dispatch({ type: CART_ACTIONS.SET_LOADING, payload: true });
 
-      const response = await cartService.removeFromCart(productId);
+      const response = await cartService.removeFromCart({
+        productId: productId,
+      });
 
       if (response.success) {
         await loadCart();
@@ -215,7 +380,10 @@ export const CartProvider = ({ children }) => {
         return await removeFromCart(productId);
       }
 
-      const response = await cartService.updateCartItem(productId, quantity);
+      const response = await cartService.updateCartItem({
+        productId: productId,
+        quantity: quantity,
+      });
 
       if (response.success) {
         await loadCart();
@@ -326,16 +494,20 @@ export const CartProvider = ({ children }) => {
   const getCartTotal = () => {
     return (
       state.totalAmount ||
-      state.items.reduce((total, item) => total + item.price * item.quantity, 0)
+      state.items.reduce(
+        (total, item) =>
+          total + (item.totalPrice || item.unitPrice * item.quantity),
+        0
+      )
     );
   };
 
   const isInCart = (productId) => {
-    return state.items.some((item) => item.id === productId);
+    return state.items.some((item) => item.productId === productId);
   };
 
   const getCartItem = (productId) => {
-    return state.items.find((item) => item.id === productId);
+    return state.items.find((item) => item.productId === productId);
   };
 
   // Context value
@@ -346,6 +518,8 @@ export const CartProvider = ({ children }) => {
     cartTotal: getCartTotal(),
     totalAmount: state.totalAmount,
     totalItems: state.totalItems,
+    coupon: state.coupon,
+    isGuestCart: state.isGuestCart,
     loading: state.loading,
     error: state.error,
     isCartOpen: isOpen,
@@ -360,6 +534,7 @@ export const CartProvider = ({ children }) => {
     openCart,
     closeCart,
     loadCart,
+    mergeGuestCart,
 
     // Utilities
     isInCart,
