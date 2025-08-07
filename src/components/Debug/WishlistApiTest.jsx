@@ -49,7 +49,7 @@ const WishlistApiTest = () => {
   const testBackendConnection = async () => {
     setLoading(true);
     try {
-      const response = await fetch("http://localhost:5273/api/auth/profile", {
+      const response = await fetch("https://localhost:8080/api/auth/profile", {
         method: "GET",
         headers: {
           "Content-Type": "application/json",
@@ -74,7 +74,7 @@ const WishlistApiTest = () => {
   const testWishlistEndpoint = async () => {
     setLoading(true);
     try {
-      const response = await fetch("http://localhost:5273/api/wishlist", {
+      const response = await fetch("https://localhost:8080/api/wishlist", {
         method: "GET",
         headers: {
           "Content-Type": "application/json",

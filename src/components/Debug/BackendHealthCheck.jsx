@@ -25,7 +25,7 @@ const BackendHealthCheck = () => {
   const testBasicConnection = async () => {
     setLoading(true);
     try {
-      const response = await fetch("http://localhost:5273", {
+      const response = await fetch("https://localhost:8080", {
         method: "GET",
       });
 
@@ -49,7 +49,7 @@ const BackendHealthCheck = () => {
     setLoading(true);
     try {
       const token = localStorage.getItem("auth_token");
-      const response = await fetch("http://localhost:5273/api/auth/profile", {
+      const response = await fetch("https://localhost:8080/api/auth/profile", {
         method: "GET",
         headers: {
           "Content-Type": "application/json",
@@ -86,7 +86,7 @@ const BackendHealthCheck = () => {
       const token = localStorage.getItem("auth_token");
 
       // Test with auth headers
-      const response = await fetch("http://localhost:5273/api/wishlist", {
+      const response = await fetch("https://localhost:8080/api/wishlist", {
         method: "GET",
         headers: {
           "Content-Type": "application/json",
@@ -132,7 +132,7 @@ const BackendHealthCheck = () => {
 
     for (const endpoint of endpoints) {
       try {
-        const response = await fetch(`http://localhost:5273${endpoint}`, {
+        const response = await fetch(`https://localhost:8080${endpoint}`, {
           method: "GET",
           headers: {
             Authorization: `Bearer ${localStorage.getItem("auth_token")}`,

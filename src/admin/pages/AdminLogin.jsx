@@ -48,8 +48,15 @@ const AdminLogin = () => {
       const result = await authService.login(formData);
 
       if (result.success) {
-        // Check if user has admin/staff role
-        if (result.user.role === "Admin" || result.user.role === "Staff") {
+        // Check if user has admin/staff/superadmin role
+        if (
+          result.user.role === "Admin" ||
+          result.user.role === "Staff" ||
+          result.user.role === 3 || // Admin
+          result.user.role === 2 || // Staff
+          result.user.role === "SuperAdmin" ||
+          result.user.role === 4 // SuperAdmin
+        ) {
           navigate("/admin");
         } else {
           setError("Bạn không có quyền truy cập vào trang quản trị");
@@ -108,7 +115,7 @@ const AdminLogin = () => {
               </label>
               <div className="relative">
                 <Mail
-                  className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"
+                  className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 pointer-events-none"
                   size={18}
                 />
                 <input
@@ -117,7 +124,8 @@ const AdminLogin = () => {
                   name="email"
                   value={formData.email}
                   onChange={handleChange}
-                  className="form-input pl-10"
+                  className="form-input w-full h-12"
+                  style={{ paddingLeft: "3rem" }}
                   placeholder="admin@sakurahome.com"
                   required
                   disabled={loading}
@@ -132,7 +140,7 @@ const AdminLogin = () => {
               </label>
               <div className="relative">
                 <Lock
-                  className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"
+                  className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 pointer-events-none"
                   size={18}
                 />
                 <input
@@ -141,7 +149,8 @@ const AdminLogin = () => {
                   name="password"
                   value={formData.password}
                   onChange={handleChange}
-                  className="form-input pl-10 pr-10"
+                  className="form-input pr-10 w-full h-12"
+                  style={{ paddingLeft: "3rem" }}
                   placeholder="••••••••"
                   required
                   disabled={loading}
@@ -196,7 +205,7 @@ const AdminLogin = () => {
               <strong>Staff:</strong> staff@sakurahome.com
             </p>
             <p>
-              <strong>Password:</strong> Admin123@
+              <strong>Password:</strong> Admin123!
             </p>
           </div>
         </div>

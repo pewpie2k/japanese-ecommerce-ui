@@ -1,6 +1,6 @@
 // services/index.js - Complete API Services
 // Updated to match backend API documentation
-// API Base URL: http://localhost:5273/api
+// API Base URL: https://localhost:8080/api
 // All authentication endpoints under /api/auth/*
 import apiClient, { cartService, wishlistService } from "./api.js";
 

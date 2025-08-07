@@ -2,7 +2,7 @@
 import axios from "axios";
 
 const API_BASE_URL =
-  import.meta.env.VITE_API_URL || "http://localhost:5273/api";
+  import.meta.env.VITE_API_URL || "https://localhost:8080/api";
 
 // Create axios instance with interceptors
 const adminApiClient = axios.create({
@@ -123,7 +123,15 @@ export const authService = {
   // Check admin role
   checkAdminRole() {
     const adminInfo = JSON.parse(localStorage.getItem("adminInfo") || "{}");
-    return adminInfo.role === "Admin" || adminInfo.role === "Staff";
+    // Chấp nhận cả số và chuỗi
+    return (
+      adminInfo.role === "Admin" ||
+      adminInfo.role === "Staff" ||
+      adminInfo.role === 3 || // Admin
+      adminInfo.role === 2 || // Staff
+      adminInfo.role === "SuperAdmin" ||
+      adminInfo.role === 4 // SuperAdmin
+    );
   },
 
   // Check if logged in

@@ -60,7 +60,7 @@ cp .env.example .env
 Cập nhật các giá trị trong `.env`:
 
 ```env
-VITE_API_BASE_URL=http://localhost:5273/api
+VITE_API_BASE_URL=https://localhost:8080/api
 VITE_API_TIMEOUT=10000
 VITE_APP_NAME=Nihon Store
 ```
@@ -102,7 +102,7 @@ Project sử dụng Vite proxy để tránh CORS issues:
 server: {
   proxy: {
     '/api': {
-      target: 'http://localhost:5273',
+      target: 'https://localhost:8080',
       changeOrigin: true,
       secure: false,
     }

@@ -54,7 +54,7 @@ const testPayloads = [
 
 // Function to test each payload
 async function testAddToCart(payload, sessionId = "guest_test_123") {
-  const url = `http://localhost:5273/api/cart/items?sessionId=${sessionId}`;
+  const url = `https://localhost:8080/api/cart/items?sessionId=${sessionId}`;
 
   try {
     const response = await fetch(url, {
