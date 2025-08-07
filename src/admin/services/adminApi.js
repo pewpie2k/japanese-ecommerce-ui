@@ -123,15 +123,7 @@ export const authService = {
   // Check admin role
   checkAdminRole() {
     const adminInfo = JSON.parse(localStorage.getItem("adminInfo") || "{}");
-    // Chấp nhận cả số và chuỗi
-    return (
-      adminInfo.role === "Admin" ||
-      adminInfo.role === "Staff" ||
-      adminInfo.role === 3 || // Admin
-      adminInfo.role === 2 || // Staff
-      adminInfo.role === "SuperAdmin" ||
-      adminInfo.role === 4 // SuperAdmin
-    );
+    return adminInfo.role === "Admin" || adminInfo.role === "Staff";
   },
 
   // Check if logged in
