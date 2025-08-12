@@ -19,7 +19,6 @@ import {
   formatDate,
   getStatusColor,
 } from "../services/adminApi";
-import AdminApiTest from "../components/AdminApiTest";
 
 const AdminDashboard = () => {
   const [stats, setStats] = useState(null);
@@ -414,11 +413,6 @@ const AdminDashboard = () => {
               )}
             </div>
           </div>
-        </div>
-
-        {/* API Test Component */}
-        <div className="mt-6">
-          <AdminApiTest />
         </div>
       </div>
     </div>

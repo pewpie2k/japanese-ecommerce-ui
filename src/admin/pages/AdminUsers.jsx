@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import UserDetailModal from "../components/UserDetailModal";
 import {
   Search,
   Plus,
@@ -12,6 +13,7 @@ import { userService, formatDate } from "../services/adminApi";
 
 const AdminUsers = () => {
   const [users, setUsers] = useState([]);
+  const [selectedUser, setSelectedUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [pagination, setPagination] = useState({
@@ -39,11 +41,11 @@ const AdminUsers = () => {
         ...filters,
       });
 
-      setUsers(response.items || []);
+      setUsers(response.users || []);
       setPagination((prev) => ({
         ...prev,
-        totalItems: response.totalItems || 0,
-        totalPages: Math.ceil((response.totalItems || 0) / pagination.pageSize),
+        totalItems: response.totalCount || 0,
+        totalPages: Math.ceil((response.totalCount || 0) / pagination.pageSize),
       }));
     } catch (error) {
       console.error("Load users error:", error);
@@ -212,9 +214,13 @@ const AdminUsers = () => {
                       <td>
                         <div className="flex items-center gap-3">
                           <div className="w-10 h-10 bg-gradient-to-br from-pink-500 to-rose-500 rounded-full flex items-center justify-center text-white font-semibold">
-                            {(user.firstName || user.fullName || user.email)
-                              ?.charAt(0)
-                              ?.toUpperCase() || "U"}
+                            {(
+                              user.fullName?.charAt(0) ||
+                              user.firstName?.charAt(0) ||
+                              user.userName?.charAt(0) ||
+                              user.email?.charAt(0) ||
+                              "U"
+                            ).toUpperCase()}
                           </div>
                           <div>
                             <div className="font-medium">
@@ -222,6 +228,8 @@ const AdminUsers = () => {
                                 `${user.firstName || ""} ${
                                   user.lastName || ""
                                 }`.trim() ||
+                                user.userName ||
+                                user.email ||
                                 "Unknown User"}
                             </div>
                             <div className="text-sm text-gray-500">
@@ -232,28 +240,34 @@ const AdminUsers = () => {
                       </td>
                       <td>
                         <span
-                          className={`badge ${
-                            user.role === "Admin"
-                              ? "badge-error"
-                              : user.role === "Staff"
-                              ? "badge-warning"
-                              : "badge-gray"
-                          }`}
+                          className={`px-3 py-1 rounded-full text-sm font-bold text-white shadow-sm
+                            ${
+                              user.role === "SuperAdmin"
+                                ? "bg-purple-600"
+                                : user.role === "Admin"
+                                ? "bg-red-500"
+                                : user.role === "Staff"
+                                ? "bg-yellow-500 text-gray-900"
+                                : "bg-gray-400"
+                            }
+                          `}
                         >
                           {user.role || "Customer"}
                         </span>
                       </td>
                       <td>
                         <span
-                          className={`badge ${
-                            user.tier === "Platinum"
-                              ? "badge-gray"
-                              : user.tier === "Gold"
-                              ? "badge-warning"
-                              : user.tier === "Silver"
-                              ? "badge-info"
-                              : "badge-gray"
-                          }`}
+                          className={`px-3 py-1 rounded-full text-sm font-bold shadow-sm
+                            ${
+                              user.tier === "Platinum"
+                                ? "bg-gray-400 text-white"
+                                : user.tier === "Gold"
+                                ? "bg-yellow-400 text-gray-900"
+                                : user.tier === "Silver"
+                                ? "bg-blue-400 text-white"
+                                : "bg-orange-400 text-white"
+                            }
+                          `}
                         >
                           {user.tier || "Bronze"}
                         </span>
@@ -264,14 +278,31 @@ const AdminUsers = () => {
                             handleStatusToggle(user.id, user.status)
                           }
                           className={`badge cursor-pointer ${
-                            user.status === "Active"
+                            user.status === 2 || user.status === "Active"
                               ? "badge-success"
-                              : user.status === "Locked"
+                              : user.status === 3 || user.status === "Suspended"
                               ? "badge-error"
+                              : user.status === 4 || user.status === "Banned"
+                              ? "badge-error"
+                              : user.status === 5 || user.status === "Inactive"
+                              ? "badge-gray"
+                              : user.status === 1 || user.status === "Pending"
+                              ? "badge-warning"
                               : "badge-gray"
                           }`}
                         >
-                          {user.status || "Unknown"}
+                          {(() => {
+                            const statusMap = {
+                              1: "Pending",
+                              2: "Active",
+                              3: "Suspended",
+                              4: "Banned",
+                              5: "Inactive",
+                            };
+                            return (
+                              statusMap[user.status] || user.status || "Unknown"
+                            );
+                          })()}
                         </button>
                       </td>
                       <td className="font-medium">
@@ -287,6 +318,7 @@ const AdminUsers = () => {
                           <button
                             className="action-button"
                             title="Xem chi tiết"
+                            onClick={() => setSelectedUser(user)}
                           >
                             <Eye size={16} />
                           </button>
@@ -353,6 +385,13 @@ const AdminUsers = () => {
           </div>
         )}
       </div>
+      {/* User Detail Modal */}
+      {selectedUser && (
+        <UserDetailModal
+          user={selectedUser}
+          onClose={() => setSelectedUser(null)}
+        />
+      )}
     </div>
   );
 };

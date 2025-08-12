@@ -123,9 +123,20 @@ export const authService = {
   // Check admin role
   checkAdminRole() {
     const adminInfo = JSON.parse(localStorage.getItem("adminInfo") || "{}");
-    return adminInfo.role === "Admin" || adminInfo.role === "Staff";
+    let role = adminInfo.role;
+    // Ép kiểu về số nếu có thể
+    if (typeof role === "string" && !isNaN(role)) {
+      role = Number(role);
+    }
+    return (
+      role === 2 ||
+      role === 3 ||
+      role === 4 ||
+      role === "Staff" ||
+      role === "Admin" ||
+      role === "SuperAdmin"
+    );
   },
-
   // Check if logged in
   isLoggedIn() {
     const token = localStorage.getItem("adminToken");
@@ -142,7 +153,7 @@ export const dashboardService = {
   // Get dashboard overview
   async getOverview() {
     try {
-      const response = await adminApiClient.get("/dashboard/overview");
+      const response = await adminApiClient.get("/Admin/dashboard/overview");
       return response.data.success ? response.data.data : null;
     } catch (error) {
       console.error("Dashboard overview error:", error);
@@ -154,7 +165,7 @@ export const dashboardService = {
   async getSalesAnalytics(period = "30d") {
     try {
       const response = await adminApiClient.get(
-        `/analytics/sales?period=${period}`
+        `/Admin/analytics/sales?period=${period}`
       );
       return response.data.success ? response.data.data : null;
     } catch (error) {
@@ -167,7 +178,7 @@ export const dashboardService = {
   async getTopProducts(limit = 10, period = "30d") {
     try {
       const response = await adminApiClient.get(
-        `/analytics/top-products?limit=${limit}&period=${period}`
+        `/Admin/analytics/top-products?limit=${limit}&period=${period}`
       );
       return response.data.success ? response.data.data : [];
     } catch (error) {
@@ -191,10 +202,17 @@ export const userService = {
         ...filters,
       });
 
-      const response = await adminApiClient.get(`/user?${params}`);
-      return response.data.success
-        ? response.data
-        : { items: [], totalItems: 0 };
+      const response = await adminApiClient.get(`/Admin/users?${params}`);
+      if (response.data.success && response.data.data) {
+        // Trả về structure gọn cho frontend
+        return {
+          users: response.data.data.users || [],
+          totalCount: response.data.data.totalCount || 0,
+          page: response.data.data.page || 1,
+          pageSize: response.data.data.pageSize || 20,
+        };
+      }
+      return { users: [], totalCount: 0, page: 1, pageSize: 20 };
     } catch (error) {
       console.error("Get users error:", error);
       throw error;
@@ -204,7 +222,7 @@ export const userService = {
   // Get user by ID
   async getUserById(userId) {
     try {
-      const response = await adminApiClient.get(`/user/${userId}`);
+      const response = await adminApiClient.get(`/Admin/users/${userId}`);
       return response.data.success ? response.data.data : null;
     } catch (error) {
       console.error("Get user by ID error:", error);
@@ -215,7 +233,10 @@ export const userService = {
   // Update user
   async updateUser(userId, userData) {
     try {
-      const response = await adminApiClient.put(`/user/${userId}`, userData);
+      const response = await adminApiClient.put(
+        `/Admin/users/${userId}`,
+        userData
+      );
       return response.data;
     } catch (error) {
       console.error("Update user error:", error);
@@ -226,9 +247,12 @@ export const userService = {
   // Toggle user status
   async toggleUserStatus(userId, status) {
     try {
-      const response = await adminApiClient.patch(`/user/${userId}/status`, {
-        status,
-      });
+      const response = await adminApiClient.patch(
+        `/Admin/users/${userId}/status`,
+        {
+          status,
+        }
+      );
       return response.data;
     } catch (error) {
       console.error("Toggle user status error:", error);
@@ -239,7 +263,7 @@ export const userService = {
   // Get user statistics
   async getUserStats() {
     try {
-      const response = await adminApiClient.get("/user/stats");
+      const response = await adminApiClient.get("/Admin/users/stats");
       return response.data.success ? response.data.data : null;
     } catch (error) {
       console.error("Get user stats error:", error);
