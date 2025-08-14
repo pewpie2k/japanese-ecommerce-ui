@@ -62,7 +62,7 @@ Cập nhật các giá trị trong `.env`:
 ```env
 VITE_API_BASE_URL=https://localhost:8080/api
 VITE_API_TIMEOUT=10000
-VITE_APP_NAME=Nihon Store
+VITE_APP_NAME=Sakura Home
 ```
 
 ### 4. Chạy development server
