@@ -416,7 +416,7 @@ const AdminLogin = () => {
           )}
 
           {/* Login Form */}
-          <div className="space-y-6">
+          <form className="space-y-6" onSubmit={handleSubmit}>
             {/* Email Field */}
             <div className="form-group">
               <label htmlFor="email" className="form-label">
@@ -477,8 +477,7 @@ const AdminLogin = () => {
 
             {/* Submit Button */}
             <button
-              type="button"
-              onClick={handleSubmit}
+              type="submit"
               disabled={loading}
               className="btn btn-primary w-full btn-lg relative overflow-hidden"
             >
@@ -494,7 +493,7 @@ const AdminLogin = () => {
                 </div>
               )}
             </button>
-          </div>
+          </form>
 
           {/* Footer */}
           <div className="mt-8 pt-6 border-t border-gray-200 text-center">
