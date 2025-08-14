@@ -1,83 +1,39 @@
-import { useState } from "react";
-import { products, categories } from "../constants/mockData";
-import Header from "../components/Header";
-import SideDrawer from "../components/SideDrawer";
-import HeroSection from "../components/HeroSection";
-import CategoryChips from "../components/CategoryChips";
-import ProductGrid from "../components/ProductGrid";
-import FeaturesSection from "../components/FeaturesSection";
-import Footer from "../components/Footer";
-import Notification from "../components/NotificationBar";
-import { CssBaseline, Container, Box } from "@mui/material";
+import React from "react";
+import HeroSection from "../components/Layout/HeroSection.jsx";
+import FeatureSection from "../components/Layout/FeatureSection.jsx";
+import Newsletter from "../components/Layout/Newsletter.jsx";
+import FeaturedProducts from "../components/Product/FeaturedProducts.jsx";
 
-function Home() {
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [selectedCategory, setSelectedCategory] = useState("all");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [notification, setNotification] = useState({
-    show: false,
-    message: "",
-    type: "success",
-  });
-
-  const filteredProducts = products.filter(
-    (product) =>
-      (selectedCategory === "all" || product.category === selectedCategory) &&
-      product.name.toLowerCase().includes(searchQuery.toLowerCase())
-  );
-
-  // Notification
-  const showNotification = (message, type = "success") => {
-    setNotification({ show: true, message, type });
-    setTimeout(
-      () => setNotification({ show: false, message: "", type: "success" }),
-      3000
-    );
-  };
-
+const Home = ({
+  addToCart,
+  toggleWishlist,
+  wishlistItems,
+  isInWishlist,
+  onQuickView,
+  onNotification,
+}) => {
   return (
-    <>
-      <CssBaseline />
-      <Header
-        onMenuClick={() => setDrawerOpen(true)}
-        cartItems={2}
-        onSearch={setSearchQuery}
-        searchQuery={searchQuery}
+    <div className="min-h-screen">
+      {/* Hero Section */}
+      <HeroSection />
+
+      {/* Featured Products */}
+      <FeaturedProducts
+        addToCart={addToCart}
+        toggleWishlist={toggleWishlist}
+        wishlistItems={wishlistItems}
+        isInWishlist={isInWishlist}
+        onQuickView={onQuickView}
+        onNotification={onNotification}
       />
-      <SideDrawer
-        open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
-        categories={categories}
-        selectedCategory={selectedCategory}
-        onCategorySelect={(cat) => {
-          setSelectedCategory(cat);
-          setDrawerOpen(false);
-        }}
-      />
-      <Container maxWidth="lg">
-        <Box mt={4}>
-          <HeroSection />
-          <CategoryChips
-            categories={categories}
-            selectedCategory={selectedCategory}
-            onCategorySelect={setSelectedCategory}
-          />
-          <ProductGrid
-            products={filteredProducts}
-            onAddToCart={(product) =>
-              showNotification(`${product.name} has been added to cart!`)
-            }
-            onToggleFavorite={() => {}}
-          />
-        </Box>
-      </Container>
-      <FeaturesSection />
-      <Footer />
-      <Notification
-        notification={notification}
-        onClose={() => setNotification({ show: false })}
-      />
-    </>
+
+      {/* Features Section */}
+      <FeatureSection />
+
+      {/* Newsletter */}
+      <Newsletter />
+    </div>
   );
-}
+};
+
 export default Home;

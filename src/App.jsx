@@ -1,91 +1,534 @@
-import React, { useState } from "react";
-import { ThemeProvider, CssBaseline, Container, Box } from "@mui/material";
-import theme from "./theme/theme";
-import { mockCategories, mockProducts } from "./constants/mockData";
-import Header from "./components/Header";
-import SideDrawer from "./components/SideDrawer";
-import HeroSection from "./components/HeroSection";
-import CategoryChips from "./components/CategoryChips";
-import ProductGrid from "./components/ProductGrid";
-import FeaturesSection from "./components/FeaturesSection";
-import Footer from "./components/Footer";
-import NotificationBar from "./components/NotificationBar";
-import ScrollTopButton from "./components/ScrollTopButton";
+// App.jsx - Updated with real authentication
+import React, { useState, useEffect } from "react";
+import "./styles/styles.css";
+import {
+  BrowserRouter as Router,
+  Routes,
+  Route,
+  useParams,
+} from "react-router-dom";
+import Header from "./components/Header/MainHeader";
+import { Footer } from "./components/Layout";
+import { Home, ProductsPage, UserProfile } from "./pages";
+import { LoginModal, SignupModal } from "./components/Auth";
+import { QuickViewProduct, ProductDetailPage } from "./components/Product";
+import { ScrollTopButton, NotificationBar } from "./components/Common";
+import { ShoppingCart } from "./components/Cart";
+import { CartProvider } from "./contexts/CartContext";
+import { useCart, useWishlist, useProduct } from "./hooks";
+import { transformProduct } from "./utils/dataTransform";
+import { userService } from "./services";
 
-export default function App() {
-  const [drawerOpen, setDrawerOpen] = useState(false);
+// Import Admin Router
+import AdminRouter from "./admin/AdminRouter";
+
+const App = () => {
+  return (
+    <CartProvider>
+      <Router>
+        <Routes>
+          {/* Admin Routes */}
+          <Route path="/admin/*" element={<AdminRouter />} />
+
+          {/* Customer Routes */}
+          <Route path="/*" element={<AppContent />} />
+        </Routes>
+      </Router>
+    </CartProvider>
+  );
+};
+
+const AppContent = () => {
+  const {
+    cartItems,
+    isCartOpen,
+    addToCart: addToCartContext,
+    openCart,
+    closeCart,
+  } = useCart();
+
+  const { wishlistItems, wishlistCount, toggleWishlist, isInWishlist } =
+    useWishlist();
+
+  // Debug wishlist data
+  // Debug information (reduced for performance)
+  if (import.meta.env.DEV && Math.random() < 0.05) {
+    console.log("🔍 App.jsx wishlist debug:", {
+      wishlistItems: wishlistItems.length,
+      wishlistCount,
+      toggleWishlist: typeof toggleWishlist,
+      isInWishlist: typeof isInWishlist,
+    });
+  }
+
+  // UI States
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState("all");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [notification, setNotification] = useState({
-    show: false,
-    message: "",
-    type: "success",
+  const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
+  const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
+  const [isSignupModalOpen, setIsSignupModalOpen] = useState(false);
+  const [isQuickViewOpen, setIsQuickViewOpen] = useState(false);
+  const [quickViewProduct, setQuickViewProduct] = useState(null);
+  const [quickViewQuantity, setQuickViewQuantity] = useState(1);
+
+  // Auth States
+  const [user, setUser] = useState(null);
+  const [isAuthLoading, setIsAuthLoading] = useState(false);
+
+  // Data States
+  const [notifications, setNotifications] = useState([]);
+  const [loginForm, setLoginForm] = useState({ email: "", password: "" });
+  const [signupForm, setSignupForm] = useState({
+    firstName: "",
+    lastName: "",
+    email: "",
+    password: "",
+    confirmPassword: "",
   });
 
-  const filteredProducts = mockProducts.filter((product) => {
-    const matchesCategory =
-      selectedCategory === "all" || product.category === selectedCategory;
-    const matchesSearch = product.name
-      .toLowerCase()
-      .includes(searchQuery.toLowerCase());
-    return matchesCategory && matchesSearch;
-  });
+  // Check for stored user data on app load
+  useEffect(() => {
+    const checkStoredUser = () => {
+      if (userService.isLoggedIn()) {
+        const storedUser = userService.getStoredUser();
+        if (storedUser) {
+          setUser({
+            id: storedUser.id,
+            name:
+              storedUser.fullName ||
+              `${storedUser.firstName} ${storedUser.lastName}`,
+            email: storedUser.email,
+            firstName: storedUser.firstName,
+            lastName: storedUser.lastName,
+            avatar:
+              storedUser.avatar ||
+              "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100&h=100&fit=crop&crop=face",
+            tier: storedUser.tier,
+            points: storedUser.points,
+            totalSpent: storedUser.totalSpent,
+          });
+        }
+      }
+    };
 
-  const showNotification = (message, type = "success") =>
-    setNotification({ show: true, message, type });
+    checkStoredUser();
+  }, []);
+
+  // Add notification with duplicate prevention
+  const addNotification = (type, title, message) => {
+    const newNotification = {
+      id: Date.now() + Math.random(),
+      type,
+      title,
+      message,
+    };
+
+    setNotifications((prev) => {
+      const recentDuplicate = prev.find(
+        (n) =>
+          n.message === message &&
+          n.type === type &&
+          newNotification.id - n.id < 1000
+      );
+
+      if (recentDuplicate) {
+        return prev;
+      }
+
+      return [...prev, newNotification];
+    });
+
+    setTimeout(() => {
+      setNotifications((prev) =>
+        prev.filter((n) => n.id !== newNotification.id)
+      );
+    }, 5000);
+  };
+
+  // Remove notification
+  const removeNotification = (id) => {
+    setNotifications((prev) => prev.filter((n) => n.id !== id));
+  };
+
+  // Enhanced add to cart with notifications
+  const addToCart = async (product) => {
+    try {
+      // Log only important info
+      if (import.meta.env.DEV) {
+        console.log("🛒 App.addToCart:", product.name);
+      }
+
+      const result = await addToCartContext(product);
+
+      if (result && result.success) {
+        addNotification(
+          "success",
+          "Thành công!",
+          `Đã thêm ${product.name} vào giỏ hàng`
+        );
+      } else {
+        addNotification(
+          "error",
+          "Lỗi!",
+          result?.message || "Không thể thêm sản phẩm vào giỏ hàng"
+        );
+      }
+    } catch (error) {
+      console.error("🛒 App.addToCart error:", error);
+      addNotification("error", "Lỗi!", "Không thể thêm sản phẩm vào giỏ hàng");
+    }
+  };
+
+  // Handle checkout
+  const handleCheckout = () => {
+    if (!user) {
+      addNotification(
+        "warning",
+        "Cần đăng nhập",
+        "Vui lòng đăng nhập để tiếp tục thanh toán"
+      );
+      setIsLoginModalOpen(true);
+      return;
+    }
+
+    addNotification(
+      "info",
+      "Chức năng đang phát triển",
+      "Tính năng thanh toán sẽ có trong phiên bản tiếp theo"
+    );
+    closeCart();
+  };
+
+  // Handle real login with API
+  const handleLogin = async (e) => {
+    e.preventDefault();
+
+    if (!loginForm.email || !loginForm.password) {
+      addNotification("error", "Lỗi!", "Vui lòng điền đầy đủ thông tin");
+      return;
+    }
+
+    setIsAuthLoading(true);
+
+    try {
+      const response = await userService.login({
+        email: loginForm.email,
+        password: loginForm.password,
+      });
+
+      if (response.success && response.user) {
+        // Set user data from API response
+        setUser({
+          id: response.user.id,
+          name:
+            response.user.fullName ||
+            `${response.user.firstName} ${response.user.lastName}`,
+          email: response.user.email,
+          firstName: response.user.firstName,
+          lastName: response.user.lastName,
+          avatar:
+            response.user.avatar ||
+            "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100&h=100&fit=crop&crop=face",
+          tier: response.user.tier,
+          points: response.user.points,
+          totalSpent: response.user.totalSpent,
+        });
+
+        setIsLoginModalOpen(false);
+        setLoginForm({ email: "", password: "" });
+
+        // Force reload cart and wishlist after login
+        setTimeout(() => {
+          window.location.reload();
+        }, 1000);
+
+        addNotification(
+          "success",
+          "Chào mừng!",
+          `Xin chào ${
+            response.user.fullName || response.user.firstName
+          }! Đang tải dữ liệu...`
+        );
+      } else {
+        addNotification(
+          "error",
+          "Đăng nhập thất bại",
+          response.message || "Thông tin đăng nhập không chính xác"
+        );
+      }
+    } catch (error) {
+      console.error("Login error:", error);
+      addNotification(
+        "error",
+        "Lỗi đăng nhập",
+        error.message || "Không thể kết nối đến server"
+      );
+    } finally {
+      setIsAuthLoading(false);
+    }
+  };
+
+  // Handle real signup with API
+  const handleSignup = async (e) => {
+    e.preventDefault();
+
+    if (
+      !signupForm.firstName ||
+      !signupForm.lastName ||
+      !signupForm.email ||
+      !signupForm.password
+    ) {
+      addNotification("error", "Lỗi!", "Vui lòng điền đầy đủ thông tin");
+      return;
+    }
+
+    if (signupForm.password !== signupForm.confirmPassword) {
+      addNotification("error", "Lỗi!", "Mật khẩu không khớp");
+      return;
+    }
+
+    setIsAuthLoading(true);
+
+    try {
+      const response = await userService.register({
+        firstName: signupForm.firstName,
+        lastName: signupForm.lastName,
+        email: signupForm.email,
+        password: signupForm.password,
+        confirmPassword: signupForm.confirmPassword,
+      });
+
+      if (response.success && response.user) {
+        // Set user data from API response
+        setUser({
+          id: response.user.id,
+          name:
+            response.user.fullName ||
+            `${response.user.firstName} ${response.user.lastName}`,
+          email: response.user.email,
+          firstName: response.user.firstName,
+          lastName: response.user.lastName,
+          avatar:
+            response.user.avatar ||
+            "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100&h=100&fit=crop&crop=face",
+          tier: response.user.tier,
+          points: response.user.points,
+          totalSpent: response.user.totalSpent,
+        });
+
+        setIsSignupModalOpen(false);
+        setSignupForm({
+          firstName: "",
+          lastName: "",
+          email: "",
+          password: "",
+          confirmPassword: "",
+        });
+        addNotification(
+          "success",
+          "Chào mừng!",
+          `Tài khoản ${
+            response.user.fullName || response.user.firstName
+          } đã được tạo thành công!`
+        );
+      } else {
+        addNotification(
+          "error",
+          "Đăng ký thất bại",
+          response.message || "Không thể tạo tài khoản"
+        );
+      }
+    } catch (error) {
+      console.error("Signup error:", error);
+      addNotification(
+        "error",
+        "Lỗi đăng ký",
+        error.message || "Không thể kết nối đến server"
+      );
+    } finally {
+      setIsAuthLoading(false);
+    }
+  };
+
+  // Handle logout
+  const handleLogout = async () => {
+    try {
+      await userService.logout();
+      setUser(null);
+      setIsUserMenuOpen(false);
+      addNotification("info", "Hẹn gặp lại!", "Đã đăng xuất thành công");
+    } catch (error) {
+      console.error("Logout error:", error);
+      // Still log out locally even if API call fails
+      setUser(null);
+      setIsUserMenuOpen(false);
+      addNotification("info", "Hẹn gặp lại!", "Đã đăng xuất thành công");
+    }
+  };
+
+  // Handle quick view
+  const handleQuickView = (product) => {
+    setQuickViewProduct(product);
+    setQuickViewQuantity(1);
+    setIsQuickViewOpen(true);
+  };
 
   return (
-    <ThemeProvider theme={theme}>
-      <CssBaseline />
-      <Header
-        onMenuClick={() => setDrawerOpen(true)}
-        cartItems={2}
-        onSearch={setSearchQuery}
-        searchQuery={searchQuery}
-      />
-      <SideDrawer
-        open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
-        categories={mockCategories}
-        selectedCategory={selectedCategory}
-        onCategorySelect={(cat) => {
-          setSelectedCategory(cat);
-          setDrawerOpen(false);
-        }}
-      />
-      <Container
-        maxWidth="lg"
-        sx={{ mt: { xs: 2, md: 6 }, mb: { xs: 3, md: 6 } }}
-      >
-        <Box sx={{ mb: { xs: 3, md: 6 } }}>
-          <HeroSection />
-        </Box>
-        <CategoryChips
-          categories={mockCategories}
-          selectedCategory={selectedCategory}
-          onCategorySelect={setSelectedCategory}
-        />
-        <ProductGrid
-          products={filteredProducts}
-          onAddToCart={(product) =>
-            showNotification(`${product.name} added to cart!`)
-          }
-          onToggleFavorite={() =>
-            showNotification("Favorites updated!", "info")
-          }
-        />
-      </Container>
-      <Box sx={{ background: "#f7fafc", py: { xs: 4, md: 8 } }}>
-        <Container maxWidth="lg">
-          <FeaturesSection />
-        </Container>
-      </Box>
-      <Footer />
+    <>
       <NotificationBar
-        notification={notification}
-        onClose={() => setNotification({ ...notification, show: false })}
+        notifications={notifications}
+        onClose={removeNotification}
       />
+      <Header
+        isMenuOpen={isMenuOpen}
+        setIsMenuOpen={setIsMenuOpen}
+        selectedCategory={selectedCategory}
+        setSelectedCategory={setSelectedCategory}
+        cartItems={cartItems}
+        wishlistItems={wishlistItems}
+        wishlistCount={wishlistCount}
+        user={user}
+        isUserMenuOpen={isUserMenuOpen}
+        setIsUserMenuOpen={setIsUserMenuOpen}
+        setIsLoginModalOpen={setIsLoginModalOpen}
+        setIsSignupModalOpen={setIsSignupModalOpen}
+        handleLogout={handleLogout}
+        openCart={openCart}
+        addToCart={addToCart}
+        onQuickView={handleQuickView}
+      />
+
+      <div className="pt-0">
+        {/* Debug components removed */}
+        <Routes>
+          <Route
+            path="/"
+            element={
+              <Home
+                addToCart={addToCart}
+                toggleWishlist={toggleWishlist}
+                wishlistItems={wishlistItems}
+                isInWishlist={isInWishlist}
+                onQuickView={handleQuickView}
+                onNotification={addNotification}
+              />
+            }
+          />
+          <Route
+            path="/products"
+            element={
+              <ProductsPage
+                selectedCategory={selectedCategory}
+                setSelectedCategory={setSelectedCategory}
+                addToCart={addToCart}
+                toggleWishlist={toggleWishlist}
+                wishlistItems={wishlistItems}
+                isInWishlist={isInWishlist}
+                onQuickView={handleQuickView}
+                onNotification={addNotification}
+              />
+            }
+          />
+          <Route
+            path="/product/:id"
+            element={
+              <ProductDetailWrapper
+                addToCart={addToCart}
+                toggleWishlist={toggleWishlist}
+                wishlistItems={wishlistItems}
+                isInWishlist={isInWishlist}
+              />
+            }
+          />
+          <Route path="/profile" element={<UserProfile />} />
+        </Routes>
+      </div>
+
+      <Footer />
+
+      <LoginModal
+        isOpen={isLoginModalOpen}
+        onClose={() => setIsLoginModalOpen(false)}
+        loginForm={loginForm}
+        setLoginForm={setLoginForm}
+        handleLogin={handleLogin}
+        setIsSignupModalOpen={setIsSignupModalOpen}
+        isLoading={isAuthLoading}
+      />
+      <SignupModal
+        isOpen={isSignupModalOpen}
+        onClose={() => setIsSignupModalOpen(false)}
+        signupForm={signupForm}
+        setSignupForm={setSignupForm}
+        handleSignup={handleSignup}
+        setIsLoginModalOpen={setIsLoginModalOpen}
+        isLoading={isAuthLoading}
+      />
+      <QuickViewProduct
+        isOpen={isQuickViewOpen}
+        onClose={() => setIsQuickViewOpen(false)}
+        product={quickViewProduct}
+        quantity={quickViewQuantity}
+        setQuantity={setQuickViewQuantity}
+        addToCart={addToCart}
+        toggleWishlist={toggleWishlist}
+        wishlistItems={wishlistItems}
+        isInWishlist={isInWishlist}
+      />
+
+      <ShoppingCart
+        isOpen={isCartOpen}
+        onClose={closeCart}
+        onCheckout={handleCheckout}
+      />
+
       <ScrollTopButton />
-    </ThemeProvider>
+    </>
+  );
+};
+
+function ProductDetailWrapper({
+  addToCart,
+  toggleWishlist,
+  wishlistItems,
+  isInWishlist,
+}) {
+  const { id } = useParams();
+  const { product: rawProduct, loading, error } = useProduct(parseInt(id, 10));
+  const product = transformProduct(rawProduct);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-red-600"></div>
+      </div>
+    );
+  }
+
+  if (error || !product) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <h2 className="text-2xl font-bold text-gray-800 mb-2">
+            Không tìm thấy sản phẩm
+          </h2>
+          <p className="text-gray-600">
+            Sản phẩm bạn tìm kiếm không tồn tại hoặc đã bị xóa.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <ProductDetailPage
+      product={product}
+      addToCart={addToCart}
+      toggleWishlist={toggleWishlist}
+      wishlistItems={wishlistItems}
+      isInWishlist={isInWishlist}
+    />
   );
 }
+
+export default App;
