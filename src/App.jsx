@@ -9,7 +9,7 @@ import {
 } from "react-router-dom";
 import Header from "./components/Header/MainHeader";
 import { Footer } from "./components/Layout";
-import { Home, ProductsPage, UserProfile } from "./pages";
+import { Home, ProductsPage, UserProfile, About } from "./pages";
 import { LoginModal, SignupModal } from "./components/Auth";
 import { QuickViewProduct, ProductDetailPage } from "./components/Product";
 import { ScrollTopButton, NotificationBar } from "./components/Common";
@@ -441,6 +441,7 @@ const AppContent = () => {
             }
           />
           <Route path="/profile" element={<UserProfile />} />
+          <Route path="/about" element={<About />} />
         </Routes>
       </div>
 

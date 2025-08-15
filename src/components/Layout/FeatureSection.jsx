@@ -62,22 +62,6 @@ const FeatureSection = () => {
             </div>
           ))}
         </div>
-
-        {/* Stats Section */}
-        <div className="mt-20 bg-gradient-to-r from-red-500/10 to-pink-500/10 rounded-3xl p-8">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
-            {stats.map((stat, index) => (
-              <div key={index} className="text-center">
-                <div
-                  className={`text-3xl md:text-4xl font-bold ${stat.color} mb-2`}
-                >
-                  {stat.value}
-                </div>
-                <div className="text-gray-600 font-semibold">{stat.label}</div>
-              </div>
-            ))}
-          </div>
-        </div>
       </div>
     </section>
   );
