@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import UserDetailModal from "../components/UserDetailModal";
+import UserEditModal from "../components/UserEditModal"; // Import UserEditModal
 import {
   Search,
   Plus,
@@ -14,6 +15,7 @@ import { userService, formatDate } from "../services/adminApi";
 const AdminUsers = () => {
   const [users, setUsers] = useState([]);
   const [selectedUser, setSelectedUser] = useState(null);
+  const [editingUser, setEditingUser] = useState(null); // State để quản lý user đang edit
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [pagination, setPagination] = useState({
@@ -67,6 +69,27 @@ const AdminUsers = () => {
     } catch (error) {
       console.error("Toggle status error:", error);
     }
+  };
+
+  // Handle edit user
+  const handleEditUser = (user) => {
+    setEditingUser(user);
+  };
+
+  // Handle save user after edit
+  const handleSaveUser = (updatedUser) => {
+    // Cập nhật user trong danh sách
+    setUsers((prevUsers) =>
+      prevUsers.map((user) =>
+        user.id === updatedUser.id ? { ...user, ...updatedUser } : user
+      )
+    );
+
+    // Đóng modal edit
+    setEditingUser(null);
+
+    // Reload lại data để đảm bảo tính nhất quán
+    loadUsers();
   };
 
   return (
@@ -322,7 +345,11 @@ const AdminUsers = () => {
                           >
                             <Eye size={16} />
                           </button>
-                          <button className="action-button" title="Chỉnh sửa">
+                          <button
+                            className="action-button"
+                            title="Chỉnh sửa"
+                            onClick={() => handleEditUser(user)} // Thêm onClick handler
+                          >
                             <Edit size={16} />
                           </button>
                           <button
@@ -385,11 +412,21 @@ const AdminUsers = () => {
           </div>
         )}
       </div>
+
       {/* User Detail Modal */}
       {selectedUser && (
         <UserDetailModal
           user={selectedUser}
           onClose={() => setSelectedUser(null)}
+        />
+      )}
+
+      {/* User Edit Modal */}
+      {editingUser && (
+        <UserEditModal
+          user={editingUser}
+          onClose={() => setEditingUser(null)}
+          onSave={handleSaveUser}
         />
       )}
     </div>

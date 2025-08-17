@@ -1,6 +1,5 @@
 import React from "react";
 import HeroSection from "../components/Layout/HeroSection.jsx";
-import FeatureSection from "../components/Layout/FeatureSection.jsx";
 import Newsletter from "../components/Layout/Newsletter.jsx";
 import FeaturedProducts from "../components/Product/FeaturedProducts.jsx";
 import TestimonialsSection from "../components/Layout/TestimonialsSection.jsx";
@@ -36,9 +35,6 @@ const Home = ({
 
       {/* Brand Story - Câu chuyện thương hiệu */}
       <BrandStorySection />
-
-      {/* Features Section */}
-      <FeatureSection />
 
       {/* Testimonials - Đánh giá khách hàng */}
       <TestimonialsSection />
