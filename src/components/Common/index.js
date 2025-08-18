@@ -1,3 +1,3 @@
 // Common Components
-export { default as ScrollTopButton } from "./ScrollTopButton.jsx";
+export { default as FloatingButtons } from "./FloatingButtons.jsx";
 export { default as NotificationBar } from "./NotificationBar.jsx";

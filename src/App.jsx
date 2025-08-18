@@ -1,4 +1,4 @@
-// App.jsx - Updated with real authentication
+// App.jsx - Updated with real authentication + FloatingButtons + ChatModal
 import React, { useState, useEffect } from "react";
 import "./styles/styles.css";
 import {
@@ -6,13 +6,16 @@ import {
   Routes,
   Route,
   useParams,
+  useNavigate,
 } from "react-router-dom";
 import Header from "./components/Header/MainHeader";
 import { Footer } from "./components/Layout";
-import { Home, ProductsPage, UserProfile } from "./pages";
+import { Home, ProductsPage, UserProfile, About } from "./pages";
 import { LoginModal, SignupModal } from "./components/Auth";
 import { QuickViewProduct, ProductDetailPage } from "./components/Product";
-import { ScrollTopButton, NotificationBar } from "./components/Common";
+import { NotificationBar } from "./components/Common";
+import FloatingButtons from "./components/Common/FloatingButtons";
+import ChatModal from "./components/Common/ChatModal";
 import { ShoppingCart } from "./components/Cart";
 import { CartProvider } from "./contexts/CartContext";
 import { useCart, useWishlist, useProduct } from "./hooks";
@@ -85,6 +88,9 @@ const AppContent = () => {
     password: "",
     confirmPassword: "",
   });
+
+  // Chat Modal State
+  const [isChatModalOpen, setIsChatModalOpen] = useState(false);
 
   // Check for stored user data on app load
   useEffect(() => {
@@ -373,6 +379,36 @@ const AppContent = () => {
     setIsQuickViewOpen(true);
   };
 
+  // Handle chat modal
+  const handleChatClick = () => {
+    setIsChatModalOpen(true);
+  };
+
+  // Handle share functionality
+  const handleShareClick = async () => {
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: "Cửa hàng trực tuyến",
+          text: "Khám phá những sản phẩm tuyệt vời tại cửa hàng của chúng tôi!",
+          url: window.location.href,
+        });
+      } else {
+        await navigator.clipboard.writeText(window.location.href);
+        addNotification(
+          "success",
+          "Thành công!",
+          "Đã copy link vào clipboard!"
+        );
+      }
+    } catch (error) {
+      if (error.name !== "AbortError") {
+        console.error("Share failed:", error);
+        addNotification("error", "Lỗi!", "Không thể chia sẻ link");
+      }
+    }
+  };
+
   return (
     <>
       <NotificationBar
@@ -441,6 +477,7 @@ const AppContent = () => {
             }
           />
           <Route path="/profile" element={<UserProfile />} />
+          <Route path="/about" element={<About />} />
         </Routes>
       </div>
 
@@ -482,7 +519,18 @@ const AppContent = () => {
         onCheckout={handleCheckout}
       />
 
-      <ScrollTopButton />
+      {/* Floating Buttons - chỉ hiện quick actions ở trang chi tiết sản phẩm */}
+      <FloatingButtons
+        onMessageClick={handleChatClick}
+        onShareClick={handleShareClick}
+      />
+
+      {/* Chat Modal */}
+      <ChatModal
+        isOpen={isChatModalOpen}
+        onClose={() => setIsChatModalOpen(false)}
+        productInfo={null} // Sẽ được set từ product detail page
+      />
     </>
   );
 };
@@ -494,39 +542,21 @@ function ProductDetailWrapper({
   isInWishlist,
 }) {
   const { id } = useParams();
-  const { product: rawProduct, loading, error } = useProduct(parseInt(id, 10));
-  const product = transformProduct(rawProduct);
+  const navigate = useNavigate();
 
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-red-600"></div>
-      </div>
-    );
-  }
+  console.log("🔍 ProductDetailWrapper: id from useParams =", id);
 
-  if (error || !product) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <h2 className="text-2xl font-bold text-gray-800 mb-2">
-            Không tìm thấy sản phẩm
-          </h2>
-          <p className="text-gray-600">
-            Sản phẩm bạn tìm kiếm không tồn tại hoặc đã bị xóa.
-          </p>
-        </div>
-      </div>
-    );
-  }
+  const handleProductClick = (product) => {
+    navigate(`/product/${product.id}`);
+  };
 
   return (
     <ProductDetailPage
-      product={product}
+      productId={parseInt(id, 10)}
       addToCart={addToCart}
       toggleWishlist={toggleWishlist}
       wishlistItems={wishlistItems}
-      isInWishlist={isInWishlist}
+      onProductClick={handleProductClick}
     />
   );
 }

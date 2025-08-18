@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Mail } from "lucide-react";
 
 const Newsletter = ({ onSubscribe }) => {
   const [email, setEmail] = useState("");
@@ -12,37 +13,43 @@ const Newsletter = ({ onSubscribe }) => {
   };
 
   return (
-    <section className="py-16 bg-gradient-to-r from-red-500 to-pink-500">
-      <div className="container mx-auto px-4 text-center">
-        <h2 className="text-3xl font-bold text-white mb-4">
-          Nhận Tin Khuyến Mãi
-        </h2>
-        <p className="text-white opacity-90 mb-8 max-w-2xl mx-auto">
-          Đăng ký để nhận thông tin về sản phẩm mới và ưu đãi đặc biệt từ Nihon
-          Store
-        </p>
-        <form
-          onSubmit={handleSubmit}
-          className="flex flex-col sm:flex-row max-w-md mx-auto gap-4"
-        >
-          <input
-            type="email"
-            placeholder="Email của bạn"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="flex-1 px-4 py-3 rounded-lg border-0 focus:outline-none focus:ring-2 focus:ring-white"
-            required
-          />
-          <button
-            type="submit"
-            className="bg-white text-red-500 px-8 py-3 rounded-lg font-semibold hover:bg-gray-100 transition-colors"
+    <section className="py-16 bg-gradient-to-r from-gray-900 to-slate-900">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+        <div className="bg-white/5 backdrop-blur-sm rounded-3xl p-8 border border-white/10">
+          <Mail className="w-12 h-12 text-red-400 mx-auto mb-6" />
+          <h3 className="text-2xl font-bold text-white mb-4">
+            Đăng Ký Nhận Tin Khuyến Mãi
+          </h3>
+          <p className="text-gray-300 mb-8">
+            Nhận ngay voucher 10% và cập nhật sản phẩm mới nhất từ Nhật Bản
+          </p>
+
+          <form
+            onSubmit={handleSubmit}
+            className="flex flex-col sm:flex-row gap-4 max-w-md mx-auto"
           >
-            Đăng Ký
-          </button>
-        </form>
+            <input
+              type="email"
+              placeholder="Nhập email của bạn..."
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="flex-1 px-6 py-3 rounded-xl bg-white/10 border border-white/20 text-white placeholder-gray-400 focus:outline-none focus:border-red-400 transition-colors duration-300"
+              required
+            />
+            <button
+              type="submit"
+              className="px-8 py-3 bg-gradient-to-r from-red-600 to-red-700 rounded-xl font-semibold text-white hover:from-red-700 hover:to-red-800 transition-all duration-300 transform hover:scale-105"
+            >
+              Đăng Ký
+            </button>
+          </form>
+
+          <p className="text-xs text-gray-400 mt-4">
+            * Chúng tôi cam kết không spam và bảo mật thông tin của bạn
+          </p>
+        </div>
       </div>
     </section>
   );
 };
-
 export default Newsletter;
