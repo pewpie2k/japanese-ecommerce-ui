@@ -14,6 +14,7 @@ import { Home, ProductsPage, UserProfile, About } from "./pages";
 import { LoginModal, SignupModal } from "./components/Auth";
 import { QuickViewProduct, ProductDetailPage } from "./components/Product";
 import { NotificationBar } from "./components/Common";
+import ScrollToTop from "./components/Common/ScrollToTop";
 import FloatingButtons from "./components/Common/FloatingButtons";
 import ChatModal from "./components/Common/ChatModal";
 import { ShoppingCart } from "./components/Cart";
@@ -436,6 +437,7 @@ const AppContent = () => {
 
       <div className="pt-0">
         {/* Debug components removed */}
+        <ScrollToTop />
         <Routes>
           <Route
             path="/"
