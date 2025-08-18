@@ -735,26 +735,34 @@ function MainHeader({
           top: -3px;
           right: -3px;
 
-          min-width: 18px;
-          height: 18px;
+          width: 22px !important;
+          height: 22px !important;
+          min-width: 22px !important;
+          min-height: 22px !important;
+          max-width: 22px !important;
+          max-height: 22px !important;
+
+          border-radius: 50% !important;
+          border: 2px solid white;
+
+          display: flex !important;
+          align-items: center !important;
+          justify-content: center !important;
+          flex-shrink: 0 !important;
+
+          font-size: 12px !important;
+          font-weight: 600;
+          line-height: 1 !important;
+          text-align: center !important;
+
+          padding: 0 !important;
+          margin: 0 !important;
+          box-sizing: border-box !important;
 
           background: linear-gradient(135deg, #ef4444, #dc2626);
           color: white;
-
-          border-radius: 50%;
-          border: 2px solid white;
-
-          display: flex;
-          align-items: center;
-          justify-content: center;
-
-          font-size: 11px;
-          font-weight: 600;
-          line-height: 1;
-
           box-shadow: 0 2px 6px rgba(239, 68, 68, 0.3);
 
-          /* CRITICAL: Hardware acceleration for badges */
           transform: translate3d(0, 0, 0);
           backface-visibility: hidden;
           contain: layout style;

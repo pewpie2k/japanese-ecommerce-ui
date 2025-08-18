@@ -477,10 +477,20 @@ export const CartProvider = ({ children }) => {
 
   const openCart = () => {
     setIsOpen(true);
+
+    // 🔥 ADD BODY CLASS HANDLING
+    document.body.classList.add("cart-open");
+    document.body.style.overflow = "hidden";
+    document.body.style.paddingRight = "15px";
   };
 
   const closeCart = () => {
     setIsOpen(false);
+
+    // 🔥 ADD BODY CLASS HANDLING
+    document.body.classList.remove("cart-open");
+    document.body.style.overflow = "";
+    document.body.style.paddingRight = "";
   };
 
   // Cart utilities
