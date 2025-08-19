@@ -7,7 +7,6 @@ import { useCartManagement } from "../../hooks/useCartManagement";
 import { useAuth } from "../../hooks/useAuth";
 import CartSummary from "./CartSummary";
 import QuantitySelector from "./QuantitySelector";
-import CouponInput from "./CouponInput";
 
 const ShoppingCart = ({ isOpen, onClose, className = "" }) => {
   const navigate = useNavigate();
@@ -398,16 +397,6 @@ const ShoppingCart = ({ isOpen, onClose, className = "" }) => {
 
               {/* Cart Footer */}
               <div className="border-t border-gray-200 p-4 space-y-4">
-                {/* Coupon Section */}
-                <CouponInput
-                  onApplied={() =>
-                    addNotification("success", "Áp dụng mã giảm giá thành công")
-                  }
-                  onRemoved={() =>
-                    addNotification("success", "Đã xóa mã giảm giá")
-                  }
-                />
-
                 {/* Price Summary */}
                 <div className="space-y-2">
                   <div className="flex justify-between text-sm">
@@ -425,15 +414,6 @@ const ShoppingCart = ({ isOpen, onClose, className = "" }) => {
                       )}
                     </span>
                   </div>
-
-                  {cart.coupon && (
-                    <div className="flex justify-between text-sm text-green-600">
-                      <span>Giảm giá ({cart.coupon.code}):</span>
-                      <span>
-                        -{formatPrice(cart.coupon.discountAmount || 0)}
-                      </span>
-                    </div>
-                  )}
 
                   <div className="flex justify-between text-lg font-semibold border-t pt-2">
                     <span>Tổng cộng:</span>

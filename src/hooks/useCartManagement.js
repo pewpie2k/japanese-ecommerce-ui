@@ -17,7 +17,6 @@ export const useCartManagement = () => {
     cartTotal,
     totalAmount,
     totalItems,
-    coupon,
     isGuestCart,
     loading,
     error,
@@ -26,8 +25,6 @@ export const useCartManagement = () => {
     removeFromCart: contextRemoveFromCart,
     updateQuantity: contextUpdateQuantity,
     clearCart: contextClearCart,
-    applyCoupon: contextApplyCoupon,
-    removeCoupon: contextRemoveCoupon,
     openCart,
     closeCart,
     loadCart,
@@ -208,64 +205,6 @@ export const useCartManagement = () => {
     [contextClearCart, cartItemCount, user, isGuestCart]
   );
 
-  // Enhanced coupon application
-  const applyCouponCode = useCallback(
-    async (couponCode) => {
-      try {
-        if (!couponCode || !couponCode.trim()) {
-          throw new Error("Mã giảm giá không được để trống");
-        }
-
-        const trimmedCode = couponCode.trim().toUpperCase();
-
-        console.log("🎫 useCartManagement.applyCouponCode:", {
-          couponCode: trimmedCode,
-          currentTotal: cartTotal,
-          isAuthenticated: !!user,
-          isGuestCart,
-        });
-
-        const result = await contextApplyCoupon(trimmedCode);
-
-        if (result.success) {
-          console.log("✅ Coupon applied successfully");
-        }
-
-        return result;
-      } catch (error) {
-        console.error("❌ Error in applyCouponCode:", error);
-        return { success: false, message: error.message };
-      }
-    },
-    [contextApplyCoupon, cartTotal, user, isGuestCart]
-  );
-
-  // Enhanced coupon removal
-  const removeCouponCode = useCallback(async () => {
-    try {
-      if (!coupon) {
-        return { success: true, message: "Không có mã giảm giá để xóa" };
-      }
-
-      console.log("🗑️ useCartManagement.removeCouponCode:", {
-        currentCoupon: coupon.code,
-        isAuthenticated: !!user,
-        isGuestCart,
-      });
-
-      const result = await contextRemoveCoupon();
-
-      if (result.success) {
-        console.log("✅ Coupon removed successfully");
-      }
-
-      return result;
-    } catch (error) {
-      console.error("❌ Error in removeCouponCode:", error);
-      return { success: false, message: error.message };
-    }
-  }, [contextRemoveCoupon, coupon, user, isGuestCart]);
-
   // Cart summary helpers
   const getCartSummary = useCallback(() => {
     return {
@@ -275,10 +214,9 @@ export const useCartManagement = () => {
       total: totalAmount,
       hasItems: cartItemCount > 0,
       isEmpty: cartItemCount === 0,
-      coupon: coupon,
       isGuestCart: isGuestCart,
     };
-  }, [cartItemCount, totalItems, cartTotal, totalAmount, coupon, isGuestCart]);
+  }, [cartItemCount, totalItems, cartTotal, totalAmount, isGuestCart]);
 
   // Check if product is in cart with quantity
   const getProductCartInfo = useCallback(
@@ -331,7 +269,6 @@ export const useCartManagement = () => {
       total: cartTotal,
       totalAmount: totalAmount,
       totalItems: totalItems,
-      coupon: coupon,
       isGuestCart: isGuestCart,
       isEmpty: cartItemCount === 0,
       hasItems: cartItemCount > 0,
@@ -346,8 +283,6 @@ export const useCartManagement = () => {
       updateItem,
       removeItem,
       clearAll,
-      applyCouponCode,
-      removeCouponCode,
       openCart,
       closeCart,
       refresh: loadCart,

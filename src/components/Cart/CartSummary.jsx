@@ -5,7 +5,6 @@ import { useAuth } from "../../hooks/useAuth";
 
 const CartSummary = ({
   showItemCount = true,
-  showCoupon = true,
   showGuestNotice = true,
   className = "",
   compact = false,
@@ -61,16 +60,6 @@ const CartSummary = ({
           </div>
         )}
 
-        {/* Coupon discount */}
-        {showCoupon && cart.coupon && (
-          <div className="cart-summary__line cart-summary__discount">
-            <span>Giảm giá ({cart.coupon.code}):</span>
-            <span className="discount-amount">
-              -{formatPrice(cart.coupon.discountAmount)}
-            </span>
-          </div>
-        )}
-
         {/* Total */}
         <div className="cart-summary__line cart-summary__total">
           <span>Tổng cộng:</span>
@@ -83,21 +72,6 @@ const CartSummary = ({
         <div className="cart-summary__guest-notice">
           <span className="guest-icon">👤</span>
           <span>Đăng nhập để lưu giỏ hàng</span>
-        </div>
-      )}
-
-      {/* Coupon info */}
-      {showCoupon && cart.coupon && !compact && (
-        <div className="cart-summary__coupon-info">
-          <div className="coupon-badge">
-            <span className="coupon-icon">🎫</span>
-            <span>Mã: {cart.coupon.code}</span>
-            <span className="coupon-discount">
-              {cart.coupon.discountType === "Percentage"
-                ? `${cart.coupon.discountValue}%`
-                : formatPrice(cart.coupon.discountValue)}
-            </span>
-          </div>
         </div>
       )}
     </div>

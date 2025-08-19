@@ -42,7 +42,6 @@ const cartReducer = (state, action) => {
         items: action.payload.items || [],
         totalAmount: action.payload.totalAmount || 0,
         totalItems: action.payload.totalItems || 0,
-        coupon: action.payload.coupon || null,
         isGuestCart: action.payload.isGuestCart || false,
         loading: false,
         error: null,
@@ -112,7 +111,6 @@ const cartReducer = (state, action) => {
         items: [],
         totalAmount: 0,
         totalItems: 0,
-        coupon: null,
       };
 
     case CART_ACTIONS.LOAD_CART:
@@ -140,7 +138,6 @@ const initialState = {
   items: [],
   totalAmount: 0,
   totalItems: 0,
-  coupon: null,
   isGuestCart: false,
   loading: false,
   error: null,
@@ -181,7 +178,6 @@ export const CartProvider = ({ children }) => {
             items: cartData.items || [],
             totalAmount: cartData.summary?.total || 0,
             totalItems: cartData.summary?.totalItems || 0,
-            coupon: cartData.coupon || null,
             isGuestCart: cartData.isGuestCart || false,
           },
         });
@@ -208,7 +204,6 @@ export const CartProvider = ({ children }) => {
             items: [],
             totalAmount: 0,
             totalItems: 0,
-            coupon: null,
             isGuestCart: true,
           },
         });
@@ -425,56 +420,6 @@ export const CartProvider = ({ children }) => {
     }
   };
 
-  const applyCoupon = async (couponCode) => {
-    try {
-      dispatch({ type: CART_ACTIONS.SET_LOADING, payload: true });
-
-      const response = await cartService.applyCoupon(couponCode);
-
-      if (response.success) {
-        await loadCart(); // Reload to get updated totals
-        return {
-          success: true,
-          message: "Áp dụng mã giảm giá thành công",
-          discount: response.discount,
-        };
-      } else {
-        dispatch({ type: CART_ACTIONS.SET_ERROR, payload: response.message });
-        return { success: false, message: response.message };
-      }
-    } catch (error) {
-      console.error("Error applying coupon:", error);
-      dispatch({
-        type: CART_ACTIONS.SET_ERROR,
-        payload: "Không thể áp dụng mã giảm giá",
-      });
-      return { success: false, message: "Không thể áp dụng mã giảm giá" };
-    }
-  };
-
-  const removeCoupon = async () => {
-    try {
-      dispatch({ type: CART_ACTIONS.SET_LOADING, payload: true });
-
-      const response = await cartService.removeCoupon();
-
-      if (response.success) {
-        await loadCart();
-        return { success: true, message: "Xóa mã giảm giá thành công" };
-      } else {
-        dispatch({ type: CART_ACTIONS.SET_ERROR, payload: response.message });
-        return { success: false, message: response.message };
-      }
-    } catch (error) {
-      console.error("Error removing coupon:", error);
-      dispatch({
-        type: CART_ACTIONS.SET_ERROR,
-        payload: "Không thể xóa mã giảm giá",
-      });
-      return { success: false, message: "Không thể xóa mã giảm giá" };
-    }
-  };
-
   const openCart = () => {
     setIsOpen(true);
 
@@ -528,7 +473,6 @@ export const CartProvider = ({ children }) => {
     cartTotal: getCartTotal(),
     totalAmount: state.totalAmount,
     totalItems: state.totalItems,
-    coupon: state.coupon,
     isGuestCart: state.isGuestCart,
     loading: state.loading,
     error: state.error,
@@ -539,8 +483,6 @@ export const CartProvider = ({ children }) => {
     removeFromCart,
     updateQuantity,
     clearCart,
-    applyCoupon,
-    removeCoupon,
     openCart,
     closeCart,
     loadCart,
