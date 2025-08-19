@@ -1,5 +1,4 @@
-// MainHeader.jsx - Fixed Badge Positioning
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useRef, useCallback, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import {
   Search,
@@ -11,7 +10,11 @@ import {
   Info,
   MessageCircle,
   Newspaper,
-  Menu,
+  Phone,
+  Mail,
+  Facebook,
+  Instagram,
+  Youtube,
   X,
 } from "lucide-react";
 import WishlistModal from "../Wishlist/WishlistModal";
@@ -34,7 +37,7 @@ const UserMenuPortal = (props) => {
     return null;
   }, []);
 
-  useEffect(() => {
+  React.useEffect(() => {
     const initialPosition = calculatePosition();
     setPosition(initialPosition);
 
@@ -61,7 +64,7 @@ const UserMenuPortal = (props) => {
         position: "fixed",
         top: `${position.top}px`,
         right: `${position.right}px`,
-        zIndex: 2000,
+        zIndex: 999999,
       }}
     >
       <UserMenu {...props} />
@@ -93,29 +96,28 @@ function MainHeader({
   const [showWishlist, setShowWishlist] = useState(false);
   const [searchSuggestions, setSearchSuggestions] = useState([]);
   const [isSearching, setIsSearching] = useState(false);
-  const [isScrolled, setIsScrolled] = useState(false);
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
-  // Performance refs
   const searchTimeoutRef = useRef(null);
-  const headerRef = useRef(null);
 
-  // Calculate cart count
-  const cartItemsCount =
-    cartItems?.reduce((total, item) => total + (item.quantity || 1), 0) || 0;
+  // Add scroll state
+  const [isTopBarVisible, setIsTopBarVisible] = useState(true);
+  const [isScrolled, setIsScrolled] = useState(false);
 
-  // Scroll handling for shrinking header
   useEffect(() => {
     const handleScroll = () => {
-      const scrolled = window.pageYOffset > 50;
-      setIsScrolled(scrolled);
+      const currentScrollY = window.scrollY;
+      setIsScrolled(currentScrollY > 20);
+      if (currentScrollY === 0) {
+        setIsTopBarVisible(true);
+      } else if (currentScrollY > 20) {
+        setIsTopBarVisible(false);
+      }
     };
-
-    window.addEventListener("scroll", handleScroll);
+    window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  // Debounced search
+  // DEBOUNCED SEARCH
   const handleSearchChange = useCallback(async (value) => {
     setSearchValue(value);
 
@@ -133,7 +135,6 @@ function MainHeader({
           });
           setSearchSuggestions(response.products || []);
         } catch (error) {
-          console.error("Search error:", error);
           setSearchSuggestions([]);
         } finally {
           setIsSearching(false);
@@ -145,7 +146,7 @@ function MainHeader({
     }
   }, []);
 
-  // Search submit handler
+  // SEARCH SUBMIT HANDLER
   const handleSearchSubmit = useCallback(
     (e) => {
       e.preventDefault();
@@ -153,13 +154,11 @@ function MainHeader({
         navigate(`/products?search=${encodeURIComponent(searchValue.trim())}`);
         setIsSearchFocused(false);
         setSearchSuggestions([]);
-        setIsMobileMenuOpen(false);
       }
     },
     [searchValue, navigate]
   );
 
-  // Navigation items
   const navigationItems = [
     { id: "home", name: "Trang chủ", icon: Home, path: "/" },
     { id: "products", name: "Sản phẩm", icon: Package, path: "/products" },
@@ -170,20 +169,59 @@ function MainHeader({
 
   return (
     <>
-      <div
-        className={`header-wrapper ${isScrolled ? "scrolled" : ""}`}
-        ref={headerRef}
-      >
+      <div className="header-wrapper">
+        {/* TOP BAR */}
+        <div
+          className={`top-bar ${isTopBarVisible ? "fade-in-down" : "fade-out"}`}
+        >
+          <div className="container mx-auto px-4 py-2">
+            <div className="flex justify-between items-center text-sm text-white">
+              <div className="flex items-center space-x-6">
+                <div className="flex items-center space-x-2 hover:text-red-200 transition-colors">
+                  <Phone size={14} />
+                  <span>1900-1234</span>
+                </div>
+                <div className="hidden md:flex items-center space-x-2 hover:text-red-200 transition-colors">
+                  <Mail size={14} />
+                  <span>info@sakurahome.vn</span>
+                </div>
+              </div>
+              <div className="flex items-center space-x-3">
+                <a
+                  href="https://www.facebook.com/nguyen.thanh.at.688733/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-red-200 transition-all duration-200 hover:scale-110"
+                >
+                  <Facebook size={16} />
+                </a>
+                <Instagram
+                  size={16}
+                  className="hover:text-red-200 transition-all duration-200 hover:scale-110"
+                />
+                <Youtube
+                  size={16}
+                  className="hover:text-red-200 transition-all duration-200 hover:scale-110"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* MAIN HEADER */}
         <header className="main-header">
           <div className="container mx-auto px-4">
-            <div className="header-content">
+            <div className={`header-content${isScrolled ? " scrolled" : ""}`}>
               {/* LOGO */}
-              <div className="logo-section" onClick={() => navigate("/")}>
+              <div
+                className={`logo-section${isScrolled ? " scrolled" : ""}`}
+                onClick={() => navigate("/")}
+              >
                 <div className="logo-image">
                   <img
                     src="/assets/sakura-home.svg"
                     alt="Sakura Home"
-                    style={{ width: "100%", height: "100%" }}
+                    style={{ width: "64px", height: "64px" }}
                   />
                 </div>
                 <div className="logo-text">
@@ -192,21 +230,11 @@ function MainHeader({
                 </div>
               </div>
 
-              {/* MOBILE MENU TOGGLE */}
-              <button
-                className="mobile-menu-toggle md:hidden"
-                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              >
-                {isMobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
-              </button>
-
-              {/* SEARCH - Hidden on mobile by default, shown in mobile menu */}
-              <div
-                className={`search-section ${
-                  isMobileMenuOpen ? "block" : "hidden md:block"
-                }`}
-              >
-                {location.pathname !== "/products" && (
+              {/* SEARCH */}
+              {location.pathname !== "/products" && (
+                <div
+                  className={`search-section${isScrolled ? " scrolled" : ""}`}
+                >
                   <div className="search-container">
                     <input
                       type="text"
@@ -237,42 +265,47 @@ function MainHeader({
                       </button>
                     )}
                   </div>
-                )}
-              </div>
-              {/* ACTIONS SECTION */}
-              <div className="actions-section">
-                {/* Wishlist Button */}
-                <div className="action-button-container">
+                </div>
+              )}
+
+              {/* ACTION BUTTONS */}
+              <div
+                className={`actions-section${isScrolled ? " scrolled" : ""}`}
+              >
+                {/* Wishlist */}
+                <div
+                  className={`action-button-wrapper${
+                    isScrolled ? " scrolled" : ""
+                  }`}
+                >
                   <button
                     onClick={() => setShowWishlist(true)}
                     className="action-button"
                   >
                     <Heart size={22} className="action-icon" />
                     {wishlistCount > 0 && (
-                      <span className="action-badge wishlist-badge">
-                        {wishlistCount > 99 ? "99+" : wishlistCount}
-                      </span>
+                      <span className="badge">{wishlistCount}</span>
                     )}
                   </button>
                 </div>
 
-                {/* Cart Button */}
-                <div className="action-button-container">
-                  <button
-                    onClick={openCart}
-                    className="action-button cart-button"
-                  >
-                    <ShoppingCart size={22} className="action-icon" />
-                    {cartItemsCount > 0 && (
-                      <span className="action-badge cart-badge">
-                        {cartItemsCount > 99 ? "99+" : cartItemsCount}
-                      </span>
-                    )}
-                  </button>
-                </div>
+                {/* Cart */}
+                <button
+                  className={`action-button${isScrolled ? " scrolled" : ""}`}
+                  onClick={openCart}
+                >
+                  <ShoppingCart size={22} className="action-icon" />
+                  {cartItems.length > 0 && (
+                    <span className="badge">{cartItems.length}</span>
+                  )}
+                </button>
 
-                {/* User Menu Button */}
-                <div className="action-button-container">
+                {/* User Menu */}
+                <div
+                  className={`action-button-wrapper${
+                    isScrolled ? " scrolled" : ""
+                  }`}
+                >
                   <button
                     onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
                     className="action-button"
@@ -286,11 +319,7 @@ function MainHeader({
           </div>
 
           {/* NAVIGATION */}
-          <nav
-            className={`navigation ${
-              isMobileMenuOpen ? "block" : "hidden md:block"
-            }`}
-          >
+          <nav className="navigation">
             <div className="container mx-auto px-4">
               <div className="nav-content">
                 {navigationItems.map((item) => {
@@ -300,10 +329,7 @@ function MainHeader({
                   return (
                     <button
                       key={item.id}
-                      onClick={() => {
-                        navigate(item.path);
-                        setIsMobileMenuOpen(false);
-                      }}
+                      onClick={() => navigate(item.path)}
                       className={`nav-button ${isActive ? "active" : ""}`}
                     >
                       <Icon size={18} />
@@ -340,115 +366,122 @@ function MainHeader({
       />
 
       <style jsx>{`
-        /* 🔥 HEADER WRAPPER - Fixed overflow issues */
         .header-wrapper {
           position: sticky;
           top: 0;
           z-index: 50;
-          background-color: #ffffff;
-          border-bottom: 1px solid #e5e7eb;
-          transition: all 0.3s ease;
-          padding-top: 10px;
-          min-height: 70px;
-          /* 🎯 KEY FIX: Ensure proper overflow handling */
-          overflow: visible;
+          background: #fff;
+          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
         }
-
-        .header-wrapper.scrolled {
-          --logo-size: 48px;
-          --title-size: 24px;
-          --subtitle-size: 12px;
-          --padding-y: 8px;
-          padding-top: 5px;
-          min-height: 60px;
+        .top-bar {
+          height: 36px;
+          opacity: 1;
+          background: linear-gradient(135deg, #ef4444, #dc2626);
+          transition: opacity 0.6s cubic-bezier(0.4, 0, 0.2, 1), visibility 0.6s,
+            transform 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+            height 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+            filter 0.6s cubic-bezier(0.4, 0, 0.2, 1);
         }
-
-        /* 🔥 MAIN HEADER - Fixed container */
+        .top-bar.fade-in-down {
+          opacity: 1;
+          visibility: visible;
+          transform: translateY(0);
+          height: 36px;
+          filter: blur(0px);
+        }
+        .top-bar.fade-out {
+          opacity: 0;
+          visibility: hidden;
+          transform: translateY(-16px);
+          height: 0;
+          overflow: hidden;
+          filter: blur(8px);
+        }
         .main-header {
-          background-color: #ffffff;
-          /* 🎯 KEY FIX: Ensure container doesn't clip children */
-          overflow: visible;
-          position: relative;
+          background-color: rgba(255, 255, 255, 0.95);
+          border-bottom: 1px solid rgba(229, 231, 235, 0.5);
         }
-
         .header-content {
           display: flex;
           align-items: center;
           justify-content: space-between;
           gap: 1rem;
-          padding: var(--padding-y, 16px) 0;
-          min-height: 70px;
-          /* 🎯 KEY FIX: Allow children to overflow */
-          overflow: visible;
-          position: relative;
+          padding: 16px 0;
+          min-height: 80px;
+          transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
         }
-
-        /* LOGO SECTION - Unchanged */
+        .header-content.scrolled {
+          // no scale for whole header-content
+        }
         .logo-section {
           display: flex;
           align-items: center;
           gap: 0.75rem;
           cursor: pointer;
-          transition: transform 0.2s ease;
+          flex-shrink: 0;
+          transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1);
         }
-
         .logo-section:hover {
           transform: scale(1.02);
         }
-
         .logo-image {
-          width: var(--logo-size, 64px);
-          height: var(--logo-size, 64px);
-          transition: all 0.3s ease;
+          width: 64px;
+          height: 64px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
         }
-
+        .logo-image img {
+          width: 100%;
+          height: 100%;
+          object-fit: contain;
+          display: block;
+        }
         .logo-title {
           font-family: "Otsutome", sans-serif;
           font-weight: 700;
           color: #1f2937;
-          font-size: var(--title-size, 30px);
+          font-size: 30px;
           line-height: 1.2;
           margin: 0;
-          transition: font-size 0.3s ease;
+          transition: font-size 0.3s;
         }
-
         .logo-subtitle {
           color: #6b7280;
-          font-size: var(--subtitle-size, 14px);
+          font-size: 14px;
           line-height: 1.2;
           margin: 0;
-          transition: font-size 0.3s ease;
+          opacity: 1;
         }
-
-        /* SEARCH SECTION - Unchanged */
         .search-section {
           flex: 1;
           max-width: 600px;
           margin: 0 2rem;
+          transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
         }
-
+        .search-section.scrolled {
+          transform: scale(0.85);
+        }
         .search-container {
           position: relative;
           width: 100%;
         }
-
         .search-input {
           width: 100%;
-          padding: 12px 3rem;
+          padding: 12px 3rem 12px 3rem;
           border: 2px solid #e5e7eb;
           border-radius: 9999px;
           font-size: 16px;
           color: #111827;
-          background: #ffffff;
-          transition: all 0.2s ease;
+          background: rgba(255, 255, 255, 0.96);
+          transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
           outline: none;
         }
-
         .search-input:focus {
           border-color: #ef4444;
           box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.08);
+          background: rgba(255, 255, 255, 1);
         }
-
         .search-icon {
           position: absolute;
           left: 1rem;
@@ -458,11 +491,9 @@ function MainHeader({
           transition: color 0.2s ease;
           pointer-events: none;
         }
-
         .search-icon.focused {
           color: #ef4444;
         }
-
         .search-clear {
           position: absolute;
           right: 1rem;
@@ -474,137 +505,85 @@ function MainHeader({
           cursor: pointer;
           padding: 0.25rem;
           border-radius: 50%;
-          transition: all 0.2s ease;
+          transition: all 0.15s ease;
         }
-
         .search-clear:hover {
           color: #6b7280;
-          background-color: #f3f4f6;
+          background-color: rgba(243, 244, 246, 0.8);
+          transform: translateY(-50%) scale(1.1);
         }
-
-        /* 🔥 ACTIONS SECTION - COMPLETELY REWRITTEN */
         .actions-section {
           display: flex;
           align-items: center;
-          gap: 1rem;
-          /* 🎯 KEY FIX: Ensure proper positioning context */
-          position: relative;
-          z-index: 100;
-        }
-
-        /* 🔥 ACTION BUTTON CONTAINER - New wrapper for proper positioning */
-        .action-button-container {
-          position: relative;
-          display: inline-block;
-          /* 🎯 KEY FIX: Prevent any clipping */
-          overflow: visible;
-        }
-
-        /* 🔥 ACTION BUTTON - Fixed sizing and positioning */
-        .action-button {
-          position: relative;
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          width: 44px;
-          height: 44px;
-          padding: 10px;
-          border-radius: 50%;
-          border: 1.5px solid #e5e7eb;
-          background: #ffffff;
-          transition: all 0.2s ease;
-          cursor: pointer;
-          overflow: visible;
-        }
-
-        .action-button:hover {
-          transform: scale(1.05);
-          border-color: #ef4444;
-          box-shadow: 0 4px 12px rgba(239, 68, 68, 0.15);
-        }
-
-        .action-icon {
-          color: #374151;
-          transition: color 0.2s ease;
+          gap: 0.75rem;
           flex-shrink: 0;
         }
-
+        .user-menu-portal {
+          pointer-events: auto;
+          z-index: 999999;
+        }
+        .action-button-wrapper {
+          position: relative;
+        }
+        .action-button {
+          position: relative;
+          padding: 0.75rem;
+          border-radius: 50%;
+          border: 1.5px solid rgba(255, 255, 255, 0.4);
+          background: rgba(255, 255, 255, 0.92);
+          transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+          cursor: pointer;
+        }
+        .action-button:hover {
+          transform: scale(1.05);
+          background: rgba(243, 244, 246, 0.96);
+          border-color: rgba(239, 68, 68, 0.2);
+          box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
+        }
+        .action-icon {
+          color: #374151;
+          transition: all 0.15s ease;
+        }
         .action-button:hover .action-icon {
           color: #ef4444;
+          transform: scale(1.1);
         }
-
         .action-button:hover .user-icon {
           color: #3b82f6;
         }
-
-        .action-badge {
+        .badge {
           position: absolute;
-          top: -6px;
-          right: -6px;
-          min-width: 20px;
-          height: 20px;
-          border-radius: 50%;
-          border: 2px solid #ffffff;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          font-size: 11px;
-          font-weight: 700;
-          line-height: 1;
-          z-index: 200;
-          pointer-events: none;
-          transition: all 0.2s ease;
-          text-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
-          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+          top: -3px;
+          right: -3px;
+          width: 22px !important;
+          height: 22px !important;
+          min-width: 22px !important;
+          min-height: 22px !important;
+          max-width: 22px !important;
+          max-height: 22px !important;
+          border-radius: 50% !important;
+          border: 2px solid white;
+          display: flex !important;
+          align-items: center !important;
+          justify-content: center !important;
+          flex-shrink: 0 !important;
+          font-size: 12px !important;
+          font-weight: 600;
+          line-height: 1 !important;
+          text-align: center !important;
+          padding: 0 !important;
+          margin: 0 !important;
+          box-sizing: border-box !important;
+          background: linear-gradient(135deg, #ef4444, #dc2626);
+          color: white;
+          box-shadow: 0 2px 6px rgba(239, 68, 68, 0.3);
         }
-
-        .cart-badge {
-          background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
-          color: #ffffff;
-        }
-
-        /* 🔥 WISHLIST BADGE - Specific styling */
-        .wishlist-badge {
-          background: linear-gradient(135deg, #ec4899 0%, #db2777 100%);
-          color: #ffffff;
-        }
-
-        /* 🔥 BADGE ANIMATION - When count changes */
-        .action-badge {
-          animation: badge-appear 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-        }
-
-        @keyframes badge-appear {
-          0% {
-            transform: scale(0);
-            opacity: 0;
-          }
-          70% {
-            transform: scale(1.2);
-            opacity: 1;
-          }
-          100% {
-            transform: scale(1);
-            opacity: 1;
-          }
-        }
-
-        /* 🔥 CART BUTTON - Specific enhancements */
-        .cart-button:hover {
-          border-color: #ef4444;
-        }
-
-        .cart-button:hover .cart-badge {
-          transform: scale(1.1);
-        }
-
-        /* NAVIGATION - Unchanged */
         .navigation {
-          background: #ffffff;
-          border-top: 1px solid #e5e7eb;
-          z-index: 900;
+          background: rgba(255, 255, 255, 0.98);
+          border-top: 1px solid rgba(229, 231, 235, 0.5);
+          position: relative;
+          z-index: 1;
         }
-
         .nav-content {
           display: flex;
           align-items: center;
@@ -612,7 +591,6 @@ function MainHeader({
           gap: 1.5rem;
           padding: 12px 0;
         }
-
         .nav-button {
           display: flex;
           align-items: center;
@@ -624,129 +602,118 @@ function MainHeader({
           font-size: 15px;
           font-weight: 500;
           color: #374151;
-          background: #ffffff;
-          transition: all 0.2s ease;
+          line-height: 1.2;
+          background: rgba(255, 255, 255, 0.6);
+          transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
         }
-
         .nav-button:hover {
-          background: #f3f4f6;
+          background: rgba(243, 244, 246, 0.85);
           color: #111827;
+          transform: scale(1.03);
         }
-
         .nav-button.active {
-          background: #ef4444;
-          color: #ffffff;
+          background: linear-gradient(135deg, #ef4444, #dc2626);
+          color: white;
+          box-shadow: 0 3px 10px rgba(239, 68, 68, 0.25);
         }
-
-        /* MOBILE MENU TOGGLE */
-        .mobile-menu-toggle {
-          padding: 0.5rem;
-          background: none;
-          border: none;
-          cursor: pointer;
-          color: #374151;
+        .nav-button:active {
+          transform: scale(0.97);
         }
-
-        /* 🔥 RESPONSIVE DESIGN - Enhanced for badge visibility */
         @media (max-width: 768px) {
+          .header-wrapper {
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+          }
+          .main-header {
+            border-bottom: none;
+          }
           .header-content {
             gap: 0.5rem;
+            padding: 10px 0;
+            min-height: 56px;
           }
-
-          .logo-text {
-            display: none;
+          .logo-section {
+            gap: 0.5rem;
           }
-
-          .search-section {
-            margin: 0;
-            padding: 1rem 0;
-          }
-
-          .actions-section {
-            gap: 0.75rem;
-          }
-
-          /* 🎯 Mobile badge adjustments */
-          .action-button {
+          .logo-image {
             width: 40px;
             height: 40px;
-            padding: 8px;
           }
-
-          .action-badge {
-            top: -4px;
-            right: -4px;
-            min-width: 18px;
-            height: 18px;
-            font-size: 10px;
-            border-width: 1.5px;
+          .logo-image img {
+            width: 40px;
+            height: 40px;
+            object-fit: contain;
           }
-
-          .navigation {
+          .logo-title {
             display: none;
           }
-
-          .navigation.block {
+          .logo-subtitle {
+            display: none;
+          }
+          .search-section {
+            max-width: 100vw;
+            margin: 0 0.5rem;
+            flex: 1 1 100%;
             display: block;
-            position: absolute;
-            top: 100%;
-            left: 0;
-            right: 0;
-            background: #ffffff;
-            border-top: 1px solid #e5e7eb;
-            z-index: 900;
+            transform: scale(1) !important;
           }
-
-          .nav-content {
-            flex-direction: column;
-            gap: 0.5rem;
-            padding: 1rem;
+          .search-input {
+            font-size: 14px;
+            padding: 8px 2.5rem 8px 2.5rem;
           }
-
-          .nav-button {
-            justify-content: flex-start;
-            width: 100%;
-            padding: 12px 16px;
+          .actions-section {
+            gap: 0.3rem;
           }
-        }
-
-        /* 🔥 ACCESSIBILITY & REDUCED MOTION */
-        @media (prefers-reduced-motion: reduce) {
-          .header-wrapper,
-          .logo-section,
           .action-button,
-          .nav-button,
-          .action-badge {
-            transition: none;
-            animation: none;
+          .action-button-wrapper {
+            padding: 0.5rem;
+            min-width: 36px;
+            min-height: 36px;
           }
-        }
-
-        /* 🔥 HIGH DPI DISPLAYS */
-        @media (-webkit-min-device-pixel-ratio: 2), (min-resolution: 192dpi) {
-          .action-badge {
-            border-width: 1px;
+          .badge {
+            width: 18px !important;
+            height: 18px !important;
+            font-size: 10px !important;
           }
-        }
-
-        /* 🔥 DARK MODE SUPPORT (nếu cần) */
-        // @media (prefers-color-scheme: dark) {
-        //   .action-badge {
-        //     border-color: #1f2937;
-        //     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-        //   }
-        // }
-
-        /* 🔥 FOCUS STATES cho accessibility */
-        .action-button:focus-visible {
-          outline: 2px solid #3b82f6;
-          outline-offset: 2px;
-        }
-
-        /* 🔥 PRINT STYLES - Hide badges in print */
-        @media print {
-          .action-badge {
+          .nav-content {
+            gap: 0.3rem;
+            padding: 8px 0;
+            flex-wrap: nowrap;
+            overflow-x: auto;
+          }
+          .nav-button span {
             display: none;
+          }
+          .nav-button {
+            padding: 0.5rem;
+            border-radius: 50%;
+            font-size: 0;
+            min-width: 36px;
+            min-height: 36px;
+          }
+        }
+        @media (max-width: 480px) {
+          .header-content {
+            min-height: 48px;
+            padding: 6px 0;
+          }
+          .logo-image {
+            width: 32px;
+            height: 32px;
+          }
+          .logo-image img {
+            width: 32px;
+            height: 32px;
+            object-fit: contain;
+          }
+          .search-input {
+            font-size: 13px;
+            padding: 6px 2rem 6px 2rem;
+          }
+          .action-button,
+          .action-button-wrapper {
+            min-width: 32px;
+            min-height: 32px;
+            padding: 0.3rem;
           }
         }
       `}</style>
