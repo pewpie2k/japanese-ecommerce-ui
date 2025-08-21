@@ -366,20 +366,33 @@ const ProductDetailPage = ({
 
             // Handle images professionally
             images: (() => {
-              // Priority: API images -> mainImage -> fallback
-              if (transformedProduct.images?.length > 0) {
-                return transformedProduct.images
-                  .map((img) =>
-                    typeof img === "string" ? img : img.url || img.imageUrl
-                  )
-                  .filter(Boolean);
-              }
+              const allImages = [];
+
+              // Add mainImage first if exists
               if (transformedProduct.mainImage) {
-                return [transformedProduct.mainImage];
+                allImages.push(transformedProduct.mainImage);
               }
-              return [
-                "https://images.unsplash.com/photo-1558961363-fa8fdf82db35?w=600&h=600&fit=crop",
-              ];
+
+              // Add images from array
+              if (transformedProduct.images?.length > 0) {
+                const additionalImages = transformedProduct.images
+                  .map((img) => {
+                    // Handle both string URLs and image objects
+                    if (typeof img === "string") return img;
+                    return img.imageUrl || img.url || null;
+                  })
+                  .filter(Boolean)
+                  .filter((url) => url !== transformedProduct.mainImage); // Avoid duplicates
+
+                allImages.push(...additionalImages);
+              }
+
+              // Return combined array or fallback
+              return allImages.length > 0
+                ? allImages
+                : [
+                    "https://images.unsplash.com/photo-1558961363-fa8fdf82db35?w=600&h=600&fit=crop",
+                  ];
             })(),
 
             // Ensure numeric fields with defaults

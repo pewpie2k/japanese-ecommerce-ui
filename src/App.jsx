@@ -246,7 +246,6 @@ const AppContent = () => {
     }
   }, [mergeGuestCart, loadCart, loadWishlist]);
 
-  // 🎯 OPTIMIZATION 8: Memoized cart function
   const addToCart = useCallback(
     async (product) => {
       try {

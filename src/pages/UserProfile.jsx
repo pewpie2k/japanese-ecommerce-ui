@@ -531,33 +531,40 @@ const ProfileTab = ({
           </label>
           {isEditing ? (
             <select
-              value={editForm.gender || ""}
+              value={editForm.gender || 0}
               onChange={(e) =>
-                setEditForm({ ...editForm, gender: e.target.value })
+                setEditForm({ ...editForm, gender: parseInt(e.target.value) })
               }
               className="w-full px-3 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 focus:bg-white"
             >
-              <option value="" className="text-gray-500">
-                Chọn giới tính
+              <option value={0} className="text-gray-900">
+                Không xác định
               </option>
-              <option value="Male" className="text-gray-900">
+              <option value={1} className="text-gray-900">
                 Nam
               </option>
-              <option value="Female" className="text-gray-900">
+              <option value={2} className="text-gray-900">
                 Nữ
               </option>
-              <option value="Other" className="text-gray-900">
+              <option value={3} className="text-gray-900">
                 Khác
+              </option>
+              <option value={4} className="text-gray-900">
+                Không muốn tiết lộ
               </option>
             </select>
           ) : (
             <p className="text-gray-900">
-              {user?.gender === "Male"
+              {user?.gender === 0
+                ? "Không xác định"
+                : user?.gender === 1
                 ? "Nam"
-                : user?.gender === "Female"
+                : user?.gender === 2
                 ? "Nữ"
-                : user?.gender === "Other"
+                : user?.gender === 3
                 ? "Khác"
+                : user?.gender === 4
+                ? "Không muốn tiết lộ"
                 : "Chưa cập nhật"}
             </p>
           )}
