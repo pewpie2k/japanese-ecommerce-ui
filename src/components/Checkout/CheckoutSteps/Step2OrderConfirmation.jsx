@@ -15,43 +15,23 @@ const Step2OrderConfirmation = ({
   onPrevStep,
   onCreateOrder,
   user,
+  // ✅ NEW PROPS FOR BETTER STATE MANAGEMENT
+  orderNotes,
+  setOrderNotes,
+  agreeTerms,
+  setAgreeTerms,
+  loading = false,
 }) => {
-  const [orderNotes, setOrderNotes] = useState("");
-  const [agreeTerms, setAgreeTerms] = useState(false);
-  const [loading, setLoading] = useState(false);
   const [validationErrors, setValidationErrors] = useState({});
 
   const handleCreateOrder = async () => {
     if (!validateOrder()) return;
 
-    setLoading(true);
     try {
-      const orderData = {
-        customerId: user?.id,
-        items: cart.items.map((item) => ({
-          productId: item.productId,
-          quantity: item.quantity,
-          unitPrice: item.unitPrice,
-        })),
-        shippingAddress: selectedAddress,
-        shippingMethod: selectedShipping,
-        paymentMethod: {
-          type: "COD",
-          name: "Thanh toán khi nhận hàng",
-        },
-        coupon: appliedCoupon,
-        rewardPoints: useRewardPoints ? rewardPointsAmount : 0,
-        notes: orderNotes,
-        orderSummary,
-      };
-
-      const response = await checkoutApi.createOrder(orderData);
-
-      if (response.success) {
-        onCreateOrder(response.order);
-      } else {
+      const result = await onCreateOrder();
+      if (!result?.success) {
         setValidationErrors({
-          general: response.error || "Không thể tạo đơn hàng",
+          general: result?.message || "Không thể tạo đơn hàng",
         });
       }
     } catch (error) {
@@ -59,14 +39,13 @@ const Step2OrderConfirmation = ({
       setValidationErrors({
         general: "Có lỗi xảy ra khi tạo đơn hàng. Vui lòng thử lại.",
       });
-    } finally {
-      setLoading(false);
     }
   };
 
   const validateOrder = () => {
     const errors = {};
 
+    // ✅ ENSURE ADDRESS IS STILL SELECTED (fix address persistence issue)
     if (!selectedAddress) {
       errors.address = "Thiếu thông tin địa chỉ giao hàng";
     }
@@ -100,27 +79,31 @@ const Step2OrderConfirmation = ({
           <div className="space-y-4 mb-6">
             {cart?.items?.map((item) => (
               <div
-                key={item.productId}
+                key={item.productId || item.id}
                 className="flex items-center space-x-4 p-4 border border-gray-200 rounded-lg"
               >
                 <img
-                  src={item.product?.mainImage || "/placeholder-image.jpg"}
-                  alt={item.product?.name}
+                  src={item.productImage || "/placeholder-image.jpg"}
+                  alt={item.productName}
                   className="w-20 h-20 object-cover rounded-lg"
                 />
                 <div className="flex-1">
                   <h3 className="font-medium text-gray-800 mb-1">
-                    {item.product?.name}
+                    {item.productName}
                   </h3>
                   <div className="text-sm text-gray-600 space-y-1">
-                    <div>SKU: {item.product?.sku || "N/A"}</div>
-                    <div>Đơn giá: {formatPrice(item.unitPrice)}</div>
+                    <div>SKU: {item.productSku || item.sku || "N/A"}</div>
+                    <div>
+                      Đơn giá: {formatPrice(item.unitPrice || item.price)}
+                    </div>
                     <div>Số lượng: {item.quantity}</div>
                   </div>
                 </div>
                 <div className="text-right">
                   <div className="font-semibold text-gray-800">
-                    {formatPrice(item.totalPrice)}
+                    {formatPrice(
+                      (item.unitPrice || item.price) * item.quantity
+                    )}
                   </div>
                 </div>
               </div>
@@ -224,7 +207,8 @@ const Step2OrderConfirmation = ({
         <div className="flex space-x-4">
           <button
             onClick={() => onPrevStep(1)}
-            className="flex-1 px-6 py-3 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 font-medium"
+            disabled={loading}
+            className="flex-1 px-6 py-3 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 font-medium disabled:opacity-50"
           >
             Quay lại
           </button>
@@ -250,7 +234,7 @@ const Step2OrderConfirmation = ({
 
       {/* Sidebar - Order Summary */}
       <div className="lg:col-span-1 space-y-6">
-        {/* Delivery Info */}
+        {/* ✅ FIXED: Delivery Info - Show current selected address */}
         <div className="bg-white rounded-lg shadow-sm border p-6">
           <div className="flex items-center justify-between mb-4">
             <h3 className="font-semibold text-gray-800">Thông tin giao hàng</h3>
@@ -263,7 +247,7 @@ const Step2OrderConfirmation = ({
             </button>
           </div>
 
-          {selectedAddress && (
+          {selectedAddress ? (
             <div className="space-y-3 text-sm">
               <div>
                 <div className="font-medium text-gray-800">
@@ -284,9 +268,13 @@ const Step2OrderConfirmation = ({
                 </div>
               </div>
             </div>
+          ) : (
+            <div className="text-red-600 text-sm">
+              ⚠️ Không có địa chỉ được chọn
+            </div>
           )}
 
-          {selectedShipping && (
+          {selectedShipping ? (
             <div className="border-t pt-4 mt-4">
               <div className="text-sm">
                 <div className="font-medium text-gray-800 mb-1">
@@ -298,12 +286,18 @@ const Step2OrderConfirmation = ({
                 <div className="flex justify-between items-center mt-2">
                   <span className="text-gray-600">Phí vận chuyển:</span>
                   <span className="font-medium">
-                    {selectedShipping.price === 0
+                    {/* ✅ Show free shipping if applicable */}
+                    {orderSummary?.subtotal >= 500000 ||
+                    selectedShipping.price === 0
                       ? "Miễn phí"
                       : formatPrice(selectedShipping.price)}
                   </span>
                 </div>
               </div>
+            </div>
+          ) : (
+            <div className="border-t pt-4 mt-4 text-red-600 text-sm">
+              ⚠️ Không có phương thức vận chuyển được chọn
             </div>
           )}
         </div>
@@ -315,7 +309,7 @@ const Step2OrderConfirmation = ({
           <div className="space-y-3 text-sm">
             <div className="flex justify-between">
               <span className="text-gray-600">
-                Tạm tính ({cart?.itemCount || 0} sản phẩm)
+                Tạm tính ({cart?.items?.length || 0} sản phẩm)
               </span>
               <span className="font-medium">
                 {formatPrice(orderSummary?.subtotal || 0)}
@@ -325,11 +319,22 @@ const Step2OrderConfirmation = ({
             <div className="flex justify-between">
               <span className="text-gray-600">Phí vận chuyển</span>
               <span className="font-medium">
-                {orderSummary?.shippingFee === 0
-                  ? "Miễn phí"
-                  : formatPrice(orderSummary?.shippingFee || 0)}
+                {orderSummary?.subtotal >= 500000 ? (
+                  <span className="text-green-600">Miễn phí</span>
+                ) : orderSummary?.shippingFee === 0 ? (
+                  "Miễn phí"
+                ) : (
+                  formatPrice(orderSummary?.shippingFee || 0)
+                )}
               </span>
             </div>
+
+            {/* Show free shipping benefit */}
+            {orderSummary?.subtotal >= 500000 && (
+              <div className="text-xs text-green-600 bg-green-50 p-2 rounded">
+                🎉 Bạn được miễn phí vận chuyển cho đơn hàng trên 500k!
+              </div>
+            )}
 
             {appliedCoupon && (
               <div className="flex justify-between text-green-600">

@@ -10,6 +10,8 @@ import apiClient from "./api";
 class CheckoutService {
   constructor() {
     this.currentCheckoutSession = null;
+    // ✅ FREE SHIPPING THRESHOLD
+    this.FREE_SHIPPING_THRESHOLD = 500000; // 500k VND
   }
 
   // =========================
@@ -132,6 +134,7 @@ class CheckoutService {
     }
   }
 
+  // ✅ FIXED: Properly update selected address
   async setSelectedAddress(address) {
     if (this.currentCheckoutSession) {
       this.currentCheckoutSession.selectedAddress = address;
@@ -314,6 +317,7 @@ class CheckoutService {
     }
   }
 
+  // ✅ ENHANCED: Recalculate with free shipping logic
   async recalculateOrderSummary() {
     if (!this.currentCheckoutSession) return;
 
@@ -324,14 +328,18 @@ class CheckoutService {
       // Calculate subtotal
       const subtotal =
         cart.items?.reduce(
-          (sum, item) => sum + item.price * item.quantity,
+          (sum, item) => sum + (item.price || item.unitPrice) * item.quantity,
           0
         ) || 0;
 
-      // Calculate shipping fee
+      // ✅ Calculate shipping fee with free shipping logic
       let shippingFee = 0;
       if (selectedShipping) {
         shippingFee = selectedShipping.price || 0;
+        // Apply free shipping if order total >= threshold
+        if (subtotal >= this.FREE_SHIPPING_THRESHOLD) {
+          shippingFee = 0;
+        }
       }
 
       // Calculate discount
@@ -404,6 +412,7 @@ class CheckoutService {
     };
   }
 
+  // ✅ ENHANCED: Clear cart after successful order + better error handling
   async createOrder(additionalData = {}) {
     try {
       console.log("📝 Creating order...");
@@ -434,6 +443,15 @@ class CheckoutService {
       );
 
       if (orderResponse.success) {
+        // ✅ CLEAR CART AFTER SUCCESSFUL ORDER
+        try {
+          await cartService.clearCart();
+          console.log("🛒 Cart cleared after successful order");
+        } catch (clearError) {
+          console.warn("⚠️ Failed to clear cart:", clearError);
+          // Don't fail the order creation because of cart clear failure
+        }
+
         // Clear checkout session
         this.currentCheckoutSession = null;
 
@@ -477,8 +495,8 @@ class CheckoutService {
         productId: item.productId || item.id,
         productName: item.name,
         quantity: item.quantity,
-        unitPrice: item.price,
-        totalPrice: item.price * item.quantity,
+        unitPrice: item.price || item.unitPrice,
+        totalPrice: (item.price || item.unitPrice) * item.quantity,
         customOptions: item.customOptions || {},
       })),
       shippingAddress: selectedAddress,
@@ -533,6 +551,20 @@ class CheckoutService {
     if (this.currentCheckoutSession.cart?.items?.length) progress += 25;
 
     return progress;
+  }
+
+  // ✅ NEW: Free shipping helper
+  isEligibleForFreeShipping(subtotal) {
+    return subtotal >= this.FREE_SHIPPING_THRESHOLD;
+  }
+
+  getFreeShippingThreshold() {
+    return this.FREE_SHIPPING_THRESHOLD;
+  }
+
+  getRemainingForFreeShipping(subtotal) {
+    if (subtotal >= this.FREE_SHIPPING_THRESHOLD) return 0;
+    return this.FREE_SHIPPING_THRESHOLD - subtotal;
   }
 }
 

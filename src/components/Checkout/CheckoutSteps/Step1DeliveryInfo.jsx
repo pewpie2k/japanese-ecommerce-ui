@@ -1,13 +1,12 @@
 import React, { useState, useEffect } from "react";
-import { X, Plus, Edit, AlertCircle } from "lucide-react";
+import { X, Plus, Minus, MapPin, AlertCircle } from "lucide-react";
 import AddressForm from "../AddressForm";
+import AddressSelectionModal from "../AddressSelectionModal";
 import { formatPrice } from "../../../utils/dataTransform";
 import checkoutService from "../../../services/checkoutService";
 import { addressService } from "../../../services/addressService";
 import { shippingService } from "../../../services/shippingService";
 import { couponService } from "../../../services/couponService";
-// ✅ Fix: Import cartService from api.js (since checkoutApi doesn't exist)
-import { cartService } from "../../../services/api";
 
 const Step1DeliveryInfo = ({
   cart,
@@ -16,129 +15,168 @@ const Step1DeliveryInfo = ({
   onNextStep,
   user,
   errors = {},
+  // ✅ Add checkout items update handler
+  onUpdateCheckoutItems,
+  // Address props
+  addresses = [],
+  selectedAddress,
+  onSelectAddress,
+  onAddAddress,
+  // Shipping props
+  selectedShipping,
+  shippingMethods = [],
+  onSelectShipping,
+  // Coupon props
+  couponCode,
+  setCouponCode,
+  appliedCoupon,
+  onApplyCoupon,
+  onRemoveCoupon,
+  // Reward points
+  useRewardPoints,
+  setUseRewardPoints,
+  rewardPointsAmount,
+  setRewardPointsAmount,
+  // Loading states
+  loading = {},
 }) => {
-  // State management
-  const [loading, setLoading] = useState({
-    addresses: false,
-    shipping: false,
-    coupon: false,
-    points: false,
-  });
-
-  const [addresses, setAddresses] = useState([]);
-  const [selectedAddress, setSelectedAddress] = useState(null);
-  const [shippingMethods, setShippingMethods] = useState([]);
-  const [selectedShipping, setSelectedShipping] = useState(null);
-
-  // Coupon & rewards
-  const [couponCode, setCouponCode] = useState("");
-  const [appliedCoupon, setAppliedCoupon] = useState(null);
-  const [useRewardPoints, setUseRewardPoints] = useState(false);
-  const [rewardPointsAmount, setRewardPointsAmount] = useState(0);
-
-  // UI states
+  // Local states
   const [showAddressForm, setShowAddressForm] = useState(false);
+  const [showAddressModal, setShowAddressModal] = useState(false);
   const [showCartDetails, setShowCartDetails] = useState(false);
   const [validationErrors, setValidationErrors] = useState({});
 
-  // Load user addresses on mount
-  useEffect(() => {
-    loadUserAddresses();
-  }, []);
+  // ✅ SEPARATE CHECKOUT ITEMS STATE - không ảnh hưởng đến cart
+  const [checkoutItems, setCheckoutItems] = useState([]);
+  const [updatingItems, setUpdatingItems] = useState(false);
+  const [initialized, setInitialized] = useState(false); // ✅ Add flag to prevent re-initialization
 
-  // Load shipping methods when address changes
+  // ✅ Initialize checkout items from cart - CHỈ MỘT LẦN
   useEffect(() => {
-    if (selectedAddress) {
-      loadShippingMethods(selectedAddress.id);
+    if (cart?.items?.length && !initialized) {
+      console.log("🚀 Initializing checkout items from cart:", cart.items);
+      setCheckoutItems([...cart.items]);
+      setInitialized(true); // ✅ Mark as initialized
     }
-  }, [selectedAddress]);
+  }, [cart, initialized]);
 
-  // Recalculate order summary when changes occur
-  useEffect(() => {
-    calculateOrderSummary();
-  }, [
-    cart,
-    selectedShipping,
-    appliedCoupon,
-    useRewardPoints,
-    rewardPointsAmount,
-  ]);
+  // ✅ FREE SHIPPING THRESHOLD - 500k
+  const FREE_SHIPPING_THRESHOLD = 500000;
 
-  // ✅ Fix: Use addressService instead of checkoutApi
-  const loadUserAddresses = async () => {
-    setLoading((prev) => ({ ...prev, addresses: true }));
-    try {
-      const response = await addressService.getAddresses();
+  // ✅ CHECKOUT ITEM MANAGEMENT - chỉ cập nhật local state
+  const handleUpdateQuantity = (itemId, newQuantity) => {
+    if (newQuantity < 1) {
+      handleRemoveItem(itemId);
+      return;
+    }
 
-      if (response.success) {
-        setAddresses(response.data || []);
+    console.log(
+      "📝 Updating quantity for item ID:",
+      itemId,
+      "to quantity:",
+      newQuantity
+    );
 
-        // Auto-select default address
-        const defaultAddress = response.data?.find((addr) => addr.isDefault);
-        if (defaultAddress) {
-          setSelectedAddress(defaultAddress);
+    setCheckoutItems((prev) =>
+      prev.map((item) => {
+        const currentItemId = item.id || item.productId;
+        if (currentItemId === itemId) {
+          return {
+            ...item,
+            quantity: newQuantity,
+            totalPrice: (item.price || item.unitPrice) * newQuantity,
+          };
         }
-      } else {
-        setValidationErrors((prev) => ({
-          ...prev,
-          addresses: response.message || "Không thể tải danh sách địa chỉ",
-        }));
-      }
-    } catch (error) {
-      console.error("Failed to load addresses:", error);
-      setValidationErrors((prev) => ({
-        ...prev,
-        addresses: "Không thể tải danh sách địa chỉ",
-      }));
-    } finally {
-      setLoading((prev) => ({ ...prev, addresses: false }));
-    }
+        return item;
+      })
+    );
+
+    // Show success message briefly
+    setValidationErrors((prev) => ({
+      ...prev,
+      itemUpdate: "Đã cập nhật số lượng thành công",
+    }));
+
+    setTimeout(() => {
+      setValidationErrors((prev) => ({ ...prev, itemUpdate: null }));
+    }, 2000);
   };
 
-  // ✅ Fix: Use shippingService instead of checkoutApi
-  const loadShippingMethods = async (addressId) => {
-    setLoading((prev) => ({ ...prev, shipping: true }));
-    try {
-      const response = await shippingService.getMethods(addressId);
+  const handleRemoveItem = (itemId) => {
+    // ✅ Bỏ confirm dialog theo yêu cầu
 
-      if (response.success) {
-        setShippingMethods(response.data || []);
+    console.log("🗑️ Removing item with ID:", itemId);
+    console.log("📦 Current checkout items BEFORE removal:", checkoutItems);
 
-        // Auto-select first available method
-        if (response.data?.length > 0) {
-          setSelectedShipping(response.data[0]);
-        }
-      } else {
-        setValidationErrors((prev) => ({
-          ...prev,
-          shipping: response.message || "Không thể tải phương thức vận chuyển",
-        }));
+    setCheckoutItems((prev) => {
+      const newItems = prev.filter((item) => {
+        const currentItemId = item.id || item.productId;
+        const shouldKeep = currentItemId !== itemId;
+
+        console.log(
+          `🔍 Item ${currentItemId}: ${shouldKeep ? "KEEP" : "REMOVE"}`
+        );
+        return shouldKeep;
+      });
+
+      console.log("📦 Items AFTER removal:", newItems);
+      console.log(`📊 Removed ${prev.length - newItems.length} items`);
+
+      // ✅ Notify parent component about the change
+      if (onUpdateCheckoutItems) {
+        onUpdateCheckoutItems(newItems);
       }
-    } catch (error) {
-      console.error("Failed to load shipping methods:", error);
-      setValidationErrors((prev) => ({
-        ...prev,
-        shipping: "Không thể tải phương thức vận chuyển",
-      }));
-    } finally {
-      setLoading((prev) => ({ ...prev, shipping: false }));
-    }
+
+      return newItems;
+    });
+
+    setValidationErrors((prev) => ({
+      ...prev,
+      itemUpdate: "Đã xóa sản phẩm thành công",
+    }));
+
+    setTimeout(() => {
+      setValidationErrors((prev) => ({ ...prev, itemUpdate: null }));
+    }, 2000);
   };
 
-  // ✅ Fix: Simplified order summary calculation (remove checkoutApi dependency)
-  const calculateOrderSummary = async () => {
-    if (!cart?.items?.length) return;
+  // ✅ Debug effect to track checkoutItems changes
+  useEffect(() => {
+    console.log("🔄 CheckoutItems state changed:", checkoutItems);
+  }, [checkoutItems]);
+
+  // ✅ IMPROVED ORDER SUMMARY CALCULATION WITH FREE SHIPPING
+  const calculateOrderSummary = (items = checkoutItems) => {
+    console.log("🧮 Calculating order summary with items:", items);
+
+    if (!items?.length) {
+      console.log("⚠️ No items to calculate summary");
+      const emptySummary = {
+        subtotal: 0,
+        shippingFee: 0,
+        discount: 0,
+        rewardPointsDiscount: 0,
+        total: 0,
+      };
+      onOrderSummaryUpdate(emptySummary);
+      return;
+    }
 
     try {
-      // Calculate subtotal
-      const subtotal = cart.items.reduce(
+      // Calculate subtotal from checkout items
+      const subtotal = items.reduce(
         (total, item) =>
           total + (item.price || item.unitPrice || 0) * (item.quantity || 0),
         0
       );
 
-      // Calculate shipping fee
-      const shippingFee = selectedShipping?.price || 0;
+      console.log("💰 Calculated subtotal:", subtotal);
+
+      // ✅ Apply free shipping rule
+      let shippingFee = selectedShipping?.price || 0;
+      if (subtotal >= FREE_SHIPPING_THRESHOLD) {
+        shippingFee = 0;
+      }
 
       // Calculate discount
       let discount = 0;
@@ -167,73 +205,49 @@ const Step1DeliveryInfo = ({
         total,
       };
 
+      console.log("📊 Final order summary:", summary);
       onOrderSummaryUpdate(summary);
     } catch (error) {
       console.error("Failed to calculate order summary:", error);
     }
   };
 
-  // ✅ Fix: Use addressService instead of checkoutApi
-  const handleAddAddress = async (addressData) => {
-    setLoading((prev) => ({ ...prev, addresses: true }));
-    try {
-      const response = await addressService.addAddress(addressData);
+  // Recalculate when dependencies change
+  useEffect(() => {
+    console.log("🔄 Dependencies changed, recalculating...");
+    calculateOrderSummary();
+  }, [
+    checkoutItems,
+    selectedShipping,
+    appliedCoupon,
+    useRewardPoints,
+    rewardPointsAmount,
+  ]);
 
-      if (response.success) {
-        setAddresses((prev) => [...prev, response.data]);
-        setSelectedAddress(response.data);
-        setShowAddressForm(false);
-        return { success: true, address: response.data };
-      }
-      return {
-        success: false,
-        error: response.message || "Không thể thêm địa chỉ",
-      };
-    } catch (error) {
-      console.error("Failed to add address:", error);
-      return { success: false, error: "Không thể thêm địa chỉ" };
-    } finally {
-      setLoading((prev) => ({ ...prev, addresses: false }));
-    }
-  };
-
-  // ✅ Fix: Use couponService instead of checkoutApi
+  // ✅ COUPON HANDLING
   const handleApplyCoupon = async () => {
     if (!couponCode.trim()) return;
 
-    setLoading((prev) => ({ ...prev, coupon: true }));
-    try {
-      const response = await couponService.validate(
-        couponCode,
-        cart?.items || []
-      );
+    setValidationErrors((prev) => ({ ...prev, coupon: null }));
 
-      if (response.success) {
-        setAppliedCoupon({
-          code: couponCode,
-          discountAmount: response.data?.discountAmount || 0,
-          type: response.data?.discountType || "fixed",
-          description: response.data?.description || "",
-        });
-        setCouponCode("");
-        setValidationErrors((prev) => ({ ...prev, coupon: null }));
-      } else {
+    try {
+      const result = await onApplyCoupon();
+      if (!result.success) {
         setValidationErrors((prev) => ({
           ...prev,
-          coupon: response.message || "Mã giảm giá không hợp lệ",
+          coupon: result.error || "Mã giảm giá không hợp lệ",
         }));
       }
     } catch (error) {
-      console.error("Failed to apply coupon:", error);
+      console.error("Apply coupon failed:", error);
       setValidationErrors((prev) => ({
         ...prev,
         coupon: "Không thể áp dụng mã giảm giá",
       }));
-    } finally {
-      setLoading((prev) => ({ ...prev, coupon: false }));
     }
   };
 
+  // ✅ REWARD POINTS HANDLING
   const handleRewardPointsChange = (checked) => {
     setUseRewardPoints(checked);
     if (checked && user?.points > 0) {
@@ -244,6 +258,7 @@ const Step1DeliveryInfo = ({
     }
   };
 
+  // ✅ VALIDATION AND PROCEED
   const validateAndProceed = () => {
     const errors = {};
 
@@ -255,15 +270,21 @@ const Step1DeliveryInfo = ({
       errors.shipping = "Vui lòng chọn phương thức vận chuyển";
     }
 
+    if (!checkoutItems?.length) {
+      errors.items = "Không có sản phẩm để thanh toán";
+    }
+
     setValidationErrors(errors);
 
     if (Object.keys(errors).length === 0) {
+      // Pass checkout items to next step
       onNextStep({
         selectedAddress,
         selectedShipping,
         appliedCoupon,
         useRewardPoints,
         rewardPointsAmount,
+        checkoutItems, // ✅ Pass checkout items instead of cart items
       });
     }
   };
@@ -272,11 +293,11 @@ const Step1DeliveryInfo = ({
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
       {/* Main Content - Order Details */}
       <div className="lg:col-span-2 space-y-6">
-        {/* Order Items */}
+        {/* Order Items with Edit Capability */}
         <div className="bg-white rounded-lg shadow-sm border p-6">
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-xl font-semibold text-gray-800">
-              Chi tiết đơn hàng
+              Chi tiết đơn hàng ({checkoutItems.length} sản phẩm)
             </h2>
             <button
               onClick={() => setShowCartDetails(!showCartDetails)}
@@ -286,44 +307,109 @@ const Step1DeliveryInfo = ({
             </button>
           </div>
 
-          {/* Cart Items - Fixed */}
+          {/* Item Update Status */}
+          {validationErrors.itemUpdate && (
+            <div
+              className={`mb-4 p-3 rounded-lg border ${
+                validationErrors.itemUpdate.includes("thành công")
+                  ? "bg-green-50 border-green-200 text-green-700"
+                  : "bg-red-50 border-red-200 text-red-700"
+              }`}
+            >
+              <div className="text-sm">{validationErrors.itemUpdate}</div>
+            </div>
+          )}
+
+          {/* ✅ CHECKOUT ITEMS WITH EDIT CONTROLS */}
           <div className="space-y-4 mb-6">
-            {cart?.items?.map((item) => (
-              <div
-                key={item.id || item.productId}
-                className="flex items-start space-x-4 p-4 bg-gray-50 rounded-lg"
-              >
-                <img
-                  src={item.productImage || "/placeholder-image.jpg"}
-                  alt={item.productName}
-                  className="w-16 h-16 object-cover rounded-lg"
-                />
-                <div className="flex-1">
-                  <h3 className="font-medium text-gray-800 mb-1">
-                    {item.productName}
-                  </h3>
-                  <div className="text-xs text-gray-500 mb-1">
-                    SKU: {item.productSku}
+            {checkoutItems.map((item) => {
+              // ✅ Ensure consistent ID usage
+              const itemId = item.id || item.productId;
+
+              return (
+                <div
+                  key={itemId}
+                  className="flex items-start space-x-4 p-4 bg-gray-50 rounded-lg"
+                >
+                  <img
+                    src={item.productImage || "/placeholder-image.jpg"}
+                    alt={item.productName}
+                    className="w-20 h-20 object-cover rounded-lg flex-shrink-0"
+                  />
+                  <div className="flex-1 min-w-0">
+                    <h3 className="font-medium text-gray-800 mb-1">
+                      {item.productName}
+                    </h3>
+                    <div className="text-xs text-gray-500 mb-1">
+                      SKU: {item.productSku}
+                    </div>
+                    {showCartDetails && (
+                      <p className="text-sm text-gray-600 mb-2">
+                        {item.productDescription || item.description}
+                      </p>
+                    )}
+                    <div className="flex items-center justify-between">
+                      <div className="text-sm text-gray-600">
+                        Đơn giá: {formatPrice(item.unitPrice || item.price)}
+                      </div>
+                      <div className="font-semibold text-gray-800">
+                        {formatPrice(
+                          (item.unitPrice || item.price) * item.quantity
+                        )}
+                      </div>
+                    </div>
                   </div>
-                  {showCartDetails && (
-                    <p className="text-sm text-gray-600 mb-2">
-                      {item.productDescription || item.description}
-                    </p>
-                  )}
-                  <div className="flex items-center justify-between">
-                    <div className="text-sm text-gray-600">
-                      Số lượng: {item.quantity} × {formatPrice(item.unitPrice)}
+
+                  {/* ✅ QUANTITY CONTROLS */}
+                  <div className="flex flex-col items-end space-y-3">
+                    <div className="flex items-center space-x-2 bg-white border border-gray-200 rounded-lg">
+                      <button
+                        onClick={() =>
+                          handleUpdateQuantity(itemId, item.quantity - 1)
+                        }
+                        disabled={item.quantity <= 1}
+                        className="p-2 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed rounded-l-lg"
+                      >
+                        <Minus className="w-4 h-4" />
+                      </button>
+                      <span className="px-3 py-1 text-center min-w-[40px] font-medium">
+                        {item.quantity}
+                      </span>
+                      <button
+                        onClick={() =>
+                          handleUpdateQuantity(itemId, item.quantity + 1)
+                        }
+                        className="p-2 hover:bg-gray-100 rounded-r-lg"
+                      >
+                        <Plus className="w-4 h-4" />
+                      </button>
                     </div>
-                    <div className="font-semibold text-gray-800">
-                      {formatPrice(
-                        (item.unitPrice || 0) * (item.quantity || 0)
-                      )}
-                    </div>
+
+                    {/* Remove Button */}
+                    <button
+                      onClick={() => handleRemoveItem(itemId)}
+                      className="text-red-500 hover:text-red-700 text-sm"
+                    >
+                      Xóa
+                    </button>
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
+
+          {/* Empty items message */}
+          {!checkoutItems.length && (
+            <div className="text-center py-8">
+              <div className="text-gray-400 mb-2">Không có sản phẩm</div>
+              <button
+                onClick={() => (window.location.href = "/products")}
+                className="text-blue-600 hover:text-blue-700 text-sm"
+              >
+                Tiếp tục mua sắm
+              </button>
+            </div>
+          )}
 
           {/* Coupon Section */}
           <div className="border-t pt-6">
@@ -340,7 +426,7 @@ const Step1DeliveryInfo = ({
                   </div>
                 </div>
                 <button
-                  onClick={() => setAppliedCoupon(null)}
+                  onClick={onRemoveCoupon}
                   className="text-green-600 hover:text-green-800"
                 >
                   <X className="w-4 h-4" />
@@ -357,6 +443,7 @@ const Step1DeliveryInfo = ({
                       setCouponCode(e.target.value.toUpperCase())
                     }
                     className="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    onKeyPress={(e) => e.key === "Enter" && handleApplyCoupon()}
                   />
                   <button
                     onClick={handleApplyCoupon}
@@ -419,7 +506,7 @@ const Step1DeliveryInfo = ({
             </div>
           )}
 
-          {/* Order Summary */}
+          {/* ✅ ENHANCED ORDER SUMMARY WITH FREE SHIPPING */}
           <div className="border-t pt-6 mt-6">
             <div className="space-y-3">
               <div className="flex justify-between">
@@ -429,14 +516,40 @@ const Step1DeliveryInfo = ({
                 </span>
               </div>
 
-              {selectedShipping && (
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Phí vận chuyển</span>
-                  <span className="font-medium">
-                    {orderSummary?.shippingFee === 0
-                      ? "Miễn phí"
-                      : formatPrice(orderSummary?.shippingFee || 0)}
-                  </span>
+              <div className="flex justify-between">
+                <span className="text-gray-600">Phí vận chuyển</span>
+                <span className="font-medium">
+                  {orderSummary?.subtotal >= FREE_SHIPPING_THRESHOLD ? (
+                    <span className="text-green-600">Miễn phí</span>
+                  ) : orderSummary?.shippingFee === 0 ? (
+                    "Miễn phí"
+                  ) : (
+                    formatPrice(orderSummary?.shippingFee || 0)
+                  )}
+                </span>
+              </div>
+
+              {/* Free shipping progress */}
+              {orderSummary?.subtotal < FREE_SHIPPING_THRESHOLD && (
+                <div className="text-sm text-blue-600 bg-blue-50 p-3 rounded-lg">
+                  Mua thêm{" "}
+                  {formatPrice(
+                    FREE_SHIPPING_THRESHOLD - (orderSummary?.subtotal || 0)
+                  )}{" "}
+                  để được miễn phí vận chuyển
+                  <div className="w-full bg-blue-200 rounded-full h-2 mt-2">
+                    <div
+                      className="bg-blue-600 h-2 rounded-full transition-all"
+                      style={{
+                        width: `${Math.min(
+                          100,
+                          ((orderSummary?.subtotal || 0) /
+                            FREE_SHIPPING_THRESHOLD) *
+                            100
+                        )}%`,
+                      }}
+                    ></div>
+                  </div>
                 </div>
               )}
 
@@ -467,16 +580,16 @@ const Step1DeliveryInfo = ({
 
       {/* Sidebar - Address & Shipping */}
       <div className="lg:col-span-1 space-y-6">
-        {/* Delivery Address */}
+        {/* ✅ SIMPLIFIED DELIVERY ADDRESS - chỉ hiển thị địa chỉ mặc định + button chọn lại */}
         <div className="bg-white rounded-lg shadow-sm border p-6">
           <div className="flex items-center justify-between mb-4">
             <h3 className="font-semibold text-gray-800">Địa chỉ giao hàng</h3>
             <button
-              onClick={() => setShowAddressForm(true)}
+              onClick={() => setShowAddressModal(true)}
               className="text-blue-600 hover:text-blue-700 text-sm flex items-center"
             >
-              <Plus className="w-4 h-4 mr-1" />
-              Thêm mới
+              <MapPin className="w-4 h-4 mr-1" />
+              Chọn lại
             </button>
           </div>
 
@@ -484,7 +597,33 @@ const Step1DeliveryInfo = ({
             <div className="text-center py-4 text-gray-500">
               Đang tải địa chỉ...
             </div>
-          ) : addresses.length === 0 ? (
+          ) : selectedAddress ? (
+            <div className="space-y-3 text-sm">
+              <div>
+                <div className="font-medium text-gray-800 flex items-center space-x-2">
+                  <span>{selectedAddress.fullName}</span>
+                  {selectedAddress.isDefault && (
+                    <span className="px-2 py-0.5 bg-green-100 text-green-700 text-xs rounded">
+                      Mặc định
+                    </span>
+                  )}
+                </div>
+                <div className="text-gray-600">
+                  {selectedAddress.phoneNumber}
+                </div>
+              </div>
+              <div className="text-gray-600">
+                <div>{selectedAddress.addressLine1}</div>
+                {selectedAddress.addressLine2 && (
+                  <div>{selectedAddress.addressLine2}</div>
+                )}
+                <div>
+                  {selectedAddress.ward}, {selectedAddress.district},{" "}
+                  {selectedAddress.city}
+                </div>
+              </div>
+            </div>
+          ) : (
             <div className="text-center py-6">
               <div className="text-gray-400 mb-2">
                 Chưa có địa chỉ giao hàng
@@ -495,51 +634,6 @@ const Step1DeliveryInfo = ({
               >
                 Thêm địa chỉ đầu tiên
               </button>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {addresses.map((address) => (
-                <div
-                  key={address.id}
-                  className={`p-3 border rounded-lg cursor-pointer transition-all ${
-                    selectedAddress?.id === address.id
-                      ? "border-blue-500 bg-blue-50"
-                      : "border-gray-200 hover:border-gray-300"
-                  }`}
-                  onClick={() => setSelectedAddress(address)}
-                >
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1">
-                      <div className="flex items-center space-x-2 mb-1">
-                        <span className="font-medium text-gray-800">
-                          {address.fullName}
-                        </span>
-                        {address.isDefault && (
-                          <span className="px-2 py-0.5 bg-green-100 text-green-700 text-xs rounded">
-                            Mặc định
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-sm text-gray-600 space-y-1">
-                        <div>{address.phoneNumber}</div>
-                        <div>{address.addressLine1}</div>
-                        <div>
-                          {address.ward}, {address.district}, {address.city}
-                        </div>
-                      </div>
-                    </div>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        // Handle edit address
-                      }}
-                      className="text-gray-400 hover:text-gray-600"
-                    >
-                      <Edit className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-              ))}
             </div>
           )}
 
@@ -576,7 +670,7 @@ const Step1DeliveryInfo = ({
                         ? "border-blue-500 bg-blue-50"
                         : "border-gray-200 hover:border-gray-300"
                     }`}
-                    onClick={() => setSelectedShipping(method)}
+                    onClick={() => onSelectShipping(method)}
                   >
                     <div className="flex items-center justify-between">
                       <div>
@@ -594,7 +688,8 @@ const Step1DeliveryInfo = ({
                       </div>
                       <div className="text-right">
                         <div className="font-semibold text-gray-800">
-                          {method.price === 0
+                          {orderSummary?.subtotal >= FREE_SHIPPING_THRESHOLD ||
+                          method.price === 0
                             ? "Miễn phí"
                             : formatPrice(method.price)}
                         </div>
@@ -613,24 +708,39 @@ const Step1DeliveryInfo = ({
             )}
           </div>
         )}
-
-        {/* Continue Button */}
-        <div className="flex justify-end">
-          <button
-            onClick={validateAndProceed}
-            disabled={!selectedAddress || !selectedShipping}
-            className="px-8 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed font-medium"
-          >
-            Tiếp tục xác nhận
-          </button>
-        </div>
       </div>
+
+      {/* ✅ CONTINUE BUTTON - ĐẶT Ở GIỮA */}
+      <div className="lg:col-span-3 flex justify-center pt-6">
+        <button
+          onClick={validateAndProceed}
+          disabled={
+            !selectedAddress || !selectedShipping || !checkoutItems.length
+          }
+          className="px-12 py-4 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed font-medium text-lg"
+        >
+          Tiếp tục xác nhận
+        </button>
+      </div>
+
+      {/* Address Selection Modal */}
+      <AddressSelectionModal
+        isOpen={showAddressModal}
+        onClose={() => setShowAddressModal(false)}
+        addresses={addresses}
+        selectedAddress={selectedAddress}
+        onSelectAddress={onSelectAddress}
+        onAddNewAddress={() => {
+          setShowAddressModal(false);
+          setShowAddressForm(true);
+        }}
+      />
 
       {/* Address Form Modal */}
       <AddressForm
         isOpen={showAddressForm}
         onClose={() => setShowAddressForm(false)}
-        onSubmit={handleAddAddress}
+        onSubmit={onAddAddress}
         loading={loading.addresses}
         user={user}
       />
