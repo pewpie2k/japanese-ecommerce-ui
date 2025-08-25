@@ -71,7 +71,7 @@ const AdminRouter = () => {
 
       {/* Admin Panel with Layout */}
       <Route path="/" element={<AdminLayout />}>
-        <Route index element={<AdminDashboard />} />
+        <Route index element={<Dashboard />} />
         <Route path="users" element={<AdminUsers />} />
         <Route path="products" element={<AdminProducts />} />
         <Route path="orders" element={<AdminOrders />} />

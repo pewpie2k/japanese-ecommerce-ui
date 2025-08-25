@@ -1,297 +1,349 @@
-import React, { useState } from "react";
-import {
-  MapPin,
-  Plus,
-  CheckCircle,
-  Truck,
-  Percent,
-  Star,
-  X,
-  Loader2,
-} from "lucide-react";
+import React, { useState, useEffect } from "react";
+import { X, Plus, Edit, AlertCircle } from "lucide-react";
 import AddressForm from "../AddressForm";
 import { formatPrice } from "../../../utils/dataTransform";
+import checkoutService from "../../../services/checkoutService";
+import { addressService } from "../../../services/addressService";
+import { shippingService } from "../../../services/shippingService";
+import { couponService } from "../../../services/couponService";
+// ✅ Fix: Import cartService from api.js (since checkoutApi doesn't exist)
+import { cartService } from "../../../services/api";
 
 const Step1DeliveryInfo = ({
-  addresses,
-  selectedAddress,
-  onSelectAddress,
-  selectedShipping,
-  onAddAddress,
-  onLoadShippingMethods,
-  // Coupon & Rewards props
-  couponCode,
-  setCouponCode,
-  appliedCoupon,
-  setAppliedCoupon,
-  onApplyCoupon,
-  useRewardPoints,
-  setUseRewardPoints,
-  rewardPointsAmount,
-  setRewardPointsAmount,
-  user,
   cart,
   orderSummary,
-  errors,
-  loading,
+  onOrderSummaryUpdate,
+  onNextStep,
+  user,
+  errors = {},
 }) => {
+  // State management
+  const [loading, setLoading] = useState({
+    addresses: false,
+    shipping: false,
+    coupon: false,
+    points: false,
+  });
+
+  const [addresses, setAddresses] = useState([]);
+  const [selectedAddress, setSelectedAddress] = useState(null);
+  const [shippingMethods, setShippingMethods] = useState([]);
+  const [selectedShipping, setSelectedShipping] = useState(null);
+
+  // Coupon & rewards
+  const [couponCode, setCouponCode] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState(null);
+  const [useRewardPoints, setUseRewardPoints] = useState(false);
+  const [rewardPointsAmount, setRewardPointsAmount] = useState(0);
+
+  // UI states
   const [showAddressForm, setShowAddressForm] = useState(false);
-  const [couponLoading, setCouponLoading] = useState(false);
   const [showCartDetails, setShowCartDetails] = useState(false);
+  const [validationErrors, setValidationErrors] = useState({});
 
-  const handleAddAddress = async (addressData) => {
-    const result = await onAddAddress(addressData);
-    if (result.success) {
-      setShowAddressForm(false);
-      onSelectAddress(result.address);
-      onLoadShippingMethods(result.address.id);
+  // Load user addresses on mount
+  useEffect(() => {
+    loadUserAddresses();
+  }, []);
+
+  // Load shipping methods when address changes
+  useEffect(() => {
+    if (selectedAddress) {
+      loadShippingMethods(selectedAddress.id);
     }
-    return result;
+  }, [selectedAddress]);
+
+  // Recalculate order summary when changes occur
+  useEffect(() => {
+    calculateOrderSummary();
+  }, [
+    cart,
+    selectedShipping,
+    appliedCoupon,
+    useRewardPoints,
+    rewardPointsAmount,
+  ]);
+
+  // ✅ Fix: Use addressService instead of checkoutApi
+  const loadUserAddresses = async () => {
+    setLoading((prev) => ({ ...prev, addresses: true }));
+    try {
+      const response = await addressService.getAddresses();
+
+      if (response.success) {
+        setAddresses(response.data || []);
+
+        // Auto-select default address
+        const defaultAddress = response.data?.find((addr) => addr.isDefault);
+        if (defaultAddress) {
+          setSelectedAddress(defaultAddress);
+        }
+      } else {
+        setValidationErrors((prev) => ({
+          ...prev,
+          addresses: response.message || "Không thể tải danh sách địa chỉ",
+        }));
+      }
+    } catch (error) {
+      console.error("Failed to load addresses:", error);
+      setValidationErrors((prev) => ({
+        ...prev,
+        addresses: "Không thể tải danh sách địa chỉ",
+      }));
+    } finally {
+      setLoading((prev) => ({ ...prev, addresses: false }));
+    }
   };
 
-  const handleSelectAddress = (address) => {
-    onSelectAddress(address);
-    onLoadShippingMethods(address.id);
+  // ✅ Fix: Use shippingService instead of checkoutApi
+  const loadShippingMethods = async (addressId) => {
+    setLoading((prev) => ({ ...prev, shipping: true }));
+    try {
+      const response = await shippingService.getMethods(addressId);
+
+      if (response.success) {
+        setShippingMethods(response.data || []);
+
+        // Auto-select first available method
+        if (response.data?.length > 0) {
+          setSelectedShipping(response.data[0]);
+        }
+      } else {
+        setValidationErrors((prev) => ({
+          ...prev,
+          shipping: response.message || "Không thể tải phương thức vận chuyển",
+        }));
+      }
+    } catch (error) {
+      console.error("Failed to load shipping methods:", error);
+      setValidationErrors((prev) => ({
+        ...prev,
+        shipping: "Không thể tải phương thức vận chuyển",
+      }));
+    } finally {
+      setLoading((prev) => ({ ...prev, shipping: false }));
+    }
   };
 
-  // COD method - hiện tại chỉ hỗ trợ COD
-  const codShippingMethod = {
-    id: "cod",
-    name: "COD - Thanh toán khi nhận",
-    description: "3-5 ngày làm việc",
-    price: 30000,
-    icon: "📦",
+  // ✅ Fix: Simplified order summary calculation (remove checkoutApi dependency)
+  const calculateOrderSummary = async () => {
+    if (!cart?.items?.length) return;
+
+    try {
+      // Calculate subtotal
+      const subtotal = cart.items.reduce(
+        (total, item) =>
+          total + (item.price || item.unitPrice || 0) * (item.quantity || 0),
+        0
+      );
+
+      // Calculate shipping fee
+      const shippingFee = selectedShipping?.price || 0;
+
+      // Calculate discount
+      let discount = 0;
+      if (appliedCoupon) {
+        if (appliedCoupon.type === "percentage") {
+          discount = (subtotal * (appliedCoupon.discountAmount || 0)) / 100;
+        } else {
+          discount = appliedCoupon.discountAmount || 0;
+        }
+      }
+
+      // Apply reward points discount
+      const rewardPointsDiscount = useRewardPoints ? rewardPointsAmount : 0;
+
+      // Calculate total
+      const total = Math.max(
+        0,
+        subtotal + shippingFee - discount - rewardPointsDiscount
+      );
+
+      const summary = {
+        subtotal,
+        shippingFee,
+        discount,
+        rewardPointsDiscount,
+        total,
+      };
+
+      onOrderSummaryUpdate(summary);
+    } catch (error) {
+      console.error("Failed to calculate order summary:", error);
+    }
   };
 
+  // ✅ Fix: Use addressService instead of checkoutApi
+  const handleAddAddress = async (addressData) => {
+    setLoading((prev) => ({ ...prev, addresses: true }));
+    try {
+      const response = await addressService.addAddress(addressData);
+
+      if (response.success) {
+        setAddresses((prev) => [...prev, response.data]);
+        setSelectedAddress(response.data);
+        setShowAddressForm(false);
+        return { success: true, address: response.data };
+      }
+      return {
+        success: false,
+        error: response.message || "Không thể thêm địa chỉ",
+      };
+    } catch (error) {
+      console.error("Failed to add address:", error);
+      return { success: false, error: "Không thể thêm địa chỉ" };
+    } finally {
+      setLoading((prev) => ({ ...prev, addresses: false }));
+    }
+  };
+
+  // ✅ Fix: Use couponService instead of checkoutApi
   const handleApplyCoupon = async () => {
     if (!couponCode.trim()) return;
 
-    setCouponLoading(true);
+    setLoading((prev) => ({ ...prev, coupon: true }));
     try {
-      const result = await onApplyCoupon(couponCode);
-      if (result.success) {
-        setCouponCode("");
-      }
-    } finally {
-      setCouponLoading(false);
-    }
-  };
+      const response = await couponService.validate(
+        couponCode,
+        cart?.items || []
+      );
 
-  const handleRemoveCoupon = () => {
-    setAppliedCoupon(null);
+      if (response.success) {
+        setAppliedCoupon({
+          code: couponCode,
+          discountAmount: response.data?.discountAmount || 0,
+          type: response.data?.discountType || "fixed",
+          description: response.data?.description || "",
+        });
+        setCouponCode("");
+        setValidationErrors((prev) => ({ ...prev, coupon: null }));
+      } else {
+        setValidationErrors((prev) => ({
+          ...prev,
+          coupon: response.message || "Mã giảm giá không hợp lệ",
+        }));
+      }
+    } catch (error) {
+      console.error("Failed to apply coupon:", error);
+      setValidationErrors((prev) => ({
+        ...prev,
+        coupon: "Không thể áp dụng mã giảm giá",
+      }));
+    } finally {
+      setLoading((prev) => ({ ...prev, coupon: false }));
+    }
   };
 
   const handleRewardPointsChange = (checked) => {
     setUseRewardPoints(checked);
     if (checked && user?.points > 0) {
-      // Mặc định sử dụng tối đa 50k điểm
-      const maxPoints = Math.min(user.points, 50000);
-      setRewardPointsAmount(maxPoints);
+      const maxUsable = Math.min(user.points, orderSummary?.subtotal || 0);
+      setRewardPointsAmount(maxUsable);
     } else {
       setRewardPointsAmount(0);
     }
   };
 
+  const validateAndProceed = () => {
+    const errors = {};
+
+    if (!selectedAddress) {
+      errors.address = "Vui lòng chọn địa chỉ giao hàng";
+    }
+
+    if (!selectedShipping) {
+      errors.shipping = "Vui lòng chọn phương thức vận chuyển";
+    }
+
+    setValidationErrors(errors);
+
+    if (Object.keys(errors).length === 0) {
+      onNextStep({
+        selectedAddress,
+        selectedShipping,
+        appliedCoupon,
+        useRewardPoints,
+        rewardPointsAmount,
+      });
+    }
+  };
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-      {/* Main Content - Left Side */}
-      <div className="lg:col-span-2 space-y-8">
-        {/* Progress Indicator */}
-        <div className="flex items-center space-x-4 mb-6">
-          <div className="flex items-center">
-            <div className="w-8 h-8 bg-red-500 text-white rounded-full flex items-center justify-center text-sm font-bold">
-              ●
-            </div>
-            <div className="w-12 h-px bg-gray-300 mx-2"></div>
-            <div className="w-8 h-8 bg-gray-300 text-gray-500 rounded-full flex items-center justify-center text-sm">
-              ○
-            </div>
-          </div>
-          <span className="text-lg font-semibold text-gray-800">
-            Thông tin giao hàng
-          </span>
-        </div>
-
-        {/* 📍 ĐỊA CHỈ GIAO HÀNG */}
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6">
+      {/* Main Content - Order Details */}
+      <div className="lg:col-span-2 space-y-6">
+        {/* Order Items */}
+        <div className="bg-white rounded-lg shadow-sm border p-6">
           <div className="flex items-center justify-between mb-6">
-            <h2 className="text-xl font-bold text-gray-800 flex items-center">
-              <MapPin className="w-5 h-5 mr-2 text-red-500" />
-              📍 ĐỊA CHỈ GIAO HÀNG
+            <h2 className="text-xl font-semibold text-gray-800">
+              Chi tiết đơn hàng
             </h2>
             <button
-              onClick={() => setShowAddressForm(true)}
-              className="flex items-center text-red-500 hover:text-red-600 font-medium transition-colors"
+              onClick={() => setShowCartDetails(!showCartDetails)}
+              className="text-sm text-blue-600 hover:text-blue-700"
             >
-              <Plus className="w-4 h-4 mr-1" />
-              Thêm địa chỉ mới
+              {showCartDetails ? "Thu gọn" : "Xem chi tiết"}
             </button>
           </div>
 
-          {/* Address Error */}
-          {errors.address && (
-            <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
-              {errors.address}
-            </div>
-          )}
-
-          {/* Address List */}
-          <div className="grid gap-4">
-            {addresses.map((address) => (
+          {/* Cart Items - Fixed */}
+          <div className="space-y-4 mb-6">
+            {cart?.items?.map((item) => (
               <div
-                key={address.id}
-                className={`p-4 border-2 rounded-xl cursor-pointer transition-all ${
-                  selectedAddress?.id === address.id
-                    ? "border-red-500 bg-red-50"
-                    : "border-gray-200 hover:border-gray-300 hover:shadow-sm"
-                }`}
+                key={item.id || item.productId}
+                className="flex items-start space-x-4 p-4 bg-gray-50 rounded-lg"
               >
-                <div className="flex items-start justify-between">
-                  <label className="flex items-start space-x-3 flex-1 cursor-pointer">
-                    <input
-                      type="radio"
-                      name="address"
-                      checked={selectedAddress?.id === address.id}
-                      onChange={() => handleSelectAddress(address)}
-                      className="w-4 h-4 text-red-600 mt-1"
-                    />
-                    <div className="flex-1">
-                      <div className="flex items-center space-x-2 mb-2">
-                        <span className="font-semibold text-gray-800">
-                          📍 {address.fullName}
-                        </span>
-                        {address.isDefault && (
-                          <span className="px-2 py-1 bg-blue-100 text-blue-800 text-xs rounded-full">
-                            Mặc định
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-gray-600 mb-1">
-                        📱 {address.phoneNumber}
-                      </p>
-                      <p className="text-gray-600 text-sm">
-                        📍 {address.addressLine1}
-                        {address.addressLine2 && `, ${address.addressLine2}`}
-                      </p>
-                      <p className="text-gray-600 text-sm">
-                        {address.ward}, {address.district}, {address.city}
-                      </p>
+                <img
+                  src={item.productImage || "/placeholder-image.jpg"}
+                  alt={item.productName}
+                  className="w-16 h-16 object-cover rounded-lg"
+                />
+                <div className="flex-1">
+                  <h3 className="font-medium text-gray-800 mb-1">
+                    {item.productName}
+                  </h3>
+                  <div className="text-xs text-gray-500 mb-1">
+                    SKU: {item.productSku}
+                  </div>
+                  {showCartDetails && (
+                    <p className="text-sm text-gray-600 mb-2">
+                      {item.productDescription || item.description}
+                    </p>
+                  )}
+                  <div className="flex items-center justify-between">
+                    <div className="text-sm text-gray-600">
+                      Số lượng: {item.quantity} × {formatPrice(item.unitPrice)}
                     </div>
-                  </label>
-                  <button className="text-gray-400 hover:text-gray-600 text-sm transition-colors">
-                    [Sửa]
-                  </button>
+                    <div className="font-semibold text-gray-800">
+                      {formatPrice(
+                        (item.unitPrice || 0) * (item.quantity || 0)
+                      )}
+                    </div>
+                  </div>
                 </div>
               </div>
             ))}
           </div>
 
-          {/* Empty State */}
-          {addresses.length === 0 && (
-            <div className="text-center py-8 text-gray-500">
-              <MapPin className="w-12 h-12 mx-auto mb-4 text-gray-300" />
-              <p className="mb-2">Chưa có địa chỉ giao hàng</p>
-              <button
-                onClick={() => setShowAddressForm(true)}
-                className="text-red-500 hover:text-red-600 font-medium transition-colors"
-              >
-                + Thêm địa chỉ đầu tiên
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* 🚚 PHƯƠNG THỨC VẬN CHUYỂN */}
-        {selectedAddress && (
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6">
-            <h2 className="text-xl font-bold text-gray-800 flex items-center mb-6">
-              <Truck className="w-5 h-5 mr-2 text-red-500" />
-              🚚 PHƯƠNG THỨC VẬN CHUYỂN
-            </h2>
-
-            {/* COD Method - Pre-selected */}
-            <div className="p-4 border-2 border-red-500 bg-red-50 rounded-xl mb-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-3">
-                  <div className="text-2xl">📦</div>
-                  <div>
-                    <h3 className="font-semibold text-gray-800">
-                      ● 📦 COD - Thanh toán khi nhận
-                    </h3>
-                    <p className="text-sm text-gray-600">
-                      🕒 3-5 ngày làm việc
-                    </p>
-                    <p className="text-xs text-green-600 mt-1">
-                      ✅ Hiện đang được chọn
-                    </p>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <div className="text-sm text-gray-600">💰 Phí ship:</div>
-                  <div className="font-semibold text-gray-800">30,000đ</div>
-                </div>
-              </div>
-            </div>
-
-            {/* Coming Soon Options */}
-            <div className="p-4 bg-gray-50 border border-gray-200 rounded-lg">
-              <h4 className="text-sm font-medium text-gray-700 mb-3">
-                🚀 Sắp có: VNPay, MoMo...
-              </h4>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                {[
-                  { name: "VNPay", icon: "💳" },
-                  { name: "MoMo", icon: "📱" },
-                  { name: "ZaloPay", icon: "🔵" },
-                  { name: "Chuyển khoản", icon: "🏦" },
-                ].map((method) => (
-                  <div
-                    key={method.name}
-                    className="text-center p-3 bg-white rounded-lg border border-gray-200 opacity-60"
-                  >
-                    <div className="text-xl mb-1">{method.icon}</div>
-                    <div className="text-xs font-medium text-gray-700">
-                      {method.name}
-                    </div>
-                    <div className="text-xs text-gray-500">(Coming soon)</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* 🎫 MÃ GIẢM GIÁ & ƯU ĐÃI */}
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6">
-          <h2 className="text-xl font-bold text-gray-800 flex items-center mb-6">
-            <Percent className="w-5 h-5 mr-2 text-red-500" />
-            🎫 MÃ GIẢM GIÁ & ƯU ĐÃI
-          </h2>
-
           {/* Coupon Section */}
-          <div className="mb-6">
-            <div className="flex items-center mb-2">
-              <span className="text-sm font-medium text-gray-700">
-                📝 Mã giảm giá:
-              </span>
-            </div>
+          <div className="border-t pt-6">
+            <h3 className="font-medium text-gray-800 mb-4">Mã giảm giá</h3>
 
             {appliedCoupon ? (
               <div className="flex items-center justify-between p-4 bg-green-50 border border-green-200 rounded-lg">
-                <div className="flex items-center space-x-3">
-                  <CheckCircle className="w-5 h-5 text-green-600" />
-                  <div>
-                    <h3 className="font-semibold text-green-800">SAVE20 ✅</h3>
-                    <p className="text-sm text-green-600">
-                      Giảm {formatPrice(appliedCoupon.discountAmount)}
-                    </p>
+                <div>
+                  <div className="font-medium text-green-800">
+                    {appliedCoupon.code}
+                  </div>
+                  <div className="text-sm text-green-600">
+                    Giảm {formatPrice(appliedCoupon.discountAmount)}
                   </div>
                 </div>
                 <button
-                  onClick={handleRemoveCoupon}
-                  className="text-green-600 hover:text-green-800 transition-colors"
+                  onClick={() => setAppliedCoupon(null)}
+                  className="text-green-600 hover:text-green-800"
                 >
-                  <X className="w-5 h-5" />
+                  <X className="w-4 h-4" />
                 </button>
               </div>
             ) : (
@@ -299,204 +351,277 @@ const Step1DeliveryInfo = ({
                 <div className="flex space-x-3">
                   <input
                     type="text"
-                    placeholder="SAVE20"
+                    placeholder="Nhập mã giảm giá"
                     value={couponCode}
                     onChange={(e) =>
                       setCouponCode(e.target.value.toUpperCase())
                     }
-                    className="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 transition-colors"
+                    className="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                   />
                   <button
                     onClick={handleApplyCoupon}
-                    disabled={!couponCode.trim() || couponLoading}
-                    className="px-6 py-3 bg-gradient-to-r from-red-500 to-red-600 text-white rounded-lg hover:from-red-600 hover:to-red-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center"
+                    disabled={!couponCode.trim() || loading.coupon}
+                    className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    {couponLoading ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : (
-                      "[Áp dụng]"
-                    )}
+                    {loading.coupon ? "Đang kiểm tra..." : "Áp dụng"}
                   </button>
                 </div>
 
-                <div>
-                  <p className="text-sm text-gray-600 mb-2">
-                    💡 Có sẵn: WELCOME10, NEWUSER
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {["WELCOME10", "SAVE20", "NEWUSER"].map((code) => (
-                      <button
-                        key={code}
-                        onClick={() => setCouponCode(code)}
-                        className="px-3 py-1 bg-gray-100 text-gray-700 rounded-full text-xs hover:bg-gray-200 transition-colors"
-                      >
-                        {code}
-                      </button>
-                    ))}
+                {validationErrors.coupon && (
+                  <div className="flex items-center space-x-2 text-red-600 text-sm">
+                    <AlertCircle className="w-4 h-4" />
+                    <span>{validationErrors.coupon}</span>
                   </div>
-                </div>
+                )}
               </div>
             )}
           </div>
 
-          {/* Reward Points Section */}
+          {/* Reward Points */}
           {user?.points > 0 && (
-            <div className="border-t border-gray-200 pt-6">
-              <div className="flex items-center justify-between mb-4">
-                <div>
-                  <div className="flex items-center mb-2">
-                    <Star className="w-4 h-4 mr-1 text-yellow-500" />
-                    <span className="text-sm font-medium text-gray-700">
-                      ⭐ Điểm thưởng ({user.points?.toLocaleString("vi-VN")}{" "}
-                      điểm):
-                    </span>
+            <div className="border-t pt-6 mt-6">
+              <h3 className="font-medium text-gray-800 mb-4">Điểm thưởng</h3>
+              <div className="flex items-center space-x-3">
+                <input
+                  type="checkbox"
+                  id="useRewardPoints"
+                  checked={useRewardPoints}
+                  onChange={(e) => handleRewardPointsChange(e.target.checked)}
+                  className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500"
+                />
+                <label
+                  htmlFor="useRewardPoints"
+                  className="text-sm text-gray-700"
+                >
+                  Sử dụng điểm thưởng (Có:{" "}
+                  {user.points?.toLocaleString("vi-VN")} điểm)
+                </label>
+              </div>
+
+              {useRewardPoints && (
+                <div className="mt-3">
+                  <input
+                    type="number"
+                    min="0"
+                    max={Math.min(user.points, orderSummary?.subtotal || 0)}
+                    value={rewardPointsAmount}
+                    onChange={(e) =>
+                      setRewardPointsAmount(parseInt(e.target.value) || 0)
+                    }
+                    className="w-32 px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                    placeholder="Số điểm"
+                  />
+                  <div className="text-xs text-gray-500 mt-1">
+                    = {formatPrice(rewardPointsAmount)} giảm giá
                   </div>
-                  <div className="flex items-center space-x-2">
-                    <input
-                      type="checkbox"
-                      id="useRewardPoints"
-                      checked={useRewardPoints}
-                      onChange={(e) =>
-                        handleRewardPointsChange(e.target.checked)
-                      }
-                      className="w-4 h-4 text-red-600 bg-gray-100 border-gray-300 rounded focus:ring-red-500 focus:ring-2"
-                    />
-                    <label
-                      htmlFor="useRewardPoints"
-                      className="text-sm text-gray-700"
-                    >
-                      ☑️ Sử dụng [
-                      <input
-                        type="number"
-                        min="0"
-                        max={Math.min(user.points, 100000)}
-                        value={rewardPointsAmount}
-                        onChange={(e) =>
-                          setRewardPointsAmount(parseInt(e.target.value) || 0)
-                        }
-                        className="w-16 px-1 py-0 border border-gray-300 rounded text-center text-sm"
-                        disabled={!useRewardPoints}
-                      />
-                      ] điểm
-                    </label>
-                  </div>
-                  {useRewardPoints && (
-                    <p className="text-xs text-blue-600 mt-1">
-                      = {formatPrice(rewardPointsAmount)} giảm giá
-                    </p>
-                  )}
                 </div>
+              )}
+            </div>
+          )}
+
+          {/* Order Summary */}
+          <div className="border-t pt-6 mt-6">
+            <div className="space-y-3">
+              <div className="flex justify-between">
+                <span className="text-gray-600">Tạm tính</span>
+                <span className="font-medium">
+                  {formatPrice(orderSummary?.subtotal || 0)}
+                </span>
+              </div>
+
+              {selectedShipping && (
+                <div className="flex justify-between">
+                  <span className="text-gray-600">Phí vận chuyển</span>
+                  <span className="font-medium">
+                    {orderSummary?.shippingFee === 0
+                      ? "Miễn phí"
+                      : formatPrice(orderSummary?.shippingFee || 0)}
+                  </span>
+                </div>
+              )}
+
+              {appliedCoupon && (
+                <div className="flex justify-between text-green-600">
+                  <span>Giảm giá ({appliedCoupon.code})</span>
+                  <span>-{formatPrice(orderSummary?.discount || 0)}</span>
+                </div>
+              )}
+
+              {useRewardPoints && rewardPointsAmount > 0 && (
+                <div className="flex justify-between text-blue-600">
+                  <span>Điểm thưởng</span>
+                  <span>-{formatPrice(rewardPointsAmount)}</span>
+                </div>
+              )}
+
+              <div className="flex justify-between text-lg font-semibold border-t pt-3">
+                <span>Tổng cộng</span>
+                <span className="text-red-600">
+                  {formatPrice(orderSummary?.total || 0)}
+                </span>
               </div>
             </div>
-          )}
-
-          {/* Error Display */}
-          {errors.coupon && (
-            <div className="mt-3 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
-              {errors.coupon}
-            </div>
-          )}
-        </div>
-
-        {/* Continue Button */}
-        <div className="flex justify-center">
-          <button className="px-8 py-4 bg-gradient-to-r from-red-500 to-red-600 text-white rounded-lg hover:from-red-600 hover:to-red-700 transition-all font-semibold text-lg">
-            [Xác nhận đơn hàng →]
-          </button>
+          </div>
         </div>
       </div>
 
-      {/* Sidebar - Order Summary */}
-      <div className="lg:col-span-1">
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 sticky top-6">
+      {/* Sidebar - Address & Shipping */}
+      <div className="lg:col-span-1 space-y-6">
+        {/* Delivery Address */}
+        <div className="bg-white rounded-lg shadow-sm border p-6">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-bold text-gray-800">📦 ĐƠN HÀNG</h3>
+            <h3 className="font-semibold text-gray-800">Địa chỉ giao hàng</h3>
             <button
-              onClick={() => setShowCartDetails(!showCartDetails)}
-              className="text-sm text-gray-600 hover:text-gray-800"
+              onClick={() => setShowAddressForm(true)}
+              className="text-blue-600 hover:text-blue-700 text-sm flex items-center"
             >
-              🛒 {cart.itemCount} sản phẩm [▼ Xem]
+              <Plus className="w-4 h-4 mr-1" />
+              Thêm mới
             </button>
           </div>
 
-          {/* Cart Items - Collapsible */}
-          {showCartDetails && (
-            <div className="border-b border-gray-200 pb-4 mb-4">
+          {loading.addresses ? (
+            <div className="text-center py-4 text-gray-500">
+              Đang tải địa chỉ...
+            </div>
+          ) : addresses.length === 0 ? (
+            <div className="text-center py-6">
+              <div className="text-gray-400 mb-2">
+                Chưa có địa chỉ giao hàng
+              </div>
+              <button
+                onClick={() => setShowAddressForm(true)}
+                className="text-blue-600 hover:text-blue-700 text-sm"
+              >
+                Thêm địa chỉ đầu tiên
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {addresses.map((address) => (
+                <div
+                  key={address.id}
+                  className={`p-3 border rounded-lg cursor-pointer transition-all ${
+                    selectedAddress?.id === address.id
+                      ? "border-blue-500 bg-blue-50"
+                      : "border-gray-200 hover:border-gray-300"
+                  }`}
+                  onClick={() => setSelectedAddress(address)}
+                >
+                  <div className="flex items-start justify-between">
+                    <div className="flex-1">
+                      <div className="flex items-center space-x-2 mb-1">
+                        <span className="font-medium text-gray-800">
+                          {address.fullName}
+                        </span>
+                        {address.isDefault && (
+                          <span className="px-2 py-0.5 bg-green-100 text-green-700 text-xs rounded">
+                            Mặc định
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-sm text-gray-600 space-y-1">
+                        <div>{address.phoneNumber}</div>
+                        <div>{address.addressLine1}</div>
+                        <div>
+                          {address.ward}, {address.district}, {address.city}
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        // Handle edit address
+                      }}
+                      className="text-gray-400 hover:text-gray-600"
+                    >
+                      <Edit className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {validationErrors.address && (
+            <div className="mt-3 flex items-center space-x-2 text-red-600 text-sm">
+              <AlertCircle className="w-4 h-4" />
+              <span>{validationErrors.address}</span>
+            </div>
+          )}
+        </div>
+
+        {/* Shipping Methods */}
+        {selectedAddress && (
+          <div className="bg-white rounded-lg shadow-sm border p-6">
+            <h3 className="font-semibold text-gray-800 mb-4">
+              Phương thức vận chuyển
+            </h3>
+
+            {loading.shipping ? (
+              <div className="text-center py-4 text-gray-500">
+                Đang tải phương thức...
+              </div>
+            ) : shippingMethods.length === 0 ? (
+              <div className="text-center py-4 text-gray-400">
+                Không có phương thức vận chuyển
+              </div>
+            ) : (
               <div className="space-y-3">
-                {cart.items.slice(0, 3).map((item) => (
+                {shippingMethods.map((method) => (
                   <div
-                    key={item.productId}
-                    className="flex items-center space-x-3"
+                    key={method.id}
+                    className={`p-4 border rounded-lg cursor-pointer transition-all ${
+                      selectedShipping?.id === method.id
+                        ? "border-blue-500 bg-blue-50"
+                        : "border-gray-200 hover:border-gray-300"
+                    }`}
+                    onClick={() => setSelectedShipping(method)}
                   >
-                    <img
-                      src={item.product?.mainImage || "/placeholder-image.jpg"}
-                      alt={item.product?.name}
-                      className="w-12 h-12 object-cover rounded-lg"
-                    />
-                    <div className="flex-1 min-w-0">
-                      <h4 className="text-sm font-medium text-gray-800 truncate">
-                        [img] {item.product?.name}
-                      </h4>
-                      <p className="text-xs text-gray-600">
-                        x{item.quantity} • {formatPrice(item.unitPrice)}
-                      </p>
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <div className="font-medium text-gray-800">
+                          {method.name}
+                        </div>
+                        <div className="text-sm text-gray-600">
+                          {method.description}
+                        </div>
+                        {method.estimatedDays && (
+                          <div className="text-xs text-gray-500 mt-1">
+                            Dự kiến: {method.estimatedDays} ngày
+                          </div>
+                        )}
+                      </div>
+                      <div className="text-right">
+                        <div className="font-semibold text-gray-800">
+                          {method.price === 0
+                            ? "Miễn phí"
+                            : formatPrice(method.price)}
+                        </div>
+                      </div>
                     </div>
                   </div>
                 ))}
               </div>
-              <button className="text-xs text-blue-600 hover:text-blue-700 mt-2">
-                [Sửa giỏ hàng]
-              </button>
-            </div>
-          )}
+            )}
 
-          {/* 💰 CHI TIẾT THANH TOÁN */}
-          <div>
-            <h4 className="font-semibold text-gray-800 mb-4">
-              💰 CHI TIẾT THANH TOÁN
-            </h4>
-            <div className="space-y-2 text-sm">
-              <div className="flex justify-between">
-                <span className="text-gray-600">Tạm tính:</span>
-                <span className="font-medium">
-                  {formatPrice(orderSummary.subtotal)}
-                </span>
+            {validationErrors.shipping && (
+              <div className="mt-3 flex items-center space-x-2 text-red-600 text-sm">
+                <AlertCircle className="w-4 h-4" />
+                <span>{validationErrors.shipping}</span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-gray-600">Vận chuyển:</span>
-                <span className="font-medium">
-                  {formatPrice(orderSummary.shippingFee)}
-                </span>
-              </div>
-              {appliedCoupon && (
-                <div className="flex justify-between text-green-600">
-                  <span>Giảm giá:</span>
-                  <span className="font-medium">
-                    -{formatPrice(orderSummary.discount)}
-                  </span>
-                </div>
-              )}
-              {useRewardPoints && rewardPointsAmount > 0 && (
-                <div className="flex justify-between text-blue-600">
-                  <span>Điểm thưởng:</span>
-                  <span className="font-medium">
-                    -{formatPrice(rewardPointsAmount)}
-                  </span>
-                </div>
-              )}
-              <div className="border-t border-gray-200 pt-2 mt-2">
-                <div className="flex justify-between font-bold text-lg">
-                  <span>TỔNG:</span>
-                  <span className="text-red-600">
-                    {formatPrice(orderSummary.total)}
-                  </span>
-                </div>
-              </div>
-            </div>
+            )}
           </div>
+        )}
 
-          <button className="w-full mt-6 text-sm text-blue-600 hover:text-blue-700 border border-blue-300 rounded-lg py-2">
-            [Xem chi tiết đơn hàng]
+        {/* Continue Button */}
+        <div className="flex justify-end">
+          <button
+            onClick={validateAndProceed}
+            disabled={!selectedAddress || !selectedShipping}
+            className="px-8 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed font-medium"
+          >
+            Tiếp tục xác nhận
           </button>
         </div>
       </div>
@@ -506,7 +631,7 @@ const Step1DeliveryInfo = ({
         isOpen={showAddressForm}
         onClose={() => setShowAddressForm(false)}
         onSubmit={handleAddAddress}
-        loading={loading}
+        loading={loading.addresses}
         user={user}
       />
     </div>

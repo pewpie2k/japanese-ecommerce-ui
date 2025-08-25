@@ -1,7 +1,12 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
-import { useCheckout } from "../hooks/useCheckout";
 import { Package, AlertCircle, X } from "lucide-react";
+import { addressService } from "../services/addressService";
+import { shippingService } from "../services/shippingService";
+import { couponService } from "../services/couponService";
+import { orderService } from "../services/orderService";
+import { cartService } from "../services/api";
 
 // Import components
 import CheckoutHeader from "../components/Checkout/CheckoutHeader";
@@ -10,72 +15,232 @@ import Step2OrderConfirmation from "../components/Checkout/CheckoutSteps/Step2Or
 import Step3OrderSuccess from "../components/Checkout/CheckoutSteps/Step3OrderSuccess";
 
 const CheckoutPage = () => {
+  const navigate = useNavigate();
   const { user } = useAuth();
-  const {
-    // States
-    step,
-    loading,
-    errors,
-    orderResult,
 
-    // Data
-    addresses,
-    selectedAddress,
-    selectedShipping,
-    appliedCoupon,
-    orderNotes,
+  // Main states
+  const [step, setStep] = useState(1);
+  const [loading, setLoading] = useState({
+    init: true,
+    addresses: false,
+    shipping: false,
+    coupon: false,
+    order: false,
+  });
+  const [errors, setErrors] = useState({});
+
+  // Checkout data
+  const [checkoutData, setCheckoutData] = useState({
+    cart: null,
+    addresses: [],
+    selectedAddress: null,
+    selectedShipping: null,
+    shippingMethods: [],
+    appliedCoupon: null,
+    orderSummary: {
+      subtotal: 0,
+      shippingFee: 0,
+      discount: 0,
+      rewardPointsDiscount: 0,
+      total: 0,
+    },
+  });
+
+  // Step 2 specific states
+  const [orderNotes, setOrderNotes] = useState("");
+  const [agreeTerms, setAgreeTerms] = useState(false);
+
+  // Step 3 state
+  const [orderResult, setOrderResult] = useState(null);
+
+  // Coupon states
+  const [couponCode, setCouponCode] = useState("");
+  const [useRewardPoints, setUseRewardPoints] = useState(false);
+  const [rewardPointsAmount, setRewardPointsAmount] = useState(0);
+
+  // ✅ MOVE FUNCTIONS BEFORE useEffect TO FIX HOISTING
+
+  const calculateInitialSummary = (cartData) => {
+    if (!cartData?.items?.length)
+      return {
+        subtotal: 0,
+        shippingFee: 0,
+        discount: 0,
+        rewardPointsDiscount: 0,
+        total: 0,
+      };
+
+    const subtotal = cartData.items.reduce(
+      (total, item) =>
+        total + (item.price || item.unitPrice || 0) * (item.quantity || 0),
+      0
+    );
+
+    return {
+      subtotal,
+      shippingFee: 0,
+      discount: 0,
+      rewardPointsDiscount: 0,
+      total: subtotal,
+    };
+  };
+
+  const initializeCheckout = async () => {
+    setLoading((prev) => ({ ...prev, init: true }));
+    try {
+      console.log("🚀 Initializing checkout...");
+
+      // Get cart data
+      const cartResponse = await cartService.getCart();
+      console.log("🛒 Cart response:", cartResponse);
+
+      if (!cartResponse.success || !cartResponse.data?.items?.length) {
+        throw new Error("Giỏ hàng trống hoặc không hợp lệ");
+      }
+
+      // Get user addresses
+      const addressResponse = await addressService.getAddresses();
+      console.log("🏠 Address response:", addressResponse);
+
+      const addresses = addressResponse.success
+        ? addressResponse.data || []
+        : [];
+      const defaultAddress =
+        addresses.find((addr) => addr.isDefault) || addresses[0] || null;
+
+      // Initialize checkout data
+      const initialSummary = calculateInitialSummary(cartResponse.data);
+
+      setCheckoutData({
+        cart: cartResponse.data,
+        addresses,
+        selectedAddress: defaultAddress,
+        selectedShipping: null,
+        shippingMethods: [],
+        appliedCoupon: null,
+        orderSummary: initialSummary,
+      });
+
+      setErrors({});
+      console.log("✅ Checkout initialized successfully");
+    } catch (error) {
+      console.error("❌ Checkout initialization failed:", error);
+      setErrors({
+        general:
+          error.message || "Không thể khởi tạo checkout. Vui lòng thử lại.",
+      });
+    } finally {
+      setLoading((prev) => ({ ...prev, init: false }));
+    }
+  };
+
+  const loadShippingMethods = async (addressId) => {
+    if (!addressId) return;
+
+    setLoading((prev) => ({ ...prev, shipping: true }));
+    try {
+      console.log("🚚 Loading shipping methods for address:", addressId);
+
+      const result = await shippingService.getMethods(addressId);
+      console.log("🚚 Shipping methods result:", result);
+
+      if (result.success) {
+        setCheckoutData((prev) => ({
+          ...prev,
+          shippingMethods: result.data || [],
+          selectedShipping: result.data?.[0] || null,
+        }));
+
+        updateOrderSummary(result.data?.[0]);
+      } else {
+        setErrors((prev) => ({
+          ...prev,
+          shipping: result.message || "Không thể tải phương thức vận chuyển",
+        }));
+      }
+    } catch (error) {
+      console.error("❌ Load shipping methods failed:", error);
+      setErrors((prev) => ({
+        ...prev,
+        shipping: "Không thể tải phương thức vận chuyển",
+      }));
+    } finally {
+      setLoading((prev) => ({ ...prev, shipping: false }));
+    }
+  };
+
+  const updateOrderSummary = (shippingMethod = null) => {
+    const shipping = shippingMethod || checkoutData.selectedShipping;
+    const { cart, appliedCoupon } = checkoutData;
+
+    if (!cart?.items?.length) return;
+
+    // Calculate subtotal
+    const subtotal = cart.items.reduce(
+      (total, item) =>
+        total + (item.price || item.unitPrice || 0) * (item.quantity || 0),
+      0
+    );
+
+    // Calculate shipping fee
+    const shippingFee = shipping?.price || 0;
+
+    // Calculate discount
+    let discount = 0;
+    if (appliedCoupon) {
+      if (appliedCoupon.type === "percentage") {
+        discount = (subtotal * (appliedCoupon.discountAmount || 0)) / 100;
+      } else {
+        discount = appliedCoupon.discountAmount || 0;
+      }
+    }
+
+    // Apply reward points discount
+    const rewardPointsDiscount = useRewardPoints ? rewardPointsAmount : 0;
+
+    // Calculate total
+    const total = Math.max(
+      0,
+      subtotal + shippingFee - discount - rewardPointsDiscount
+    );
+
+    const newSummary = {
+      subtotal,
+      shippingFee,
+      discount,
+      rewardPointsDiscount,
+      total,
+    };
+
+    setCheckoutData((prev) => ({
+      ...prev,
+      orderSummary: newSummary,
+    }));
+
+    console.log("🧮 Order summary updated:", newSummary);
+  };
+
+  // Initialize checkout on mount
+  useEffect(() => {
+    initializeCheckout();
+  }, []);
+
+  // Load shipping methods when address changes
+  useEffect(() => {
+    if (checkoutData.selectedAddress?.id) {
+      loadShippingMethods(checkoutData.selectedAddress.id);
+    }
+  }, [checkoutData.selectedAddress]);
+
+  // Recalculate when shipping, coupon, or reward points change
+  useEffect(() => {
+    updateOrderSummary();
+  }, [
+    checkoutData.selectedShipping,
+    checkoutData.appliedCoupon,
     useRewardPoints,
     rewardPointsAmount,
-    orderSummary,
-    couponCode,
-
-    // Setters
-    setSelectedAddress,
-    setOrderNotes,
-    setUseRewardPoints,
-    setRewardPointsAmount,
-    setAppliedCoupon,
-    setErrors,
-    setCouponCode,
-
-    // Actions
-    loadShippingMethods,
-    applyCoupon,
-    addAddress,
-    createOrder,
-    nextStep,
-    prevStep,
-
-    // Utils
-    cart,
-  } = useCheckout();
-
-  // Navigation handlers
-  const handleBackToProducts = () => {
-    window.location.href = "/products";
-  };
-
-  const handleNextStep = () => {
-    const success = nextStep();
-    if (success) {
-      // Scroll to top when moving to next step
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
-  };
-
-  const handlePrevStep = (targetStep) => {
-    prevStep(targetStep);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
-  const handleCreateOrder = async () => {
-    const result = await createOrder();
-    if (result.success) {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    } else {
-      setErrors({ general: result.message });
-    }
-  };
+  ]);
 
   // Redirect if not logged in
   if (!user) {
@@ -92,8 +257,8 @@ const CheckoutPage = () => {
             Vui lòng đăng nhập để tiếp tục thanh toán
           </p>
           <button
-            onClick={() => (window.location.href = "/login?redirect=/checkout")}
-            className="bg-gradient-to-r from-red-500 to-red-600 text-white px-6 py-3 rounded-lg hover:from-red-600 hover:to-red-700 transition-all"
+            onClick={() => navigate("/login?redirect=/checkout")}
+            className="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition-all"
           >
             Đăng nhập ngay
           </button>
@@ -102,8 +267,211 @@ const CheckoutPage = () => {
     );
   }
 
+  // Address handlers
+  const handleSelectAddress = (address) => {
+    console.log("📍 Address selected:", address);
+    setCheckoutData((prev) => ({
+      ...prev,
+      selectedAddress: address,
+      selectedShipping: null,
+      shippingMethods: [],
+    }));
+  };
+
+  const handleAddAddress = async (addressData) => {
+    setLoading((prev) => ({ ...prev, addresses: true }));
+    try {
+      const result = await addressService.addAddress(addressData);
+
+      if (result.success) {
+        setCheckoutData((prev) => ({
+          ...prev,
+          addresses: [...prev.addresses, result.data],
+          selectedAddress: result.data,
+        }));
+
+        return { success: true, address: result.data };
+      } else {
+        return {
+          success: false,
+          error: result.message || "Không thể thêm địa chỉ",
+        };
+      }
+    } catch (error) {
+      return { success: false, error: "Không thể thêm địa chỉ" };
+    } finally {
+      setLoading((prev) => ({ ...prev, addresses: false }));
+    }
+  };
+
+  // Shipping handlers
+  const handleSelectShipping = (shippingMethod) => {
+    console.log("🚚 Shipping method selected:", shippingMethod);
+    setCheckoutData((prev) => ({ ...prev, selectedShipping: shippingMethod }));
+  };
+
+  // Coupon handlers
+  const handleApplyCoupon = async () => {
+    if (!couponCode.trim())
+      return { success: false, error: "Vui lòng nhập mã giảm giá" };
+
+    setLoading((prev) => ({ ...prev, coupon: true }));
+    try {
+      const result = await couponService.validate(
+        couponCode,
+        checkoutData.cart?.items || []
+      );
+
+      if (result.success) {
+        const coupon = {
+          code: couponCode,
+          discountAmount: result.data?.discountAmount || 0,
+          type: result.data?.discountType || "fixed",
+          description: result.data?.description || "",
+        };
+
+        setCheckoutData((prev) => ({ ...prev, appliedCoupon: coupon }));
+        setCouponCode("");
+        return { success: true, message: "Áp dụng mã giảm giá thành công" };
+      } else {
+        return {
+          success: false,
+          error: result.message || "Mã giảm giá không hợp lệ",
+        };
+      }
+    } catch (error) {
+      return { success: false, error: "Không thể áp dụng mã giảm giá" };
+    } finally {
+      setLoading((prev) => ({ ...prev, coupon: false }));
+    }
+  };
+
+  const handleRemoveCoupon = () => {
+    setCheckoutData((prev) => ({ ...prev, appliedCoupon: null }));
+  };
+
+  // Reward points handlers
+  const handleRewardPointsChange = (checked) => {
+    setUseRewardPoints(checked);
+
+    if (checked && user?.points > 0) {
+      const maxPoints = Math.min(
+        user.points,
+        checkoutData.orderSummary.subtotal
+      );
+      setRewardPointsAmount(maxPoints);
+    } else {
+      setRewardPointsAmount(0);
+    }
+  };
+
+  const handleRewardPointsAmountChange = (amount) => {
+    setRewardPointsAmount(amount);
+  };
+
+  // Navigation handlers
+  const handleNextStep = () => {
+    const errors = {};
+
+    if (step === 1) {
+      if (!checkoutData.selectedAddress) {
+        errors.address = "Vui lòng chọn địa chỉ giao hàng";
+      }
+      if (!checkoutData.selectedShipping) {
+        errors.shipping = "Vui lòng chọn phương thức vận chuyển";
+      }
+    }
+
+    if (step === 2) {
+      if (!agreeTerms) {
+        errors.terms = "Vui lòng đồng ý với điều khoản sử dụng";
+      }
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setErrors(errors);
+      return false;
+    }
+
+    setErrors({});
+    setStep((prev) => prev + 1);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    return true;
+  };
+
+  const handlePrevStep = (targetStep) => {
+    setStep(targetStep || step - 1);
+    setErrors({});
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleCreateOrder = async () => {
+    setLoading((prev) => ({ ...prev, order: true }));
+    try {
+      const orderData = {
+        customerId: user?.id,
+        items: checkoutData.cart.items.map((item) => ({
+          productId: item.productId || item.id,
+          quantity: item.quantity,
+          unitPrice: item.price || item.unitPrice,
+        })),
+        shippingAddress: checkoutData.selectedAddress,
+        shippingMethod: checkoutData.selectedShipping,
+        paymentMethod: {
+          type: "COD",
+          name: "Thanh toán khi nhận hàng",
+        },
+        coupon: checkoutData.appliedCoupon,
+        rewardPoints: useRewardPoints ? rewardPointsAmount : 0,
+        notes: orderNotes,
+        orderSummary: checkoutData.orderSummary,
+      };
+
+      console.log("📝 Creating order with data:", orderData);
+
+      const result = await orderService.createOrder(orderData);
+      console.log("📝 Order creation result:", result);
+
+      if (result.success) {
+        setOrderResult(result.data);
+        setStep(3);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return { success: true };
+      } else {
+        setErrors({ general: result.message || "Không thể tạo đơn hàng" });
+        return {
+          success: false,
+          message: result.message || "Không thể tạo đơn hàng",
+        };
+      }
+    } catch (error) {
+      console.error("❌ Create order failed:", error);
+      const errorMsg = "Có lỗi xảy ra khi tạo đơn hàng. Vui lòng thử lại.";
+      setErrors({ general: errorMsg });
+      return { success: false, message: errorMsg };
+    } finally {
+      setLoading((prev) => ({ ...prev, order: false }));
+    }
+  };
+
+  const handleBackToProducts = () => {
+    navigate("/products");
+  };
+
+  // Show loading screen
+  if (loading.init) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+          <div className="text-gray-600">Đang khởi tạo checkout...</div>
+        </div>
+      </div>
+    );
+  }
+
   // Redirect if cart is empty
-  if (cart.isEmpty) {
+  if (!checkoutData.cart?.items?.length && step < 3) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
@@ -116,7 +484,7 @@ const CheckoutPage = () => {
           </p>
           <button
             onClick={handleBackToProducts}
-            className="bg-gradient-to-r from-red-500 to-red-600 text-white px-6 py-3 rounded-lg hover:from-red-600 hover:to-red-700 transition-all"
+            className="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition-all"
           >
             Mua sắm ngay
           </button>
@@ -131,134 +499,121 @@ const CheckoutPage = () => {
       <CheckoutHeader
         step={step}
         onBackToProducts={handleBackToProducts}
-        cart={cart}
-        orderSummary={orderSummary}
+        cart={checkoutData.cart}
+        orderSummary={checkoutData.orderSummary}
       />
 
       {/* Main Content */}
       <div className="container mx-auto px-4 py-8">
-        {/* Step 1: Delivery Information */}
-        {step === 1 && (
-          <>
-            <Step1DeliveryInfo
-              addresses={addresses}
-              selectedAddress={selectedAddress}
-              onSelectAddress={setSelectedAddress}
-              selectedShipping={selectedShipping}
-              onAddAddress={addAddress}
-              onLoadShippingMethods={loadShippingMethods}
-              // Coupon & Rewards props
-              couponCode={couponCode}
-              setCouponCode={setCouponCode}
-              appliedCoupon={appliedCoupon}
-              setAppliedCoupon={setAppliedCoupon}
-              onApplyCoupon={applyCoupon}
-              useRewardPoints={useRewardPoints}
-              setUseRewardPoints={setUseRewardPoints}
-              rewardPointsAmount={rewardPointsAmount}
-              setRewardPointsAmount={setRewardPointsAmount}
-              user={user}
-              cart={cart}
-              orderSummary={orderSummary}
-              errors={errors}
-              loading={loading}
-            />
-
-            {/* Navigation for Step 1 */}
-            <div className="flex justify-center mt-8">
-              <button
-                onClick={handleNextStep}
-                disabled={!selectedAddress || !selectedShipping || loading}
-                className="px-8 py-4 bg-gradient-to-r from-red-500 to-red-600 text-white rounded-lg hover:from-red-600 hover:to-red-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all font-semibold text-lg flex items-center"
-              >
-                {loading && (
-                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                )}
-                Xác nhận đơn hàng →
-              </button>
+        {/* Global Error Display */}
+        {errors.general && (
+          <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg">
+            <div className="flex items-center space-x-2 text-red-700">
+              <AlertCircle className="w-5 h-5" />
+              <div className="font-medium">Có lỗi xảy ra:</div>
+              <div>{errors.general}</div>
             </div>
-          </>
+          </div>
         )}
 
-        {/* Step 2: Order Confirmation */}
-        {step === 2 && (
-          <Step2OrderConfirmation
-            selectedAddress={selectedAddress}
-            selectedShipping={selectedShipping}
-            appliedCoupon={appliedCoupon}
-            orderNotes={orderNotes}
-            setOrderNotes={setOrderNotes}
-            cart={cart}
-            orderSummary={orderSummary}
+        {/* Step 1: Delivery Information */}
+        {step === 1 && (
+          <Step1DeliveryInfo
+            // Cart and user
+            cart={checkoutData.cart}
+            user={user}
+            orderSummary={checkoutData.orderSummary}
+            onOrderSummaryUpdate={(summary) =>
+              setCheckoutData((prev) => ({ ...prev, orderSummary: summary }))
+            }
+            onNextStep={handleNextStep}
+            // Address management
+            addresses={checkoutData.addresses}
+            selectedAddress={checkoutData.selectedAddress}
+            onSelectAddress={handleSelectAddress}
+            onAddAddress={handleAddAddress}
+            // Shipping
+            selectedShipping={checkoutData.selectedShipping}
+            shippingMethods={checkoutData.shippingMethods}
+            onSelectShipping={handleSelectShipping}
+            onLoadShippingMethods={loadShippingMethods}
+            // Coupon & Rewards
+            couponCode={couponCode}
+            setCouponCode={setCouponCode}
+            appliedCoupon={checkoutData.appliedCoupon}
+            setAppliedCoupon={handleRemoveCoupon}
+            onApplyCoupon={handleApplyCoupon}
             useRewardPoints={useRewardPoints}
+            setUseRewardPoints={handleRewardPointsChange}
             rewardPointsAmount={rewardPointsAmount}
-            onPrevStep={handlePrevStep}
-            onCreateOrder={handleCreateOrder}
+            setRewardPointsAmount={handleRewardPointsAmountChange}
+            // States
             errors={errors}
             loading={loading}
           />
         )}
 
+        {/* Step 2: Order Confirmation */}
+        {step === 2 && (
+          <Step2OrderConfirmation
+            selectedAddress={checkoutData.selectedAddress}
+            selectedShipping={checkoutData.selectedShipping}
+            appliedCoupon={checkoutData.appliedCoupon}
+            orderNotes={orderNotes}
+            setOrderNotes={setOrderNotes}
+            cart={checkoutData.cart}
+            orderSummary={checkoutData.orderSummary}
+            useRewardPoints={useRewardPoints}
+            rewardPointsAmount={rewardPointsAmount}
+            onPrevStep={handlePrevStep}
+            onCreateOrder={handleCreateOrder}
+            loading={loading.order}
+            user={user}
+          />
+        )}
+
         {/* Step 3: Order Success */}
         {step === 3 && orderResult && (
-          <Step3OrderSuccess orderResult={orderResult} />
+          <Step3OrderSuccess
+            orderResult={orderResult}
+            onContinueShopping={() => navigate("/products")}
+            onViewOrder={(orderId) => navigate(`/orders/${orderId}`)}
+          />
         )}
       </div>
 
-      {/* Mobile Sticky Bottom Bar - Only for Step 1 */}
+      {/* Mobile Navigation */}
       {step === 1 && (
         <div className="lg:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 p-4 z-50">
-          <div className="flex space-x-3">
-            <button
-              onClick={() => {
-                // Toggle cart details or show cart modal
-                // You can implement this functionality
-              }}
-              className="flex-1 px-4 py-3 border border-gray-300 rounded-lg text-gray-700 font-medium transition-colors hover:bg-gray-50"
-            >
-              📦 Xem đơn hàng
-            </button>
-            <button
-              onClick={handleNextStep}
-              disabled={!selectedAddress || !selectedShipping || loading}
-              className="flex-1 px-4 py-3 bg-gradient-to-r from-red-500 to-red-600 text-white rounded-lg font-semibold disabled:opacity-50 disabled:cursor-not-allowed transition-all"
-            >
-              {loading ? (
-                <div className="flex items-center justify-center">
-                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                  Đang xử lý...
-                </div>
-              ) : (
-                "Tiếp tục →"
-              )}
-            </button>
-          </div>
+          <button
+            onClick={handleNextStep}
+            disabled={
+              !checkoutData.selectedAddress ||
+              !checkoutData.selectedShipping ||
+              loading.shipping
+            }
+            className="w-full px-4 py-3 bg-blue-600 text-white rounded-lg font-semibold disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+          >
+            {loading.shipping ? "Đang tải..." : "Tiếp tục"}
+          </button>
         </div>
       )}
 
-      {/* Mobile Sticky Bottom Bar - For Step 2 */}
       {step === 2 && (
         <div className="lg:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 p-4 z-50">
           <div className="flex space-x-3">
             <button
               onClick={() => handlePrevStep(1)}
-              className="px-6 py-3 border border-gray-300 rounded-lg text-gray-700 font-medium transition-colors hover:bg-gray-50"
+              className="px-6 py-3 border border-gray-300 rounded-lg text-gray-700 font-medium"
             >
-              ← Quay lại
+              Quay lại
             </button>
             <button
               onClick={handleCreateOrder}
-              disabled={loading}
-              className="flex-1 px-4 py-3 bg-gradient-to-r from-green-500 to-green-600 text-white rounded-lg font-semibold disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+              disabled={loading.order || !agreeTerms}
+              className="flex-1 px-4 py-3 bg-green-600 text-white rounded-lg font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {loading ? (
-                <div className="flex items-center justify-center">
-                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                  Đang xử lý...
-                </div>
-              ) : (
-                `ĐẶT HÀNG ${orderSummary.total?.toLocaleString("vi-VN")}đ`
-              )}
+              {loading.order ? "Đang xử lý..." : `Đặt hàng`}
             </button>
           </div>
         </div>
@@ -267,7 +622,7 @@ const CheckoutPage = () => {
       {/* Mobile Bottom Padding */}
       {(step === 1 || step === 2) && <div className="lg:hidden h-20"></div>}
 
-      {/* Global Error Toast */}
+      {/* Error Toast */}
       {errors.general && (
         <div className="fixed top-4 right-4 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg shadow-lg z-50 max-w-md">
           <div className="flex items-start">
@@ -287,11 +642,11 @@ const CheckoutPage = () => {
       )}
 
       {/* Loading Overlay */}
-      {loading && (
+      {loading.order && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 flex items-center space-x-3">
-            <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-red-500"></div>
-            <span className="text-gray-700">Đang xử lý...</span>
+            <div className="w-6 h-6 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+            <span className="text-gray-700">Đang xử lý đơn hàng...</span>
           </div>
         </div>
       )}
