@@ -15,7 +15,7 @@ const Step2OrderConfirmation = ({
   onPrevStep,
   onCreateOrder,
   user,
-  // ✅ NEW PROPS FOR BETTER STATE MANAGEMENT
+  // NEW PROPS FOR BETTER STATE MANAGEMENT
   orderNotes,
   setOrderNotes,
   agreeTerms,
@@ -45,7 +45,7 @@ const Step2OrderConfirmation = ({
   const validateOrder = () => {
     const errors = {};
 
-    // ✅ ENSURE ADDRESS IS STILL SELECTED (fix address persistence issue)
+    // ENSURE ADDRESS IS STILL SELECTED (fix address persistence issue)
     if (!selectedAddress) {
       errors.address = "Thiếu thông tin địa chỉ giao hàng";
     }
@@ -66,6 +66,31 @@ const Step2OrderConfirmation = ({
     return Object.keys(errors).length === 0;
   };
 
+  // Clear errors when dependencies change
+  useEffect(() => {
+    if (Object.keys(validationErrors).length > 0) {
+      const newErrors = { ...validationErrors };
+
+      if (selectedAddress && newErrors.address) {
+        delete newErrors.address;
+      }
+
+      if (selectedShipping && newErrors.shipping) {
+        delete newErrors.shipping;
+      }
+
+      if (agreeTerms && newErrors.terms) {
+        delete newErrors.terms;
+      }
+
+      if (cart?.items?.length && newErrors.cart) {
+        delete newErrors.cart;
+      }
+
+      setValidationErrors(newErrors);
+    }
+  }, [selectedAddress, selectedShipping, agreeTerms, cart?.items]);
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
       {/* Main Content - Final Order Review */}
@@ -77,38 +102,56 @@ const Step2OrderConfirmation = ({
           </h2>
 
           <div className="space-y-4 mb-6">
-            {cart?.items?.map((item) => (
+            {cart?.items?.map((item, index) => (
               <div
-                key={item.productId || item.id}
+                key={item.productId || item.id || index}
                 className="flex items-center space-x-4 p-4 border border-gray-200 rounded-lg"
               >
                 <img
                   src={item.productImage || "/placeholder-image.jpg"}
-                  alt={item.productName}
+                  alt={item.productName || "Product"}
                   className="w-20 h-20 object-cover rounded-lg"
+                  onError={(e) => {
+                    e.target.src = "/placeholder-image.jpg";
+                  }}
                 />
                 <div className="flex-1">
                   <h3 className="font-medium text-gray-800 mb-1">
-                    {item.productName}
+                    {item.productName || "Sản phẩm"}
                   </h3>
                   <div className="text-sm text-gray-600 space-y-1">
                     <div>SKU: {item.productSku || item.sku || "N/A"}</div>
                     <div>
-                      Đơn giá: {formatPrice(item.unitPrice || item.price)}
+                      Đơn giá: {formatPrice(item.unitPrice || item.price || 0)}
                     </div>
-                    <div>Số lượng: {item.quantity}</div>
+                    <div>Số lượng: {item.quantity || 0}</div>
                   </div>
                 </div>
                 <div className="text-right">
                   <div className="font-semibold text-gray-800">
                     {formatPrice(
-                      (item.unitPrice || item.price) * item.quantity
+                      (item.unitPrice || item.price || 0) * (item.quantity || 0)
                     )}
                   </div>
                 </div>
               </div>
             ))}
           </div>
+
+          {/* Show error if no items */}
+          {(!cart?.items || cart.items.length === 0) && (
+            <div className="text-center py-8">
+              <div className="text-gray-500 mb-2">
+                Không có sản phẩm trong đơn hàng
+              </div>
+              <button
+                onClick={() => onPrevStep(1)}
+                className="text-blue-600 hover:text-blue-700"
+              >
+                Quay lại để chọn sản phẩm
+              </button>
+            </div>
+          )}
 
           {/* Discounts Applied */}
           {(appliedCoupon || (useRewardPoints && rewardPointsAmount > 0)) && (
@@ -126,7 +169,7 @@ const Step2OrderConfirmation = ({
                     </div>
                   </div>
                   <div className="text-green-700 font-medium">
-                    -{formatPrice(appliedCoupon.discountAmount)}
+                    -{formatPrice(appliedCoupon.discountAmount || 0)}
                   </div>
                 </div>
               )}
@@ -151,11 +194,12 @@ const Step2OrderConfirmation = ({
           <div className="border-t pt-6">
             <h4 className="font-medium text-gray-700 mb-3">Ghi chú đơn hàng</h4>
             <textarea
-              value={orderNotes}
-              onChange={(e) => setOrderNotes(e.target.value)}
+              value={orderNotes || ""}
+              onChange={(e) => setOrderNotes && setOrderNotes(e.target.value)}
               placeholder="Ghi chú cho người giao hàng (tùy chọn)..."
               rows={3}
               className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-none"
+              maxLength={500}
             />
             <div className="text-xs text-gray-500 mt-2">
               Ví dụ: Gọi điện trước khi giao, giao vào buổi chiều...
@@ -168,8 +212,10 @@ const Step2OrderConfirmation = ({
               <input
                 type="checkbox"
                 id="agreeTerms"
-                checked={agreeTerms}
-                onChange={(e) => setAgreeTerms(e.target.checked)}
+                checked={agreeTerms || false}
+                onChange={(e) =>
+                  setAgreeTerms && setAgreeTerms(e.target.checked)
+                }
                 className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500 mt-1"
               />
               <label htmlFor="agreeTerms" className="text-sm text-gray-700">
@@ -208,14 +254,14 @@ const Step2OrderConfirmation = ({
           <button
             onClick={() => onPrevStep(1)}
             disabled={loading}
-            className="flex-1 px-6 py-3 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 font-medium disabled:opacity-50"
+            className="flex-1 px-6 py-3 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 font-medium disabled:opacity-50 transition-all"
           >
             Quay lại
           </button>
           <button
             onClick={handleCreateOrder}
-            disabled={loading || !agreeTerms}
-            className="flex-2 px-8 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed font-medium"
+            disabled={loading || !agreeTerms || !cart?.items?.length}
+            className="flex-2 px-8 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed font-medium transition-all"
           >
             {loading
               ? "Đang xử lý..."
@@ -223,24 +269,32 @@ const Step2OrderConfirmation = ({
           </button>
         </div>
 
-        {/* General Error */}
-        {validationErrors.general && (
-          <div className="flex items-center space-x-2 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700">
-            <AlertCircle className="w-5 h-5" />
-            <span>{validationErrors.general}</span>
+        {/* Validation Errors */}
+        {Object.keys(validationErrors).length > 0 && (
+          <div className="space-y-2">
+            {Object.entries(validationErrors).map(([key, message]) => (
+              <div
+                key={key}
+                className="flex items-center space-x-2 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700"
+              >
+                <AlertCircle className="w-5 h-5" />
+                <span>{message}</span>
+              </div>
+            ))}
           </div>
         )}
       </div>
 
       {/* Sidebar - Order Summary */}
       <div className="lg:col-span-1 space-y-6">
-        {/* ✅ FIXED: Delivery Info - Show current selected address */}
+        {/* FIXED: Delivery Info - Show current selected address */}
         <div className="bg-white rounded-lg shadow-sm border p-6">
           <div className="flex items-center justify-between mb-4">
             <h3 className="font-semibold text-gray-800">Thông tin giao hàng</h3>
             <button
               onClick={() => onPrevStep(1)}
-              className="text-blue-600 hover:text-blue-700 text-sm flex items-center"
+              className="text-blue-600 hover:text-blue-700 text-sm flex items-center transition-colors"
+              disabled={loading}
             >
               <Edit className="w-4 h-4 mr-1" />
               Sửa
@@ -266,11 +320,15 @@ const Step2OrderConfirmation = ({
                   {selectedAddress.ward}, {selectedAddress.district},{" "}
                   {selectedAddress.city}
                 </div>
+                {selectedAddress.postalCode && (
+                  <div>Mã bưu điện: {selectedAddress.postalCode}</div>
+                )}
               </div>
             </div>
           ) : (
-            <div className="text-red-600 text-sm">
-              ⚠️ Không có địa chỉ được chọn
+            <div className="text-red-600 text-sm flex items-center space-x-2">
+              <AlertCircle className="w-4 h-4" />
+              <span>Không có địa chỉ được chọn</span>
             </div>
           )}
 
@@ -286,7 +344,7 @@ const Step2OrderConfirmation = ({
                 <div className="flex justify-between items-center mt-2">
                   <span className="text-gray-600">Phí vận chuyển:</span>
                   <span className="font-medium">
-                    {/* ✅ Show free shipping if applicable */}
+                    {/* Show free shipping if applicable */}
                     {orderSummary?.subtotal >= 500000 ||
                     selectedShipping.price === 0
                       ? "Miễn phí"
@@ -296,8 +354,9 @@ const Step2OrderConfirmation = ({
               </div>
             </div>
           ) : (
-            <div className="border-t pt-4 mt-4 text-red-600 text-sm">
-              ⚠️ Không có phương thức vận chuyển được chọn
+            <div className="border-t pt-4 mt-4 text-red-600 text-sm flex items-center space-x-2">
+              <AlertCircle className="w-4 h-4" />
+              <span>Không có phương thức vận chuyển được chọn</span>
             </div>
           )}
         </div>
@@ -332,7 +391,7 @@ const Step2OrderConfirmation = ({
             {/* Show free shipping benefit */}
             {orderSummary?.subtotal >= 500000 && (
               <div className="text-xs text-green-600 bg-green-50 p-2 rounded">
-                🎉 Bạn được miễn phí vận chuyển cho đơn hàng trên 500k!
+                Bạn được miễn phí vận chuyển cho đơn hàng trên 500k!
               </div>
             )}
 

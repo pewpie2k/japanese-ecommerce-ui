@@ -29,13 +29,13 @@ const CheckoutPage = () => {
   });
   const [errors, setErrors] = useState({});
 
-  // ✅ FREE SHIPPING THRESHOLD
+  // FREE SHIPPING THRESHOLD
   const FREE_SHIPPING_THRESHOLD = 500000;
 
   // Checkout data
   const [checkoutData, setCheckoutData] = useState({
     cart: null,
-    checkoutItems: [], // ✅ SEPARATE checkout items from cart
+    checkoutItems: [], // SEPARATE checkout items from cart
     addresses: [],
     selectedAddress: null,
     selectedShipping: null,
@@ -62,7 +62,7 @@ const CheckoutPage = () => {
   const [useRewardPoints, setUseRewardPoints] = useState(false);
   const [rewardPointsAmount, setRewardPointsAmount] = useState(0);
 
-  // ✅ ENHANCED CALCULATION WITH FREE SHIPPING (sử dụng checkoutItems thay vì cart items)
+  // ENHANCED CALCULATION WITH FREE SHIPPING (sử dụng checkoutItems thay vì cart items)
   const calculateInitialSummary = (checkoutItems) => {
     if (!checkoutItems?.length)
       return {
@@ -91,22 +91,22 @@ const CheckoutPage = () => {
   const initializeCheckout = async () => {
     setLoading((prev) => ({ ...prev, init: true }));
     try {
-      console.log("🚀 Initializing checkout...");
+      console.log("Initializing checkout...");
 
       // Get cart data
       const cartResponse = await cartService.getCart();
-      console.log("🛒 Cart response:", cartResponse);
+      console.log("Cart response:", cartResponse);
 
       if (!cartResponse.success || !cartResponse.data?.items?.length) {
         throw new Error("Giỏ hàng trống hoặc không hợp lệ");
       }
 
-      // ✅ Initialize checkout items từ cart (tạo bản copy)
+      // Initialize checkout items từ cart (tạo bản copy)
       const checkoutItems = [...cartResponse.data.items];
 
       // Get user addresses
       const addressResponse = await addressService.getAddresses();
-      console.log("🏠 Address response:", addressResponse);
+      console.log("Address response:", addressResponse);
 
       const addresses = addressResponse.success
         ? addressResponse.data || []
@@ -119,7 +119,7 @@ const CheckoutPage = () => {
 
       setCheckoutData({
         cart: cartResponse.data, // Keep cart reference but don't modify it
-        checkoutItems, // ✅ Separate checkout items
+        checkoutItems, // Separate checkout items
         addresses,
         selectedAddress: defaultAddress,
         selectedShipping: null,
@@ -129,9 +129,9 @@ const CheckoutPage = () => {
       });
 
       setErrors({});
-      console.log("✅ Checkout initialized successfully");
+      console.log("Checkout initialized successfully");
     } catch (error) {
-      console.error("❌ Checkout initialization failed:", error);
+      console.error("Checkout initialization failed:", error);
       setErrors({
         general:
           error.message || "Không thể khởi tạo checkout. Vui lòng thử lại.",
@@ -146,10 +146,10 @@ const CheckoutPage = () => {
 
     setLoading((prev) => ({ ...prev, shipping: true }));
     try {
-      console.log("🚚 Loading shipping methods for address:", addressId);
+      console.log("Loading shipping methods for address:", addressId);
 
       const result = await shippingService.getMethods(addressId);
-      console.log("🚚 Shipping methods result:", result);
+      console.log("Shipping methods result:", result);
 
       if (result.success) {
         setCheckoutData((prev) => ({
@@ -166,7 +166,7 @@ const CheckoutPage = () => {
         }));
       }
     } catch (error) {
-      console.error("❌ Load shipping methods failed:", error);
+      console.error("Load shipping methods failed:", error);
       setErrors((prev) => ({
         ...prev,
         shipping: "Không thể tải phương thức vận chuyển",
@@ -176,7 +176,7 @@ const CheckoutPage = () => {
     }
   };
 
-  // ✅ ENHANCED ORDER SUMMARY WITH FREE SHIPPING (using checkoutItems)
+  // ENHANCED ORDER SUMMARY WITH FREE SHIPPING (using checkoutItems)
   const updateOrderSummary = (shippingMethod = null) => {
     const shipping = shippingMethod || checkoutData.selectedShipping;
     const { checkoutItems, appliedCoupon } = checkoutData;
@@ -190,7 +190,7 @@ const CheckoutPage = () => {
       0
     );
 
-    // ✅ Calculate shipping fee with free shipping logic
+    // Calculate shipping fee with free shipping logic
     let shippingFee = shipping?.price || 0;
     if (subtotal >= FREE_SHIPPING_THRESHOLD) {
       shippingFee = 0;
@@ -228,7 +228,7 @@ const CheckoutPage = () => {
       orderSummary: newSummary,
     }));
 
-    console.log("🧮 Order summary updated:", newSummary);
+    console.log("Order summary updated:", newSummary);
   };
 
   // Initialize checkout on mount
@@ -251,7 +251,7 @@ const CheckoutPage = () => {
     checkoutData.appliedCoupon,
     useRewardPoints,
     rewardPointsAmount,
-    checkoutData.checkoutItems, // ✅ Also recalculate when checkout items change
+    checkoutData.checkoutItems, // Also recalculate when checkout items change
   ]);
 
   // Redirect if not logged in
@@ -279,9 +279,9 @@ const CheckoutPage = () => {
     );
   }
 
-  // ✅ FIXED ADDRESS SELECTION - Properly update state
+  // FIXED ADDRESS SELECTION - Properly update state
   const handleSelectAddress = (address) => {
-    console.log("📍 Address selected:", address);
+    console.log("Address selected:", address);
     setCheckoutData((prev) => ({
       ...prev,
       selectedAddress: address,
@@ -318,11 +318,11 @@ const CheckoutPage = () => {
 
   // Shipping handlers
   const handleSelectShipping = (shippingMethod) => {
-    console.log("🚚 Shipping method selected:", shippingMethod);
+    console.log("Shipping method selected:", shippingMethod);
     setCheckoutData((prev) => ({ ...prev, selectedShipping: shippingMethod }));
   };
 
-  // ✅ UPDATE CHECKOUT ITEMS HANDLER
+  // UPDATE CHECKOUT ITEMS HANDLER
   const handleUpdateCheckoutItems = (updatedItems) => {
     setCheckoutData((prev) => ({
       ...prev,
@@ -339,7 +339,7 @@ const CheckoutPage = () => {
     try {
       const result = await couponService.validate(
         couponCode,
-        checkoutData.checkoutItems || [] // ✅ Use checkout items for coupon validation
+        checkoutData.checkoutItems || [] // Use checkout items for coupon validation
       );
 
       if (result.success) {
@@ -404,7 +404,7 @@ const CheckoutPage = () => {
         errors.items = "Không có sản phẩm để thanh toán";
       }
 
-      // ✅ Update checkout items if provided
+      // Update checkout items if provided
       if (stepData.checkoutItems) {
         setCheckoutData((prev) => ({
           ...prev,
@@ -436,40 +436,97 @@ const CheckoutPage = () => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  // ✅ ENHANCED ORDER CREATION WITH CART CLEARING - sử dụng checkoutItems
+  // ENHANCED ORDER CREATION WITH CART CLEARING - sử dụng checkoutItems
   const handleCreateOrder = async () => {
     setLoading((prev) => ({ ...prev, order: true }));
     try {
+      // VALIDATE REQUIRED FIELDS BEFORE CREATING ORDER
+      if (!checkoutData.selectedAddress) {
+        setErrors({ general: "Thiếu thông tin địa chỉ giao hàng" });
+        return { success: false, message: "Thiếu thông tin địa chỉ giao hàng" };
+      }
+
+      if (!checkoutData.selectedShipping) {
+        setErrors({ general: "Thiếu thông tin phương thức vận chuyển" });
+        return {
+          success: false,
+          message: "Thiếu thông tin phương thức vận chuyển",
+        };
+      }
+
+      if (!checkoutData.checkoutItems?.length) {
+        setErrors({ general: "Giỏ hàng trống" });
+        return { success: false, message: "Giỏ hàng trống" };
+      }
+
+      // FIXED: Proper order data structure matching backend expectations
       const orderData = {
         customerId: user?.id,
         items: checkoutData.checkoutItems.map((item) => ({
-          // ✅ Use checkout items
-          productId: item.productId || item.id,
-          quantity: item.quantity,
-          unitPrice: item.price || item.unitPrice,
+          productId: parseInt(item.productId || item.id),
+          quantity: parseInt(item.quantity),
+          unitPrice: parseFloat(item.price || item.unitPrice),
           productName: item.productName,
-          productImage: item.productImage,
-          productSku: item.productSku,
+          productImage: item.productImage || null,
+          productSku: item.productSku || null,
         })),
-        shippingAddress: checkoutData.selectedAddress,
-        shippingMethod: checkoutData.selectedShipping,
+        shippingAddress: {
+          id: checkoutData.selectedAddress.id,
+          fullName: checkoutData.selectedAddress.fullName,
+          phoneNumber: checkoutData.selectedAddress.phoneNumber,
+          addressLine1: checkoutData.selectedAddress.addressLine1,
+          addressLine2: checkoutData.selectedAddress.addressLine2 || null,
+          ward: checkoutData.selectedAddress.ward,
+          district: checkoutData.selectedAddress.district,
+          city: checkoutData.selectedAddress.city,
+          postalCode: checkoutData.selectedAddress.postalCode || null,
+          isDefault: checkoutData.selectedAddress.isDefault || false,
+        },
+        shippingMethod: {
+          id: checkoutData.selectedShipping.id,
+          name: checkoutData.selectedShipping.name,
+          description: checkoutData.selectedShipping.description,
+          price: parseFloat(checkoutData.selectedShipping.price || 0),
+          estimatedDays: checkoutData.selectedShipping.estimatedDays || 3,
+        },
+        // FIXED: Proper paymentMethod structure
         paymentMethod: {
           type: "COD",
           name: "Thanh toán khi nhận hàng",
+          description: "Thanh toán bằng tiền mặt khi nhận được sản phẩm",
         },
-        coupon: checkoutData.appliedCoupon,
-        rewardPoints: useRewardPoints ? rewardPointsAmount : 0,
-        notes: orderNotes,
-        orderSummary: checkoutData.orderSummary,
+        // FIXED: Handle coupon data properly
+        coupon: checkoutData.appliedCoupon
+          ? {
+              code: checkoutData.appliedCoupon.code,
+              discountAmount: parseFloat(
+                checkoutData.appliedCoupon.discountAmount || 0
+              ),
+              type: checkoutData.appliedCoupon.type || "fixed",
+              description: checkoutData.appliedCoupon.description || "",
+            }
+          : null,
+        rewardPoints: useRewardPoints ? parseInt(rewardPointsAmount) : 0,
+        notes: orderNotes || "",
+        // FIXED: Ensure all numbers are properly parsed
+        orderSummary: {
+          subtotal: parseFloat(checkoutData.orderSummary.subtotal || 0),
+          shippingFee: parseFloat(checkoutData.orderSummary.shippingFee || 0),
+          discount: parseFloat(checkoutData.orderSummary.discount || 0),
+          rewardPointsDiscount: parseFloat(
+            checkoutData.orderSummary.rewardPointsDiscount || 0
+          ),
+          total: parseFloat(checkoutData.orderSummary.total || 0),
+        },
       };
 
-      console.log("📝 Creating order with data:", orderData);
+      console.log("Creating order with data:", orderData);
 
       const result = await orderService.createOrder(orderData);
-      console.log("📝 Order creation result:", result);
+      console.log("Order creation result:", result);
 
       if (result.success) {
-        // ✅ CHỈ XÓA CART KHI ORDER THÀNH CÔNG
+        // CHỈ XÓA CART KHI ORDER THÀNH CÔNG
         try {
           // Tìm và xóa những items tương ứng từ cart dựa trên productId và quantity
           for (const checkoutItem of checkoutData.checkoutItems) {
@@ -483,24 +540,22 @@ const CheckoutPage = () => {
             if (cartItem) {
               // Nếu checkout quantity >= cart quantity, xóa hoàn toàn
               if (checkoutItem.quantity >= cartItem.quantity) {
-                await cartService.removeCartItem(cartItem.id);
+                await cartService.removeFromCart({
+                  productId: cartItem.productId || cartItem.id,
+                });
               } else {
                 // Nếu checkout quantity < cart quantity, chỉ giảm số lượng
                 const newQuantity = cartItem.quantity - checkoutItem.quantity;
-                await cartService.updateCartItem(cartItem.id, {
+                await cartService.updateCartItem({
+                  productId: cartItem.productId || cartItem.id,
                   quantity: newQuantity,
                 });
               }
             }
           }
-          console.log(
-            "🛒 Cart items updated successfully after order creation"
-          );
+          console.log("Cart items updated successfully after order creation");
         } catch (clearError) {
-          console.warn(
-            "⚠️ Failed to update cart items after order:",
-            clearError
-          );
+          console.warn("Failed to update cart items after order:", clearError);
           // Don't fail the entire order process if cart update fails
         }
 
@@ -509,14 +564,12 @@ const CheckoutPage = () => {
         window.scrollTo({ top: 0, behavior: "smooth" });
         return { success: true };
       } else {
-        setErrors({ general: result.message || "Không thể tạo đơn hàng" });
-        return {
-          success: false,
-          message: result.message || "Không thể tạo đơn hàng",
-        };
+        const errorMsg = result.message || "Không thể tạo đơn hàng";
+        setErrors({ general: errorMsg });
+        return { success: false, message: errorMsg };
       }
     } catch (error) {
-      console.error("❌ Create order failed:", error);
+      console.error("Create order failed:", error);
       const errorMsg = "Có lỗi xảy ra khi tạo đơn hàng. Vui lòng thử lại.";
       setErrors({ general: errorMsg });
       return { success: false, message: errorMsg };
@@ -570,7 +623,7 @@ const CheckoutPage = () => {
       <CheckoutHeader
         step={step}
         onBackToProducts={handleBackToProducts}
-        cart={{ ...checkoutData.cart, items: checkoutData.checkoutItems }} // ✅ Pass checkout items to header
+        cart={{ ...checkoutData.cart, items: checkoutData.checkoutItems }} // Pass checkout items to header
         orderSummary={checkoutData.orderSummary}
       />
 
@@ -590,7 +643,7 @@ const CheckoutPage = () => {
         {/* Step 1: Delivery Information */}
         {step === 1 && (
           <Step1DeliveryInfo
-            // ✅ Pass checkout items instead of cart
+            // Pass checkout items instead of cart
             cart={{ ...checkoutData.cart, items: checkoutData.checkoutItems }}
             user={user}
             orderSummary={checkoutData.orderSummary}
@@ -634,7 +687,7 @@ const CheckoutPage = () => {
             setOrderNotes={setOrderNotes}
             agreeTerms={agreeTerms}
             setAgreeTerms={setAgreeTerms}
-            // ✅ Pass checkout items to step 2
+            // Pass checkout items to step 2
             cart={{ ...checkoutData.cart, items: checkoutData.checkoutItems }}
             orderSummary={checkoutData.orderSummary}
             useRewardPoints={useRewardPoints}
