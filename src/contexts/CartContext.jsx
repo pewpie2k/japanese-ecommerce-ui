@@ -5,7 +5,6 @@ import React, {
   useState,
   useCallback,
 } from "react";
-import { debounce } from "lodash";
 import { cartService } from "../services/api.js";
 
 // Enhanced Cart actions
@@ -19,11 +18,16 @@ const CART_ACTIONS = {
   CLEAR_CART: "CLEAR_CART",
   LOAD_CART: "LOAD_CART",
   MERGE_CART: "MERGE_CART",
-  // ✅ NEW: Performance optimizations
   SET_OPTIMISTIC_UPDATE: "SET_OPTIMISTIC_UPDATE",
   ROLLBACK_UPDATE: "ROLLBACK_UPDATE",
   SET_PENDING_UPDATES: "SET_PENDING_UPDATES",
   SET_LAST_SYNC: "SET_LAST_SYNC",
+
+  // Selection actions
+  SELECT_ITEM: "SELECT_ITEM",
+  SELECT_ALL_ITEMS: "SELECT_ALL_ITEMS",
+  CLEAR_SELECTION: "CLEAR_SELECTION",
+  SET_SELECTED_ITEMS: "SET_SELECTED_ITEMS",
 };
 
 // Enhanced Cart reducer
@@ -52,7 +56,78 @@ const cartReducer = (state, action) => {
         loading: false,
         error: null,
         lastSync: Date.now(),
-        pendingUpdates: new Set(), // Clear pending updates on successful sync
+        pendingUpdates: new Set(),
+        // Auto-select all items when cart loads
+        selectedItems: action.payload.items || [],
+        selectAllChecked: true,
+      };
+
+    // Item selection logic
+    case CART_ACTIONS.SELECT_ITEM: {
+      const { productId, productVariantId, selected } = action.payload;
+
+      if (selected) {
+        // Add item to selection
+        const itemToAdd = state.items.find(
+          (item) =>
+            item.productId === productId &&
+            (item.productVariantId || null) === (productVariantId || null)
+        );
+
+        if (
+          itemToAdd &&
+          !state.selectedItems.some(
+            (item) =>
+              item.productId === productId &&
+              (item.productVariantId || null) === (productVariantId || null)
+          )
+        ) {
+          const newSelectedItems = [...state.selectedItems, itemToAdd];
+          return {
+            ...state,
+            selectedItems: newSelectedItems,
+            selectAllChecked: newSelectedItems.length === state.items.length,
+          };
+        }
+      } else {
+        // Remove item from selection
+        const newSelectedItems = state.selectedItems.filter(
+          (item) =>
+            !(
+              item.productId === productId &&
+              (item.productVariantId || null) === (productVariantId || null)
+            )
+        );
+        return {
+          ...state,
+          selectedItems: newSelectedItems,
+          selectAllChecked: false,
+        };
+      }
+      return state;
+    }
+
+    case CART_ACTIONS.SELECT_ALL_ITEMS: {
+      const selected = action.payload;
+      return {
+        ...state,
+        selectedItems: selected ? [...state.items] : [],
+        selectAllChecked: selected,
+      };
+    }
+
+    case CART_ACTIONS.CLEAR_SELECTION:
+      return {
+        ...state,
+        selectedItems: [],
+        selectAllChecked: false,
+      };
+
+    case CART_ACTIONS.SET_SELECTED_ITEMS:
+      return {
+        ...state,
+        selectedItems: action.payload,
+        selectAllChecked: action.payload.length === state.items.length,
       };
 
     case CART_ACTIONS.ADD_TO_CART: {
@@ -62,77 +137,57 @@ const cartReducer = (state, action) => {
       );
 
       if (existingItem) {
-        return {
-          ...state,
-          items: state.items.map((item) =>
-            item.productId === product.id
-              ? { ...item, quantity: item.quantity + quantity }
-              : item
-          ),
-        };
-      }
-
-      return {
-        ...state,
-        items: [
-          ...state.items,
-          {
-            productId: product.id,
-            product: product,
-            quantity,
-            unitPrice: product.price,
-            totalPrice: product.price * quantity,
-          },
-        ],
-      };
-    }
-
-    case CART_ACTIONS.REMOVE_FROM_CART:
-      return {
-        ...state,
-        items: state.items.filter((item) => item.productId !== action.payload),
-      };
-
-    // ✅ NEW: Optimistic update
-    case CART_ACTIONS.SET_OPTIMISTIC_UPDATE: {
-      const { productId, quantity } = action.payload;
-
-      if (quantity <= 0) {
-        return {
-          ...state,
-          items: state.items.filter((item) => item.productId !== productId),
-          pendingUpdates: new Set([...state.pendingUpdates, productId]),
-        };
-      }
-
-      return {
-        ...state,
-        items: state.items.map((item) =>
-          item.productId === productId
-            ? {
-                ...item,
-                quantity,
-                totalPrice: item.unitPrice * quantity,
-                isOptimistic: true,
-              }
+        const updatedItems = state.items.map((item) =>
+          item.productId === product.id
+            ? { ...item, quantity: item.quantity + quantity }
             : item
-        ),
-        pendingUpdates: new Set([...state.pendingUpdates, productId]),
-      };
-    }
+        );
 
-    // ✅ NEW: Rollback optimistic update
-    case CART_ACTIONS.ROLLBACK_UPDATE: {
-      const productId = action.payload;
-      const newPendingUpdates = new Set(state.pendingUpdates);
-      newPendingUpdates.delete(productId);
+        const updatedSelectedItems = state.selectedItems.map((item) =>
+          item.productId === product.id
+            ? { ...item, quantity: item.quantity + quantity }
+            : item
+        );
+
+        return {
+          ...state,
+          items: updatedItems,
+          selectedItems: updatedSelectedItems,
+        };
+      }
+
+      const newItem = {
+        productId: product.id,
+        product: product,
+        quantity,
+        unitPrice: product.price,
+        totalPrice: product.price * quantity,
+      };
 
       return {
         ...state,
-        items: state.items.map((item) =>
-          item.productId === productId ? { ...item, isOptimistic: false } : item
-        ),
-        pendingUpdates: newPendingUpdates,
+        items: [...state.items, newItem],
+        selectedItems: [...state.selectedItems, newItem],
+        selectAllChecked:
+          state.selectedItems.length + 1 === state.items.length + 1,
+      };
+    }
+
+    case CART_ACTIONS.REMOVE_FROM_CART: {
+      const productIdToRemove = action.payload;
+      const newItems = state.items.filter(
+        (item) => item.productId !== productIdToRemove
+      );
+      const newSelectedItems = state.selectedItems.filter(
+        (item) => item.productId !== productIdToRemove
+      );
+
+      return {
+        ...state,
+        items: newItems,
+        selectedItems: newSelectedItems,
+        selectAllChecked:
+          newSelectedItems.length === newItems.length && newItems.length > 0,
       };
     }
 
@@ -140,19 +195,110 @@ const cartReducer = (state, action) => {
       const { productId, quantity } = action.payload;
 
       if (quantity <= 0) {
+        const newItems = state.items.filter(
+          (item) => item.productId !== productId
+        );
+        const newSelectedItems = state.selectedItems.filter(
+          (item) => item.productId !== productId
+        );
+
         return {
           ...state,
-          items: state.items.filter((item) => item.productId !== productId),
+          items: newItems,
+          selectedItems: newSelectedItems,
+          selectAllChecked:
+            newSelectedItems.length === newItems.length && newItems.length > 0,
         };
       }
 
+      const updatedItems = state.items.map((item) =>
+        item.productId === productId
+          ? { ...item, quantity, totalPrice: item.unitPrice * quantity }
+          : item
+      );
+
+      const updatedSelectedItems = state.selectedItems.map((item) =>
+        item.productId === productId
+          ? { ...item, quantity, totalPrice: item.unitPrice * quantity }
+          : item
+      );
+
       return {
         ...state,
-        items: state.items.map((item) =>
-          item.productId === productId
-            ? { ...item, quantity, totalPrice: item.unitPrice * quantity }
-            : item
-        ),
+        items: updatedItems,
+        selectedItems: updatedSelectedItems,
+      };
+    }
+
+    case CART_ACTIONS.SET_OPTIMISTIC_UPDATE: {
+      const { productId, quantity } = action.payload;
+
+      if (quantity <= 0) {
+        const newItems = state.items.filter(
+          (item) => item.productId !== productId
+        );
+        const newSelectedItems = state.selectedItems.filter(
+          (item) => item.productId !== productId
+        );
+
+        return {
+          ...state,
+          items: newItems,
+          selectedItems: newSelectedItems,
+          pendingUpdates: new Set([...state.pendingUpdates, productId]),
+          selectAllChecked:
+            newSelectedItems.length === newItems.length && newItems.length > 0,
+        };
+      }
+
+      const updatedItems = state.items.map((item) =>
+        item.productId === productId
+          ? {
+              ...item,
+              quantity,
+              totalPrice: item.unitPrice * quantity,
+              isOptimistic: true,
+            }
+          : item
+      );
+
+      const updatedSelectedItems = state.selectedItems.map((item) =>
+        item.productId === productId
+          ? {
+              ...item,
+              quantity,
+              totalPrice: item.unitPrice * quantity,
+              isOptimistic: true,
+            }
+          : item
+      );
+
+      return {
+        ...state,
+        items: updatedItems,
+        selectedItems: updatedSelectedItems,
+        pendingUpdates: new Set([...state.pendingUpdates, productId]),
+      };
+    }
+
+    case CART_ACTIONS.ROLLBACK_UPDATE: {
+      const productId = action.payload;
+      const newPendingUpdates = new Set(state.pendingUpdates);
+      newPendingUpdates.delete(productId);
+
+      const updatedItems = state.items.map((item) =>
+        item.productId === productId ? { ...item, isOptimistic: false } : item
+      );
+
+      const updatedSelectedItems = state.selectedItems.map((item) =>
+        item.productId === productId ? { ...item, isOptimistic: false } : item
+      );
+
+      return {
+        ...state,
+        items: updatedItems,
+        selectedItems: updatedSelectedItems,
+        pendingUpdates: newPendingUpdates,
       };
     }
 
@@ -162,6 +308,8 @@ const cartReducer = (state, action) => {
         items: [],
         totalAmount: 0,
         totalItems: 0,
+        selectedItems: [],
+        selectAllChecked: false,
       };
 
     case CART_ACTIONS.LOAD_CART:
@@ -176,7 +324,9 @@ const cartReducer = (state, action) => {
         items: action.payload.items || state.items,
         totalAmount: action.payload.totalAmount || state.totalAmount,
         totalItems: action.payload.totalItems || state.totalItems,
-        isGuestCart: false, // After merge, it's no longer a guest cart
+        isGuestCart: false,
+        selectedItems: action.payload.items || state.items,
+        selectAllChecked: true,
       };
 
     case CART_ACTIONS.SET_PENDING_UPDATES:
@@ -205,10 +355,13 @@ const initialState = {
   loading: false,
   error: null,
   isOpen: false,
-  // ✅ NEW: Performance tracking
   pendingUpdates: new Set(),
   lastSync: null,
   retryQueue: [],
+
+  // Selection state
+  selectedItems: [],
+  selectAllChecked: false,
 };
 
 // Create context
@@ -222,6 +375,7 @@ export const CartProvider = ({ children }) => {
 
   console.log("🛒 CartProvider rendered:", {
     cartItems: state.items?.length || 0,
+    selectedItems: state.selectedItems?.length || 0,
     user: user?.name || "guest",
     pendingUpdates: state.pendingUpdates.size,
     lastSync: state.lastSync
@@ -229,15 +383,17 @@ export const CartProvider = ({ children }) => {
       : "never",
   });
 
-  // ✅ NEW: Local storage backup
+  // Backup to localStorage
   useEffect(() => {
     if (state.items.length > 0) {
       const backupData = {
         items: state.items,
+        selectedItems: state.selectedItems,
         totalAmount: state.totalAmount,
         totalItems: state.totalItems,
         timestamp: Date.now(),
         isGuestCart: state.isGuestCart,
+        selectAllChecked: state.selectAllChecked,
       };
 
       try {
@@ -247,22 +403,39 @@ export const CartProvider = ({ children }) => {
         console.warn("⚠️ Failed to backup cart:", error);
       }
     }
-  }, [state.items, state.totalAmount, state.totalItems, state.isGuestCart]);
+  }, [
+    state.items,
+    state.selectedItems,
+    state.totalAmount,
+    state.totalItems,
+    state.isGuestCart,
+    state.selectAllChecked,
+  ]);
 
-  // ✅ NEW: Recovery from backup
+  // Recovery from backup
   const recoverFromBackup = useCallback(async () => {
     try {
       const backup = localStorage.getItem("cart_backup");
       if (backup) {
         const backupData = JSON.parse(backup);
 
-        // Check if backup is recent (within 24 hours)
         if (Date.now() - backupData.timestamp < 24 * 60 * 60 * 1000) {
           console.log("🔄 Recovering cart from backup");
           dispatch({
             type: CART_ACTIONS.SET_CART,
-            payload: backupData,
+            payload: {
+              ...backupData,
+              selectedItems: backupData.selectedItems || backupData.items || [],
+            },
           });
+
+          if (backupData.selectedItems) {
+            dispatch({
+              type: CART_ACTIONS.SET_SELECTED_ITEMS,
+              payload: backupData.selectedItems,
+            });
+          }
+
           return true;
         }
       }
@@ -273,7 +446,110 @@ export const CartProvider = ({ children }) => {
     }
   }, []);
 
-  // Enhanced loadCart with better error handling
+  // Item selection methods
+  const selectItem = useCallback((productId, productVariantId, selected) => {
+    dispatch({
+      type: CART_ACTIONS.SELECT_ITEM,
+      payload: { productId, productVariantId, selected },
+    });
+  }, []);
+
+  const selectAllItems = useCallback((selected) => {
+    dispatch({
+      type: CART_ACTIONS.SELECT_ALL_ITEMS,
+      payload: selected,
+    });
+  }, []);
+
+  const clearSelection = useCallback(() => {
+    dispatch({ type: CART_ACTIONS.CLEAR_SELECTION });
+  }, []);
+
+  const getSelectedItems = useCallback(() => {
+    return state.selectedItems.map((selectedItem) => {
+      const currentCartItem = state.items.find(
+        (cartItem) =>
+          cartItem.productId === selectedItem.productId &&
+          (cartItem.productVariantId || null) ===
+            (selectedItem.productVariantId || null)
+      );
+
+      return {
+        ...selectedItem,
+        quantity: currentCartItem?.quantity || selectedItem.quantity,
+        totalPrice: currentCartItem?.totalPrice || selectedItem.totalPrice,
+      };
+    });
+  }, [state.selectedItems, state.items]);
+
+  const isItemSelected = useCallback(
+    (productId, productVariantId = null) => {
+      return state.selectedItems.some(
+        (item) =>
+          item.productId === productId &&
+          (item.productVariantId || null) === (productVariantId || null)
+      );
+    },
+    [state.selectedItems]
+  );
+
+  const getSelectedTotal = useCallback(() => {
+    return getSelectedItems().reduce((total, item) => {
+      return total + (item.totalPrice || item.unitPrice * item.quantity);
+    }, 0);
+  }, [getSelectedItems]);
+
+  const getSelectedItemsCount = useCallback(() => {
+    return getSelectedItems().reduce((total, item) => total + item.quantity, 0);
+  }, [getSelectedItems]);
+
+  // Remove only selected items from cart
+  const removeSelectedItemsFromCart = useCallback(async () => {
+    try {
+      console.log("🗑️ Removing selected items from cart...");
+      const selectedItems = getSelectedItems();
+
+      if (selectedItems.length === 0) {
+        return { success: true, message: "No items selected to remove" };
+      }
+
+      for (const item of selectedItems) {
+        try {
+          const response = await cartService.removeFromCart({
+            productId: item.productId,
+            productVariantId: item.productVariantId,
+            quantity: item.quantity,
+          });
+
+          if (!response.success) {
+            console.warn(
+              `Warning: Could not remove item ${item.productId}:`,
+              response.message
+            );
+          }
+        } catch (error) {
+          console.warn(
+            `Warning: Error removing item ${item.productId}:`,
+            error
+          );
+        }
+      }
+
+      await loadCart();
+      clearSelection();
+
+      console.log("✅ Selected items removed from cart");
+      return {
+        success: true,
+        message: "Đã xóa sản phẩm đã đặt hàng khỏi giỏ hàng",
+      };
+    } catch (error) {
+      console.error("❌ Error removing selected items:", error);
+      return { success: false, error: error.message };
+    }
+  }, [getSelectedItems, clearSelection]);
+
+  // Load cart
   const loadCart = useCallback(async () => {
     try {
       console.log("🛒 CartContext.loadCart: Starting to load cart...");
@@ -286,7 +562,6 @@ export const CartProvider = ({ children }) => {
         console.log("🛒 Cart items from API:", response.data?.items);
         console.log("🛒 Full cart response:", response);
 
-        // API returns data nested in response.data according to documentation
         const cartData = response.data || {};
         dispatch({
           type: CART_ACTIONS.SET_CART,
@@ -299,8 +574,6 @@ export const CartProvider = ({ children }) => {
         });
       } else {
         console.log("🛒 Cart load failed or no response:", response);
-
-        // ✅ NEW: Try recovery from backup
         const recovered = await recoverFromBackup();
         if (!recovered) {
           dispatch({
@@ -311,19 +584,15 @@ export const CartProvider = ({ children }) => {
       }
     } catch (error) {
       console.error("Error loading cart:", error);
-
-      // ✅ NEW: Try recovery from backup on network error
       const recovered = await recoverFromBackup();
 
       if (!recovered) {
-        // Don't show error for guest users - they may not have a cart yet
         if (user) {
           dispatch({
             type: CART_ACTIONS.SET_ERROR,
             payload: "Không thể tải giỏ hàng",
           });
         } else {
-          // For guest users, just set empty cart
           dispatch({
             type: CART_ACTIONS.SET_CART,
             payload: {
@@ -352,7 +621,6 @@ export const CartProvider = ({ children }) => {
         try {
           const userData = JSON.parse(storedUser);
 
-          // If user just logged in (was null before), try to merge guest cart
           if (!previousUser && userData) {
             console.log(
               "🔀 User just logged in, attempting to merge guest cart..."
@@ -361,12 +629,10 @@ export const CartProvider = ({ children }) => {
               const mergeResult = await cartService.mergeGuestCart();
               if (mergeResult.success) {
                 console.log("✅ Guest cart merged successfully after login");
-                // Reload cart after successful merge
                 loadCart();
               }
             } catch (error) {
               console.error("❌ Error merging guest cart after login:", error);
-              // Don't show error to user, merging is not critical
             }
           }
 
@@ -383,18 +649,15 @@ export const CartProvider = ({ children }) => {
       }
     };
 
-    // Initial check
     handleStorageChange();
-
-    // Listen for storage changes
     window.addEventListener("storage", handleStorageChange);
 
     return () => {
       window.removeEventListener("storage", handleStorageChange);
     };
-  }, [loadCart]); // Only depend on loadCart
+  }, [loadCart]);
 
-  // Load cart from API on mount and when auth state changes
+  // Load cart on mount
   useEffect(() => {
     console.log("🛒 CartProvider: useEffect triggered, calling loadCart");
     loadCart();
@@ -411,7 +674,6 @@ export const CartProvider = ({ children }) => {
 
       if (response.success) {
         console.log("🔀 Guest cart merged successfully");
-        // Reload cart to get updated data
         await loadCart();
         return { success: true, message: "Đã gộp giỏ hàng thành công" };
       } else {
@@ -423,12 +685,11 @@ export const CartProvider = ({ children }) => {
       }
     } catch (error) {
       console.error("🔀 Error merging guest cart:", error);
-      // Don't throw error, merging is not critical
       return { success: false, message: "Không thể gộp giỏ hàng" };
     }
   };
 
-  // ✅ NEW: Enhanced addToCart with retry logic
+  // Add to cart
   const addToCart = async (
     product,
     quantity = 1,
@@ -456,7 +717,6 @@ export const CartProvider = ({ children }) => {
 
       if (response && response.success) {
         console.log("🛒 Add to cart successful, reloading cart...");
-        // Reload cart to get updated data from server
         await loadCart();
         return { success: true, message: "Thêm vào giỏ hàng thành công" };
       } else {
@@ -465,7 +725,6 @@ export const CartProvider = ({ children }) => {
     } catch (error) {
       console.error("🛒 Error adding to cart:", error);
 
-      // ✅ NEW: Retry logic for network errors
       if (
         retryCount < 2 &&
         (error.code === "NETWORK_ERROR" || error.name === "NetworkError")
@@ -483,7 +742,7 @@ export const CartProvider = ({ children }) => {
     }
   };
 
-  // Enhanced removeFromCart
+  // Remove from cart
   const removeFromCart = async (productId) => {
     try {
       dispatch({ type: CART_ACTIONS.SET_LOADING, payload: true });
@@ -509,10 +768,9 @@ export const CartProvider = ({ children }) => {
     }
   };
 
-  // ✅ NEW: Enhanced updateQuantity with optimistic updates
+  // Update quantity
   const updateQuantity = async (productId, quantity) => {
     try {
-      // ✅ NEW: Optimistic update first
       dispatch({
         type: CART_ACTIONS.SET_OPTIMISTIC_UPDATE,
         payload: { productId, quantity },
@@ -520,7 +778,6 @@ export const CartProvider = ({ children }) => {
 
       if (quantity <= 0) {
         const result = await removeFromCart(productId);
-        // Clear pending update
         dispatch({
           type: CART_ACTIONS.ROLLBACK_UPDATE,
           payload: productId,
@@ -534,7 +791,6 @@ export const CartProvider = ({ children }) => {
       });
 
       if (response.success) {
-        // ✅ NEW: Clear pending update
         dispatch({
           type: CART_ACTIONS.ROLLBACK_UPDATE,
           payload: productId,
@@ -543,14 +799,12 @@ export const CartProvider = ({ children }) => {
         await loadCart();
         return { success: true, message: "Cập nhật số lượng thành công" };
       } else {
-        // ✅ NEW: Rollback optimistic update
         await loadCart();
         dispatch({ type: CART_ACTIONS.SET_ERROR, payload: response.message });
         return { success: false, message: response.message };
       }
     } catch (error) {
       console.error("Error updating cart item:", error);
-      // ✅ NEW: Rollback on error
       await loadCart();
       dispatch({
         type: CART_ACTIONS.SET_ERROR,
@@ -560,7 +814,7 @@ export const CartProvider = ({ children }) => {
     }
   };
 
-  // Enhanced clearCart
+  // Clear cart
   const clearCart = async () => {
     try {
       dispatch({ type: CART_ACTIONS.SET_LOADING, payload: true });
@@ -569,7 +823,6 @@ export const CartProvider = ({ children }) => {
 
       if (response.success) {
         dispatch({ type: CART_ACTIONS.CLEAR_CART });
-        // ✅ NEW: Clear localStorage backup
         localStorage.removeItem("cart_backup");
         return { success: true, message: "Xóa toàn bộ giỏ hàng thành công" };
       } else {
@@ -588,8 +841,6 @@ export const CartProvider = ({ children }) => {
 
   const openCart = () => {
     setIsOpen(true);
-
-    // 🔥 ADD BODY CLASS HANDLING
     document.body.classList.add("cart-open");
     document.body.style.overflow = "hidden";
     document.body.style.paddingRight = "15px";
@@ -597,14 +848,12 @@ export const CartProvider = ({ children }) => {
 
   const closeCart = () => {
     setIsOpen(false);
-
-    // 🔥 ADD BODY CLASS HANDLING
     document.body.classList.remove("cart-open");
     document.body.style.overflow = "";
     document.body.style.paddingRight = "";
   };
 
-  // Enhanced Cart utilities
+  // Cart utilities
   const getCartItemCount = () => {
     return (
       state.totalItems ||
@@ -631,7 +880,7 @@ export const CartProvider = ({ children }) => {
     return state.items.find((item) => item.productId === productId);
   };
 
-  // ✅ NEW: Performance monitoring
+  // Performance monitoring
   const getPerformanceMetrics = useCallback(() => {
     return {
       itemCount: state.items.length,
@@ -655,10 +904,14 @@ export const CartProvider = ({ children }) => {
     loading: state.loading,
     error: state.error,
     isCartOpen: isOpen,
-
-    // ✅ NEW: Performance data
     pendingUpdates: state.pendingUpdates,
     lastSync: state.lastSync,
+
+    // Selection state
+    selectedItems: state.selectedItems,
+    selectAllChecked: state.selectAllChecked,
+    selectedItemsCount: getSelectedItemsCount(),
+    selectedTotal: getSelectedTotal(),
 
     // Actions
     addToCart,
@@ -670,11 +923,17 @@ export const CartProvider = ({ children }) => {
     loadCart,
     mergeGuestCart,
 
+    // Selection actions
+    selectItem,
+    selectAllItems,
+    clearSelection,
+    getSelectedItems,
+    isItemSelected,
+    removeSelectedItemsFromCart,
+
     // Utilities
     isInCart,
     getCartItem,
-
-    // ✅ NEW: Enhanced utilities
     getPerformanceMetrics,
     recoverFromBackup,
   };

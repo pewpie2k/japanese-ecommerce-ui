@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import React, { useState, useEffect, useContext } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { Package, AlertCircle, X } from "lucide-react";
 import { addressService } from "../services/addressService";
@@ -7,6 +7,7 @@ import { shippingService } from "../services/shippingService";
 import { couponService } from "../services/couponService";
 import { orderService } from "../services/orderService";
 import { cartService } from "../services/api";
+import CartContext from "../contexts/CartContext";
 
 // Import components
 import CheckoutHeader from "../components/Checkout/CheckoutHeader";
@@ -16,7 +17,12 @@ import Step3OrderSuccess from "../components/Checkout/CheckoutSteps/Step3OrderSu
 
 const CheckoutPage = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth();
+
+  // Get cart methods from context
+  const { removeSelectedItemsFromCart, clearSelection } =
+    useContext(CartContext);
 
   // Main states
   const [step, setStep] = useState(1);
@@ -29,13 +35,12 @@ const CheckoutPage = () => {
   });
   const [errors, setErrors] = useState({});
 
-  // FREE SHIPPING THRESHOLD
   const FREE_SHIPPING_THRESHOLD = 500000;
 
-  // Checkout data
+  // Checkout data that includes checkoutItems from navigation
   const [checkoutData, setCheckoutData] = useState({
     cart: null,
-    checkoutItems: [], // SEPARATE checkout items from cart
+    checkoutItems: [], // These are the selected items from cart
     addresses: [],
     selectedAddress: null,
     selectedShipping: null,
@@ -62,7 +67,27 @@ const CheckoutPage = () => {
   const [useRewardPoints, setUseRewardPoints] = useState(false);
   const [rewardPointsAmount, setRewardPointsAmount] = useState(0);
 
-  // ENHANCED CALCULATION WITH FREE SHIPPING
+  // Initialize checkout items from navigation state
+  useEffect(() => {
+    const { checkoutItems: navCheckoutItems, source } = location.state || {};
+
+    console.log("🚀 Navigation state:", location.state);
+
+    if (navCheckoutItems && navCheckoutItems.length > 0) {
+      console.log("✅ Found checkout items from navigation:", navCheckoutItems);
+      console.log("📦 Source:", source);
+
+      setCheckoutData((prev) => ({
+        ...prev,
+        checkoutItems: navCheckoutItems,
+      }));
+    } else {
+      console.warn("⚠️ No checkout items found, redirecting to cart");
+      navigate("/cart");
+      return;
+    }
+  }, [location.state, navigate]);
+
   const calculateInitialSummary = (checkoutItems) => {
     if (!checkoutItems?.length)
       return {
@@ -91,20 +116,16 @@ const CheckoutPage = () => {
   const initializeCheckout = async () => {
     setLoading((prev) => ({ ...prev, init: true }));
     try {
-      console.log("Initializing checkout...");
+      console.log(
+        "Initializing checkout with items:",
+        checkoutData.checkoutItems
+      );
 
-      // Get cart data
-      const cartResponse = await cartService.getCart();
-      console.log("Cart response:", cartResponse);
-
-      if (!cartResponse.success || !cartResponse.data?.items?.length) {
-        throw new Error("Giỏ hàng trống hoặc không hợp lệ");
+      if (!checkoutData.checkoutItems?.length) {
+        console.warn("No checkout items available for initialization");
+        return;
       }
 
-      // Initialize checkout items từ cart (tạo bản copy)
-      const checkoutItems = [...cartResponse.data.items];
-
-      // Get user addresses
       const addressResponse = await addressService.getAddresses();
       console.log("Address response:", addressResponse);
 
@@ -114,22 +135,26 @@ const CheckoutPage = () => {
       const defaultAddress =
         addresses.find((addr) => addr.isDefault) || addresses[0] || null;
 
-      // Initialize checkout data
-      const initialSummary = calculateInitialSummary(checkoutItems);
+      const initialSummary = calculateInitialSummary(
+        checkoutData.checkoutItems
+      );
 
-      setCheckoutData({
-        cart: cartResponse.data,
-        checkoutItems,
+      setCheckoutData((prev) => ({
+        ...prev,
         addresses,
         selectedAddress: defaultAddress,
         selectedShipping: null,
         shippingMethods: [],
         appliedCoupon: null,
         orderSummary: initialSummary,
-      });
+      }));
 
       setErrors({});
-      console.log("Checkout initialized successfully");
+      console.log(
+        "Checkout initialized successfully with",
+        checkoutData.checkoutItems.length,
+        "items"
+      );
     } catch (error) {
       console.error("Checkout initialization failed:", error);
       setErrors({
@@ -139,6 +164,51 @@ const CheckoutPage = () => {
     } finally {
       setLoading((prev) => ({ ...prev, init: false }));
     }
+  };
+
+  // Initialize checkout when checkoutItems are available
+  useEffect(() => {
+    if (checkoutData.checkoutItems.length > 0) {
+      initializeCheckout();
+    }
+  }, [checkoutData.checkoutItems.length]);
+
+  // Handle quantity changes in checkout
+  const handleUpdateCheckoutItems = (updatedItems) => {
+    console.log("🔄 Updating checkout items:", updatedItems);
+    setCheckoutData((prev) => ({
+      ...prev,
+      checkoutItems: updatedItems,
+    }));
+  };
+
+  // Remove item from checkout
+  const handleRemoveFromCheckout = (productId, productVariantId) => {
+    const newCheckoutItems = checkoutData.checkoutItems.filter(
+      (item) =>
+        !(
+          item.productId === productId &&
+          (item.productVariantId || null) === (productVariantId || null)
+        )
+    );
+
+    console.log(
+      "🗑️ Removing item from checkout. Remaining items:",
+      newCheckoutItems.length
+    );
+
+    if (newCheckoutItems.length === 0) {
+      console.log("⬅️ No items left, redirecting to cart");
+      navigate("/cart");
+      return;
+    }
+
+    setCheckoutData((prev) => ({
+      ...prev,
+      checkoutItems: newCheckoutItems,
+    }));
+
+    updateOrderSummary();
   };
 
   const loadShippingMethods = async (addressId) => {
@@ -176,27 +246,24 @@ const CheckoutPage = () => {
     }
   };
 
-  // ENHANCED ORDER SUMMARY WITH FREE SHIPPING
+  // Enhanced order summary calculation
   const updateOrderSummary = (shippingMethod = null) => {
     const shipping = shippingMethod || checkoutData.selectedShipping;
     const { checkoutItems, appliedCoupon } = checkoutData;
 
     if (!checkoutItems?.length) return;
 
-    // Calculate subtotal from checkout items
     const subtotal = checkoutItems.reduce(
       (total, item) =>
         total + (item.price || item.unitPrice || 0) * (item.quantity || 0),
       0
     );
 
-    // Calculate shipping fee with free shipping logic
     let shippingFee = shipping?.price || 0;
     if (subtotal >= FREE_SHIPPING_THRESHOLD) {
       shippingFee = 0;
     }
 
-    // Calculate discount
     let discount = 0;
     if (appliedCoupon) {
       if (appliedCoupon.type === "percentage") {
@@ -206,10 +273,7 @@ const CheckoutPage = () => {
       }
     }
 
-    // Apply reward points discount
     const rewardPointsDiscount = useRewardPoints ? rewardPointsAmount : 0;
-
-    // Calculate total
     const total = Math.max(
       0,
       subtotal + shippingFee - discount - rewardPointsDiscount
@@ -231,11 +295,6 @@ const CheckoutPage = () => {
     console.log("Order summary updated:", newSummary);
   };
 
-  // Initialize checkout on mount
-  useEffect(() => {
-    initializeCheckout();
-  }, []);
-
   // Load shipping methods when address changes
   useEffect(() => {
     if (checkoutData.selectedAddress?.id) {
@@ -243,7 +302,7 @@ const CheckoutPage = () => {
     }
   }, [checkoutData.selectedAddress]);
 
-  // Recalculate when shipping, coupon, or reward points change
+  // Recalculate when dependencies change
   useEffect(() => {
     updateOrderSummary();
   }, [
@@ -279,7 +338,7 @@ const CheckoutPage = () => {
     );
   }
 
-  // FIXED ADDRESS SELECTION - Properly update state
+  // Address and shipping handlers
   const handleSelectAddress = (address) => {
     console.log("Address selected:", address);
     setCheckoutData((prev) => ({
@@ -316,18 +375,9 @@ const CheckoutPage = () => {
     }
   };
 
-  // Shipping handlers
   const handleSelectShipping = (shippingMethod) => {
     console.log("Shipping method selected:", shippingMethod);
     setCheckoutData((prev) => ({ ...prev, selectedShipping: shippingMethod }));
-  };
-
-  // UPDATE CHECKOUT ITEMS HANDLER
-  const handleUpdateCheckoutItems = (updatedItems) => {
-    setCheckoutData((prev) => ({
-      ...prev,
-      checkoutItems: updatedItems,
-    }));
   };
 
   // Coupon handlers
@@ -404,7 +454,6 @@ const CheckoutPage = () => {
         errors.items = "Không có sản phẩm để thanh toán";
       }
 
-      // Update checkout items if provided
       if (stepData.checkoutItems) {
         setCheckoutData((prev) => ({
           ...prev,
@@ -436,13 +485,13 @@ const CheckoutPage = () => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  // ENHANCED ORDER CREATION với payload đúng API spec
+  // Order creation with selective cart removal
   const handleCreateOrder = async () => {
     setLoading((prev) => ({ ...prev, order: true }));
     try {
-      console.log("Bắt đầu tạo đơn hàng...");
+      console.log("Bắt đầu tạo đơn hàng với checkout items...");
 
-      // 1. VALIDATE DỮ LIỆU BẮT BUỘC
+      // Validation
       if (!checkoutData.selectedAddress) {
         setErrors({ general: "Thiếu thông tin địa chỉ giao hàng" });
         return { success: false, message: "Thiếu thông tin địa chỉ giao hàng" };
@@ -457,8 +506,8 @@ const CheckoutPage = () => {
       }
 
       if (!checkoutData.checkoutItems?.length) {
-        setErrors({ general: "Giỏ hàng trống" });
-        return { success: false, message: "Giỏ hàng trống" };
+        setErrors({ general: "Không có sản phẩm để thanh toán" });
+        return { success: false, message: "Không có sản phẩm để thanh toán" };
       }
 
       if (!agreeTerms) {
@@ -469,137 +518,64 @@ const CheckoutPage = () => {
         };
       }
 
-      // 2. FIXED: Tạo payload đúng theo CreateOrderRequestDto (camelCase cho JavaScript)
+      // Create order payload with ONLY checkout items
       const orderData = {
-        // Items array với format đúng - lowercase cho JavaScript
-        items: checkoutData.checkoutItems.map((item) => {
-          const orderItem = {
-            productId: parseInt(item.productId || item.id),
-            quantity: parseInt(item.quantity),
-          };
-
-          // Thêm productVariantId nếu có
-          if (item.productVariantId) {
-            orderItem.productVariantId = parseInt(item.productVariantId);
-          }
-
-          // FIXED: Xử lý customOptions đúng cách
-          if (item.customOptions) {
-            if (typeof item.customOptions === "string") {
-              // Nếu đã là string, kiểm tra xem có phải JSON hợp lệ không
-              try {
-                JSON.parse(item.customOptions);
-                orderItem.customOptions = item.customOptions;
-              } catch {
-                // Nếu không phải JSON hợp lệ, stringify
-                orderItem.customOptions = JSON.stringify(item.customOptions);
-              }
-            } else if (typeof item.customOptions === "object") {
-              orderItem.customOptions = JSON.stringify(item.customOptions);
-            }
-          } else {
-            // Mặc định là empty object JSON
-            orderItem.customOptions = "{}";
-          }
-
-          return orderItem;
-        }),
-
-        // FIXED: Các field đúng theo DTO (camelCase cho JavaScript API)
+        items: checkoutData.checkoutItems.map((item) => ({
+          productId: parseInt(item.productId || item.id),
+          quantity: parseInt(item.quantity),
+          productVariantId: item.productVariantId
+            ? parseInt(item.productVariantId)
+            : undefined,
+          customOptions: item.customOptions || "{}",
+        })),
         shippingAddressId: parseInt(checkoutData.selectedAddress.id),
-        paymentMethod: "COD", // Hiện tại chỉ hỗ trợ COD
+        paymentMethod: "COD",
+        billingAddressId: parseInt(checkoutData.selectedAddress.id),
+        couponCode: checkoutData.appliedCoupon?.code || undefined,
+        orderNotes: orderNotes.trim() || undefined,
+        savePaymentInfo: false,
+        expressDelivery:
+          checkoutData.selectedShipping?.name
+            ?.toLowerCase()
+            .includes("express") || false,
+        giftWrap: false,
       };
-
-      // 3. Thêm các field optional
-      if (checkoutData.selectedAddress.id) {
-        orderData.billingAddressId = parseInt(checkoutData.selectedAddress.id);
-      }
-
-      if (checkoutData.appliedCoupon?.code) {
-        orderData.couponCode = checkoutData.appliedCoupon.code;
-      }
-
-      if (orderNotes && orderNotes.trim()) {
-        orderData.orderNotes = orderNotes.trim();
-      }
-
-      // Boolean fields
-      orderData.savePaymentInfo = false;
-      orderData.expressDelivery =
-        checkoutData.selectedShipping?.name
-          ?.toLowerCase()
-          .includes("express") ||
-        checkoutData.selectedShipping?.name?.toLowerCase().includes("nhanh") ||
-        false;
-      orderData.giftWrap = false;
 
       console.log("Final order payload:", JSON.stringify(orderData, null, 2));
 
-      // 4. Gửi request tạo đơn hàng
+      // Create order
       const result = await orderService.createOrder(orderData);
       console.log("Order creation result:", result);
 
       if (result.success) {
-        console.log("Đơn hàng được tạo thành công:", result.data);
+        console.log("✅ Đơn hàng được tạo thành công:", result.data);
 
-        // 5. Cập nhật cart sau khi tạo đơn hàng thành công
+        // Remove ONLY the checkout items from cart
         try {
-          console.log("Đang cập nhật giỏ hàng...");
+          console.log("🗑️ Đang xóa checkout items khỏi giỏ hàng...");
 
-          // Xóa hoặc giảm số lượng items trong cart dựa trên checkout items
-          for (const checkoutItem of checkoutData.checkoutItems) {
-            const cartItem = checkoutData.cart.items.find(
-              (item) =>
-                (item.productId || item.id) ===
-                (checkoutItem.productId || checkoutItem.id)
-            );
+          const removeResult = await removeSelectedItemsFromCart();
 
-            if (cartItem) {
-              // Nếu checkout quantity >= cart quantity, xóa hoàn toàn
-              if (checkoutItem.quantity >= cartItem.quantity) {
-                await cartService.removeFromCart({
-                  productId: cartItem.productId || cartItem.id,
-                });
-                console.log(
-                  `Đã xóa sản phẩm ${
-                    cartItem.productId || cartItem.id
-                  } khỏi giỏ hàng`
-                );
-              } else {
-                // Nếu checkout quantity < cart quantity, giảm số lượng
-                const newQuantity = cartItem.quantity - checkoutItem.quantity;
-                await cartService.updateCartItem({
-                  productId: cartItem.productId || cartItem.id,
-                  quantity: newQuantity,
-                });
-                console.log(
-                  `Đã cập nhật số lượng sản phẩm ${
-                    cartItem.productId || cartItem.id
-                  } còn ${newQuantity}`
-                );
-              }
-            }
+          if (removeResult.success) {
+            console.log("✅ Đã xóa checkout items khỏi giỏ hàng");
+          } else {
+            console.warn("⚠️ Không thể xóa một số items:", removeResult.error);
           }
-
-          console.log("Cart đã được cập nhật thành công");
-        } catch (clearError) {
-          console.warn(
-            "Không thể cập nhật cart sau khi tạo đơn hàng:",
-            clearError
-          );
+        } catch (cartError) {
+          console.warn("⚠️ Lỗi khi cập nhật cart:", cartError);
         }
 
-        // 6. Chuyển sang bước 3 (thành công)
+        // Clear selection in context
+        clearSelection();
+
+        // Go to success step
         setOrderResult(result.data);
         setStep(3);
         window.scrollTo({ top: 0, behavior: "smooth" });
-
-        // Clear errors
         setErrors({});
 
         return { success: true };
       } else {
-        // Xử lý lỗi từ server
         const errorMsg = result.message || "Không thể tạo đơn hàng";
         console.error("Order creation failed:", errorMsg);
         setErrors({ general: errorMsg });
@@ -608,7 +584,6 @@ const CheckoutPage = () => {
     } catch (error) {
       console.error("Create order failed:", error);
 
-      // Xử lý các loại lỗi khác nhau
       let errorMsg = "Có lỗi xảy ra khi tạo đơn hàng. Vui lòng thử lại.";
 
       if (
@@ -659,13 +634,19 @@ const CheckoutPage = () => {
             Không có sản phẩm
           </h2>
           <p className="text-gray-600 mb-6">
-            Thêm sản phẩm vào giỏ hàng để tiếp tục thanh toán
+            Chọn sản phẩm từ giỏ hàng để tiếp tục thanh toán
           </p>
           <button
-            onClick={handleBackToProducts}
-            className="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition-all"
+            onClick={() => navigate("/cart")}
+            className="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition-all mr-4"
           >
-            Mua sắm ngay
+            Quay lại giỏ hàng
+          </button>
+          <button
+            onClick={handleBackToProducts}
+            className="bg-gray-600 text-white px-6 py-3 rounded-lg hover:bg-gray-700 transition-all"
+          >
+            Tiếp tục mua sắm
           </button>
         </div>
       </div>
@@ -678,12 +659,71 @@ const CheckoutPage = () => {
       <CheckoutHeader
         step={step}
         onBackToProducts={handleBackToProducts}
-        cart={{ ...checkoutData.cart, items: checkoutData.checkoutItems }}
+        cart={{ items: checkoutData.checkoutItems }}
         orderSummary={checkoutData.orderSummary}
       />
 
       {/* Main Content */}
       <div className="container mx-auto px-4 py-8">
+        {/* Checkout Items Preview */}
+        <div className="mb-6 bg-white rounded-lg shadow p-4">
+          <h3 className="text-lg font-semibold mb-3">
+            Sản phẩm thanh toán ({checkoutData.checkoutItems.length})
+          </h3>
+
+          <div className="space-y-2">
+            {checkoutData.checkoutItems.map((item) => (
+              <div
+                key={`${item.productId}-${item.productVariantId || "default"}`}
+                className="flex items-center space-x-3 p-2 bg-gray-50 rounded"
+              >
+                <img
+                  src={
+                    item.productImage ||
+                    item.product?.mainImage ||
+                    "/images/default-product.svg"
+                  }
+                  alt={item.productName || item.product?.name}
+                  className="w-10 h-10 object-cover rounded"
+                />
+                <div className="flex-1">
+                  <div className="text-sm font-medium">
+                    {item.productName || item.product?.name}
+                  </div>
+                  {item.variantName && (
+                    <div className="text-xs text-gray-500">
+                      {item.variantName}
+                    </div>
+                  )}
+                </div>
+                <div className="text-sm">
+                  {item.quantity} x{" "}
+                  {(item.price || item.unitPrice || 0).toLocaleString()}₫
+                </div>
+                <button
+                  onClick={() =>
+                    handleRemoveFromCheckout(
+                      item.productId,
+                      item.productVariantId
+                    )
+                  }
+                  className="text-red-500 hover:text-red-700 p-1"
+                  title="Xóa khỏi checkout"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-3 pt-3 border-t">
+            <div className="flex justify-between font-semibold">
+              <span>Tổng cộng:</span>
+              <span>{checkoutData.orderSummary.total.toLocaleString()}₫</span>
+            </div>
+          </div>
+        </div>
+
         {/* Global Error Display */}
         {errors.general && (
           <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg">
@@ -695,10 +735,10 @@ const CheckoutPage = () => {
           </div>
         )}
 
-        {/* Step 1: Delivery Information */}
+        {/* Step Components */}
         {step === 1 && (
           <Step1DeliveryInfo
-            cart={{ ...checkoutData.cart, items: checkoutData.checkoutItems }}
+            cart={{ items: checkoutData.checkoutItems }}
             user={user}
             orderSummary={checkoutData.orderSummary}
             onOrderSummaryUpdate={(summary) =>
@@ -706,17 +746,14 @@ const CheckoutPage = () => {
             }
             onNextStep={handleNextStep}
             onUpdateCheckoutItems={handleUpdateCheckoutItems}
-            // Address management
             addresses={checkoutData.addresses}
             selectedAddress={checkoutData.selectedAddress}
             onSelectAddress={handleSelectAddress}
             onAddAddress={handleAddAddress}
-            // Shipping
             selectedShipping={checkoutData.selectedShipping}
             shippingMethods={checkoutData.shippingMethods}
             onSelectShipping={handleSelectShipping}
             onLoadShippingMethods={loadShippingMethods}
-            // Coupon & Rewards
             couponCode={couponCode}
             setCouponCode={setCouponCode}
             appliedCoupon={checkoutData.appliedCoupon}
@@ -726,13 +763,11 @@ const CheckoutPage = () => {
             setUseRewardPoints={handleRewardPointsChange}
             rewardPointsAmount={rewardPointsAmount}
             setRewardPointsAmount={handleRewardPointsAmountChange}
-            // States
             errors={errors}
             loading={loading}
           />
         )}
 
-        {/* Step 2: Order Confirmation */}
         {step === 2 && (
           <Step2OrderConfirmation
             selectedAddress={checkoutData.selectedAddress}
@@ -742,7 +777,7 @@ const CheckoutPage = () => {
             setOrderNotes={setOrderNotes}
             agreeTerms={agreeTerms}
             setAgreeTerms={setAgreeTerms}
-            cart={{ ...checkoutData.cart, items: checkoutData.checkoutItems }}
+            cart={{ items: checkoutData.checkoutItems }}
             orderSummary={checkoutData.orderSummary}
             useRewardPoints={useRewardPoints}
             rewardPointsAmount={rewardPointsAmount}
@@ -753,7 +788,6 @@ const CheckoutPage = () => {
           />
         )}
 
-        {/* Step 3: Order Success */}
         {step === 3 && orderResult && (
           <Step3OrderSuccess
             orderResult={orderResult}
@@ -795,7 +829,7 @@ const CheckoutPage = () => {
               disabled={loading.order || !agreeTerms}
               className="flex-1 px-4 py-3 bg-green-600 text-white rounded-lg font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {loading.order ? "Đang xử lý..." : `Đặt hàng`}
+              {loading.order ? "Đang xử lý..." : "Đặt hàng"}
             </button>
           </div>
         </div>
@@ -803,25 +837,6 @@ const CheckoutPage = () => {
 
       {/* Mobile Bottom Padding */}
       {(step === 1 || step === 2) && <div className="lg:hidden h-20"></div>}
-
-      {/* Error Toast */}
-      {errors.general && (
-        <div className="fixed top-4 right-4 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg shadow-lg z-50 max-w-md">
-          <div className="flex items-start">
-            <AlertCircle className="w-5 h-5 mr-2 flex-shrink-0 mt-0.5" />
-            <div className="flex-1">
-              <div className="font-medium">Có lỗi xảy ra</div>
-              <div className="text-sm">{errors.general}</div>
-            </div>
-            <button
-              onClick={() => setErrors({ ...errors, general: null })}
-              className="ml-4 text-red-500 hover:text-red-700 flex-shrink-0"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* Loading Overlay */}
       {loading.order && (

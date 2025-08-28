@@ -1,5 +1,4 @@
-import React, { useState, useEffect } from "react";
-import "./cart-styles.css";
+import React, { useState, useContext } from "react";
 import {
   X,
   Plus,
@@ -13,34 +12,54 @@ import {
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { formatPrice } from "../../utils/dataTransform";
-import { useCartManagement } from "../../hooks/useCartManagement";
 import { useAuth } from "../../hooks/useAuth";
-import CartSummary from "./CartSummary";
-import QuantitySelector from "./QuantitySelector";
+import CartContext from "../../contexts/CartContext";
 
-const ShoppingCart = ({ isOpen, onClose, className = "" }) => {
+const ShoppingCart = ({ isOpen, onClose }) => {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { cart, loading, error, actions, analytics, performance } =
-    useCartManagement();
+
+  // Get selection methods from CartContext
+  const cartContext = useContext(CartContext);
+
+  // Check if context is available
+  if (!cartContext) {
+    console.error("CartContext not found!");
+    return null;
+  }
+
+  const {
+    cartItems = [],
+    cartItemCount = 0,
+    cartTotal = 0,
+    loading = false,
+    error = null,
+    selectedItems = [],
+    selectAllChecked = false,
+    selectedTotal = 0,
+    selectItem,
+    selectAllItems,
+    isItemSelected,
+    getSelectedItems,
+    removeFromCart,
+    updateQuantity,
+    clearCart,
+  } = cartContext;
+
   const [notifications, setNotifications] = useState([]);
   const [pendingRemoval, setPendingRemoval] = useState(null);
-
-  // ✅ NEW: Enhanced state management
   const [animatingItems, setAnimatingItems] = useState(new Set());
   const [optimisticUpdates, setOptimisticUpdates] = useState(new Map());
-  const [showRecommendations, setShowRecommendations] = useState(false);
-
-  // 🔧 FIX: Notification collapse state
   const [isNotificationsExpanded, setIsNotificationsExpanded] = useState(false);
-  const [notificationHeight, setNotificationHeight] = useState("auto");
 
-  // Debug log cart items (console only)
-  console.log("🛒 ShoppingCart component cart:", cart);
-  console.log("🛒 Cart performance:", performance);
-  console.log("🛒 Cart validation:", analytics.validation);
+  console.log("🛒 ShoppingCart rendered with:", {
+    cartItems: cartItems?.length || 0,
+    selectedItems: selectedItems?.length || 0,
+    loading,
+    error,
+  });
 
-  // ✅ NEW: Enhanced notification system with auto-collapse
+  // Enhanced notification system
   const addNotification = (type, message, options = {}) => {
     const notification = {
       id: Date.now() + Math.random(),
@@ -53,18 +72,15 @@ const ShoppingCart = ({ isOpen, onClose, className = "" }) => {
     setNotifications((prev) => {
       const newNotifications = [...prev, notification];
 
-      // 🔧 FIX: Auto-expand if first notification, but limit to 2 visible
       if (prev.length === 0) {
         setIsNotificationsExpanded(true);
       } else if (newNotifications.length > 2 && !isNotificationsExpanded) {
-        // Keep collapsed if we have many notifications
         setIsNotificationsExpanded(false);
       }
 
       return newNotifications;
     });
 
-    // Auto-remove logic
     if (type !== "confirm" && !options.persistent) {
       setTimeout(() => {
         setNotifications((prev) =>
@@ -76,57 +92,62 @@ const ShoppingCart = ({ isOpen, onClose, className = "" }) => {
     return notification.id;
   };
 
-  // 🔧 FIX: Calculate notification display count
   const getDisplayedNotifications = () => {
     if (isNotificationsExpanded) {
       return notifications;
     }
-    // Show max 2 notifications when collapsed
     return notifications.slice(-2);
   };
 
-  // ✅ NEW: Watch for cart validation issues
-  useEffect(() => {
-    if (
-      analytics.validation &&
-      !analytics.validation.isValid &&
-      cart.hasItems
-    ) {
-      const { issues } = analytics.validation;
+  // Handle item selection
+  const handleItemSelect = (productId, productVariantId, selected) => {
+    if (selectItem) {
+      selectItem(productId, productVariantId, selected);
+    }
+  };
 
-      issues.forEach((issue) => {
-        if (issue.type === "stock_exceeded") {
-          addNotification(
-            "warning",
-            `${issue.productName}: Chỉ còn ${issue.available} sản phẩm`,
-            { persistent: true }
-          );
-        }
+  // Handle select all
+  const handleSelectAll = (selected) => {
+    if (selectAllItems) {
+      selectAllItems(selected);
+    }
+  };
+
+  // Handle checkout
+  const handleCheckout = () => {
+    if (!cartItems || cartItems.length === 0) {
+      addNotification("warning", "Giỏ hàng trống");
+      return;
+    }
+
+    if (!selectedItems || selectedItems.length === 0) {
+      addNotification(
+        "warning",
+        "Vui lòng chọn ít nhất một sản phẩm để thanh toán"
+      );
+      return;
+    }
+
+    if (!user) {
+      navigate("/auth?redirect=checkout");
+    } else {
+      navigate("/checkout", {
+        state: {
+          checkoutItems: getSelectedItems ? getSelectedItems() : selectedItems,
+          source: "cart_selection",
+        },
       });
     }
-  }, [analytics.validation, cart.hasItems]);
 
-  // ✅ NEW: Show recommendations periodically
-  useEffect(() => {
-    if (cart.hasItems && analytics.recommendations.length > 0) {
-      const timer = setTimeout(() => {
-        setShowRecommendations(true);
-        // Auto-hide after 10 seconds
-        setTimeout(() => setShowRecommendations(false), 10000);
-      }, 5000); // Show after 5 seconds
+    if (onClose) onClose();
+  };
 
-      return () => clearTimeout(timer);
-    }
-  }, [cart.hasItems, analytics.recommendations.length]);
-
+  // Handle remove item with confirmation notification
   const handleRemoveItem = async (item) => {
     const productName =
       item.productName || item.product?.name || "sản phẩm này";
 
-    // Set pending removal for confirmation notification
     setPendingRemoval(item);
-
-    // Add confirmation notification
     addNotification(
       "confirm",
       `Bạn có chắc muốn xóa "${productName}" khỏi giỏ hàng?`
@@ -135,19 +156,16 @@ const ShoppingCart = ({ isOpen, onClose, className = "" }) => {
 
   const confirmRemoveItem = async (item) => {
     try {
-      // Clear confirmation notification first
       setNotifications((prev) => prev.filter((n) => n.type !== "confirm"));
       setPendingRemoval(null);
 
-      const result = await actions.removeItem(item.productId, true);
-
-      if (result.success) {
-        addNotification(
-          "success",
-          result.message || "Đã xóa sản phẩm khỏi giỏ hàng"
-        );
-      } else {
-        addNotification("error", result.message || "Không thể xóa sản phẩm");
+      if (removeFromCart) {
+        const result = await removeFromCart(item.productId);
+        if (result && result.success) {
+          addNotification("success", "Đã xóa sản phẩm khỏi giỏ hàng");
+        } else {
+          addNotification("error", "Không thể xóa sản phẩm");
+        }
       }
     } catch (error) {
       console.error("Error removing item:", error);
@@ -157,11 +175,10 @@ const ShoppingCart = ({ isOpen, onClose, className = "" }) => {
 
   const cancelRemoval = () => {
     setPendingRemoval(null);
-    // Remove any confirmation notifications
     setNotifications((prev) => prev.filter((n) => n.type !== "confirm"));
   };
 
-  // ✅ NEW: Enhanced handleQuantityUpdate with animations
+  // Enhanced quantity update with animations
   const handleQuantityUpdate = async (
     productId,
     newQuantity,
@@ -170,10 +187,10 @@ const ShoppingCart = ({ isOpen, onClose, className = "" }) => {
     if (newQuantity < 1 || newQuantity === currentQuantity) return;
 
     try {
-      // ✅ NEW: Animation state
+      // Animation state
       setAnimatingItems((prev) => new Set(prev).add(productId));
 
-      // ✅ NEW: Optimistic update for instant UI feedback
+      // Optimistic update for instant UI feedback
       setOptimisticUpdates((prev) =>
         new Map(prev).set(productId, {
           quantity: newQuantity,
@@ -182,20 +199,22 @@ const ShoppingCart = ({ isOpen, onClose, className = "" }) => {
         })
       );
 
-      const result = await actions.updateItem(productId, newQuantity);
+      if (updateQuantity) {
+        const result = await updateQuantity(productId, newQuantity);
 
-      if (!result.success) {
-        // Rollback optimistic update
-        setOptimisticUpdates((prev) => {
-          const newMap = new Map(prev);
-          newMap.delete(productId);
-          return newMap;
-        });
+        if (!result.success) {
+          // Rollback optimistic update
+          setOptimisticUpdates((prev) => {
+            const newMap = new Map(prev);
+            newMap.delete(productId);
+            return newMap;
+          });
 
-        addNotification(
-          "error",
-          result.message || "Không thể cập nhật số lượng"
-        );
+          addNotification(
+            "error",
+            result.message || "Không thể cập nhật số lượng"
+          );
+        }
       }
     } catch (error) {
       console.error("Error updating quantity:", error);
@@ -208,7 +227,7 @@ const ShoppingCart = ({ isOpen, onClose, className = "" }) => {
         return newMap;
       });
     } finally {
-      // ✅ NEW: Remove animation state
+      // Remove animation state
       setTimeout(() => {
         setAnimatingItems((prev) => {
           const newSet = new Set(prev);
@@ -226,73 +245,29 @@ const ShoppingCart = ({ isOpen, onClose, className = "" }) => {
     }
   };
 
+  // Handle clear cart
   const handleClearCart = async () => {
-    try {
-      const result = await actions.clearAll(false);
-
-      if (result.requiresConfirmation) {
-        const confirmed = window.confirm(result.message);
-        if (confirmed) {
-          const finalResult = await actions.clearAll(true);
-          if (finalResult.success) {
-            addNotification("success", finalResult.message);
-          }
+    const confirmed = window.confirm("Bạn có chắc muốn xóa toàn bộ giỏ hàng?");
+    if (confirmed && clearCart) {
+      try {
+        const result = await clearCart();
+        if (result.success) {
+          addNotification("success", "Đã xóa toàn bộ giỏ hàng");
         }
-      } else if (result.success) {
-        addNotification("success", result.message);
+      } catch (error) {
+        addNotification("error", "Không thể xóa giỏ hàng");
       }
-    } catch (error) {
-      console.error("Error clearing cart:", error);
-      addNotification("error", "Không thể xóa giỏ hàng");
     }
-  };
-
-  const handleCheckout = () => {
-    if (cart.isEmpty) {
-      addNotification("warning", "Giỏ hàng trống");
-      return;
-    }
-
-    // ✅ NEW: Validate cart before checkout
-    if (!analytics.validation.isValid) {
-      addNotification("error", "Vui lòng kiểm tra lại sản phẩm trong giỏ hàng");
-      return;
-    }
-
-    if (cart.isGuestCart && !user) {
-      // Redirect to login with cart preservation
-      navigate("/auth?redirect=checkout");
-    } else {
-      navigate("/checkout");
-    }
-
-    onClose && onClose();
   };
 
   const handleContinueShopping = () => {
     navigate("/products");
-    onClose && onClose();
-  };
-
-  // ✅ NEW: Emergency recovery
-  const handleEmergencyRecover = async () => {
-    addNotification("info", "Đang khôi phục giỏ hàng...");
-    const result = await actions.emergencyRecover();
-
-    if (result.success) {
-      addNotification(
-        "success",
-        `Đã khôi phục giỏ hàng từ ${
-          result.method === "backup" ? "bản sao cục bộ" : "máy chủ"
-        }`
-      );
-    } else {
-      addNotification("error", "Không thể khôi phục giỏ hàng");
-    }
+    if (onClose) onClose();
   };
 
   if (!isOpen) return null;
 
+  const hasItems = cartItems && cartItems.length > 0;
   const displayedNotifications = getDisplayedNotifications();
   const hasHiddenNotifications =
     notifications.length > displayedNotifications.length;
@@ -311,68 +286,62 @@ const ShoppingCart = ({ isOpen, onClose, className = "" }) => {
           isOpen ? "translate-x-0" : "translate-x-full"
         }`}
       >
-        {/* Enhanced Header */}
+        {/* Enhanced Header with Selection Info */}
         <div className="flex items-center justify-between p-4 border-b border-gray-200 bg-gray-50 flex-shrink-0">
           <h2 className="text-lg font-semibold text-gray-800 flex items-center">
             <ShoppingBag className="w-5 h-5 mr-2" />
             Giỏ hàng
-            {cart.hasItems && (
+            {hasItems && (
               <span className="ml-2 bg-red-500 text-white text-xs px-2 py-1 rounded-full">
-                {cart.itemCount}
+                {cartItemCount}
               </span>
             )}
-            {/* Performance indicator */}
-            {performance.pendingUpdates > 0 && (
+            {selectedItems && selectedItems.length > 0 && (
+              <span className="ml-2 bg-green-500 text-white text-xs px-2 py-1 rounded-full">
+                {selectedItems.length} đã chọn
+              </span>
+            )}
+            {loading && (
               <RefreshCw className="w-4 h-4 ml-2 animate-spin text-blue-500" />
             )}
           </h2>
-          <div className="flex items-center space-x-2">
-            {/* Emergency recovery button */}
-            {error && (
-              <button
-                onClick={handleEmergencyRecover}
-                className="p-1 hover:bg-red-100 rounded-full transition-colors"
-                title="Khôi phục giỏ hàng"
-              >
-                <RefreshCw className="w-4 h-4 text-red-500" />
-              </button>
-            )}
-            <button
-              onClick={onClose}
-              className="p-1 hover:bg-gray-200 rounded-full transition-colors"
-              aria-label="Đóng giỏ hàng"
-            >
-              <X className="w-5 h-5 text-gray-600" />
-            </button>
-          </div>
+          <button
+            onClick={onClose}
+            className="p-1 hover:bg-gray-200 rounded-full transition-colors"
+            aria-label="Đóng giỏ hàng"
+          >
+            <X className="w-5 h-5 text-gray-600" />
+          </button>
         </div>
 
-        {/* 🔧 FIX: Optimized Recommendations Banner */}
-        {showRecommendations && analytics.recommendations.length > 0 && (
-          <div className="bg-blue-50 border-b border-blue-200 p-2 flex-shrink-0">
-            <div className="flex items-center justify-between">
-              <div className="flex-1">
-                <h4 className="text-xs font-medium text-blue-800 mb-1">
-                  💡 Gợi ý cho bạn
-                </h4>
-                <p className="text-xs text-blue-600">
-                  {analytics.recommendations[0].message}
-                </p>
+        {/* Select All Section */}
+        {!loading && hasItems && (
+          <div className="px-4 py-3 border-b border-gray-100 bg-gray-50 flex-shrink-0">
+            <label className="flex items-center space-x-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={selectAllChecked && cartItems.length > 0}
+                onChange={(e) => handleSelectAll(e.target.checked)}
+                disabled={cartItems.length === 0}
+                className="w-4 h-4 text-red-600 bg-gray-100 border-gray-300 rounded focus:ring-red-500 focus:ring-2"
+              />
+              <span className="text-sm font-medium text-gray-700">
+                Chọn tất cả ({cartItemCount} sản phẩm)
+              </span>
+            </label>
+
+            {selectedItems && selectedItems.length > 0 && (
+              <div className="mt-2 text-xs text-green-600">
+                ✓ Đã chọn {selectedItems.length} sản phẩm -{" "}
+                {formatPrice(selectedTotal)}
               </div>
-              <button
-                onClick={() => setShowRecommendations(false)}
-                className="text-blue-400 hover:text-blue-600 p-1"
-              >
-                <X className="w-3 h-3" />
-              </button>
-            </div>
+            )}
           </div>
         )}
 
-        {/* 🔧 FIX: Optimized Notifications with Collapsible Design */}
+        {/* Enhanced Notifications with Collapsible Design */}
         {notifications.length > 0 && (
           <div className="border-b border-gray-100 flex-shrink-0">
-            {/* 🔧 FIX: Notification Header with Collapse Button */}
             {notifications.length > 2 && (
               <div className="px-4 py-2 bg-gray-50 border-b border-gray-100">
                 <button
@@ -396,7 +365,6 @@ const ShoppingCart = ({ isOpen, onClose, className = "" }) => {
               </div>
             )}
 
-            {/* 🔧 FIX: Constrained Notification List */}
             <div
               className={`
                 overflow-y-auto transition-all duration-200 ease-in-out
@@ -456,7 +424,7 @@ const ShoppingCart = ({ isOpen, onClose, className = "" }) => {
           </div>
         )}
 
-        {/*Main Content with Proper Flex Layout */}
+        {/* Main Content */}
         <div className="flex flex-col h-full overflow-hidden">
           {/* Loading State */}
           {loading && (
@@ -464,44 +432,30 @@ const ShoppingCart = ({ isOpen, onClose, className = "" }) => {
               <div className="text-center">
                 <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-red-500 mx-auto mb-3"></div>
                 <p className="text-gray-600">Đang cập nhật giỏ hàng...</p>
-                {/* ✅ NEW: Performance info */}
-                {performance.pendingUpdates > 0 && (
-                  <p className="text-xs text-gray-500 mt-1">
-                    {performance.pendingUpdates} cập nhật đang chờ xử lý
-                  </p>
-                )}
               </div>
             </div>
           )}
 
           {/* Error State */}
-          {error && (
+          {error && !loading && (
             <div className="flex-1 flex items-center justify-center p-4 min-h-0">
               <div className="text-center">
                 <AlertTriangle className="w-8 h-8 text-red-500 mx-auto mb-3" />
                 <p className="text-red-600 mb-3 text-sm">
                   Có lỗi xảy ra: {error}
                 </p>
-                <div className="space-y-2">
-                  <button
-                    onClick={() => window.location.reload()}
-                    className="block w-full px-3 py-2 bg-red-500 text-white rounded text-sm hover:bg-red-600 transition-colors"
-                  >
-                    Tải lại trang
-                  </button>
-                  <button
-                    onClick={handleEmergencyRecover}
-                    className="block w-full px-3 py-2 bg-gray-500 text-white rounded text-sm hover:bg-gray-600 transition-colors"
-                  >
-                    Khôi phục giỏ hàng
-                  </button>
-                </div>
+                <button
+                  onClick={() => window.location.reload()}
+                  className="block w-full px-3 py-2 bg-red-500 text-white rounded text-sm hover:bg-red-600 transition-colors"
+                >
+                  Tải lại trang
+                </button>
               </div>
             </div>
           )}
 
           {/* Empty Cart */}
-          {!loading && cart.isEmpty && (
+          {!loading && !hasItems && !error && (
             <div className="flex-1 flex items-center justify-center p-4 min-h-0">
               <div className="text-center">
                 <div className="text-6xl mb-4 animate-bounce">🛒</div>
@@ -521,15 +475,13 @@ const ShoppingCart = ({ isOpen, onClose, className = "" }) => {
             </div>
           )}
 
-          {/* Cart Items with Proper Scrolling */}
-          {!loading && cart.hasItems && (
+          {/* Cart Items with Enhanced Effects */}
+          {!loading && hasItems && !error && (
             <>
-              {/* Items Container với flex-1 và overflow handling */}
               <div className="flex-1 min-h-0 flex flex-col">
-                {/* Items List - Scrollable */}
                 <div className="flex-1 overflow-y-auto p-4 py-2">
                   <div className="space-y-3">
-                    {cart.items.map((item) => {
+                    {cartItems.map((item) => {
                       const productName =
                         item.productName ||
                         item.product?.name ||
@@ -538,9 +490,9 @@ const ShoppingCart = ({ isOpen, onClose, className = "" }) => {
                         item.productImage ||
                         item.product?.mainImage ||
                         "/images/default-product.svg";
-                      const unitPrice = item.unitPrice || 0;
+                      const unitPrice = item.unitPrice || item.price || 0;
 
-                      // ✅ NEW: Check for optimistic updates
+                      // Check for optimistic updates
                       const optimisticUpdate = optimisticUpdates.get(
                         item.productId
                       );
@@ -550,12 +502,12 @@ const ShoppingCart = ({ isOpen, onClose, className = "" }) => {
                         ? unitPrice * optimisticUpdate.quantity
                         : item.totalPrice || unitPrice * item.quantity;
 
-                      // ✅ NEW: Animation and state classes
+                      // Animation and state classes
                       const isAnimating = animatingItems.has(item.productId);
                       const isOptimistic = optimisticUpdate !== undefined;
-                      const hasStockIssue =
-                        item.product?.stock !== undefined &&
-                        displayQuantity > item.product.stock;
+                      const itemIsSelected = isItemSelected
+                        ? isItemSelected(item.productId, item.productVariantId)
+                        : false;
 
                       return (
                         <div
@@ -565,17 +517,30 @@ const ShoppingCart = ({ isOpen, onClose, className = "" }) => {
                             ${
                               isAnimating
                                 ? "scale-95 bg-blue-50 ring-1 ring-blue-200"
-                                : "scale-100 bg-gray-50"
+                                : itemIsSelected
+                                ? "bg-green-50 ring-1 ring-green-200"
+                                : "bg-gray-50"
                             }
                             ${isOptimistic ? "ring-1 ring-blue-200" : ""}
-                            ${
-                              hasStockIssue
-                                ? "ring-1 ring-red-200 bg-red-50"
-                                : ""
-                            }
                           `}
                         >
-                          {/* 🔧 FIX: Smaller Product Image */}
+                          {/* Selection Checkbox */}
+                          <div className="flex-shrink-0">
+                            <input
+                              type="checkbox"
+                              checked={itemIsSelected}
+                              onChange={(e) =>
+                                handleItemSelect(
+                                  item.productId,
+                                  item.productVariantId,
+                                  e.target.checked
+                                )
+                              }
+                              className="w-4 h-4 text-red-600 bg-gray-100 border-gray-300 rounded focus:ring-red-500 focus:ring-2"
+                            />
+                          </div>
+
+                          {/* Product Image with Loading Overlay */}
                           <div className="flex-shrink-0 relative">
                             <img
                               src={productImage}
@@ -592,15 +557,9 @@ const ShoppingCart = ({ isOpen, onClose, className = "" }) => {
                                 <RefreshCw className="w-3 h-3 animate-spin text-blue-500" />
                               </div>
                             )}
-                            {/* Stock warning indicator */}
-                            {hasStockIssue && (
-                              <div className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full flex items-center justify-center">
-                                <AlertTriangle className="w-2 h-2 text-white" />
-                              </div>
-                            )}
                           </div>
 
-                          {/* 🔧 FIX: Compact Product Details */}
+                          {/* Product Details */}
                           <div className="flex-1 min-w-0">
                             <h4 className="text-sm font-medium text-gray-900 truncate hover:text-red-600 transition-colors">
                               {productName}
@@ -609,24 +568,7 @@ const ShoppingCart = ({ isOpen, onClose, className = "" }) => {
                               {formatPrice(unitPrice)}
                             </p>
 
-                            {/* 🔧 FIX: Compact metadata */}
-                            <div className="flex items-center space-x-1 mt-1">
-                              {item.product?.stock !== undefined && (
-                                <span
-                                  className={`text-xs px-1 py-0.5 rounded ${
-                                    item.product.stock <= 5
-                                      ? "text-red-600 bg-red-50"
-                                      : item.product.stock <= 10
-                                      ? "text-orange-600 bg-orange-50"
-                                      : "text-green-600 bg-green-50"
-                                  }`}
-                                >
-                                  Còn {item.product.stock}
-                                </span>
-                              )}
-                            </div>
-
-                            {/* 🔧 FIX: Compact Quantity Controls */}
+                            {/* Enhanced Quantity Controls */}
                             <div className="flex items-center mt-2 space-x-1">
                               <button
                                 onClick={() =>
@@ -646,7 +588,6 @@ const ShoppingCart = ({ isOpen, onClose, className = "" }) => {
                                 <Minus className="w-3 h-3" />
                               </button>
 
-                              {/* 🔧 FIX: Compact quantity display */}
                               <div className="flex flex-col items-center">
                                 <span
                                   className={`
@@ -657,7 +598,6 @@ const ShoppingCart = ({ isOpen, onClose, className = "" }) => {
                                       ? "text-blue-600 scale-110"
                                       : "text-gray-900"
                                   }
-                                  ${hasStockIssue ? "text-red-600" : ""}
                                 `}
                                 >
                                   {displayQuantity}
@@ -677,11 +617,7 @@ const ShoppingCart = ({ isOpen, onClose, className = "" }) => {
                                     item.quantity
                                   )
                                 }
-                                disabled={
-                                  isAnimating ||
-                                  (item.product?.stock &&
-                                    displayQuantity >= item.product.stock)
-                                }
+                                disabled={isAnimating}
                                 className={`
                                   w-6 h-6 flex items-center justify-center bg-gray-200 rounded-full 
                                   hover:bg-gray-300 disabled:opacity-50 transition-all duration-200
@@ -702,7 +638,7 @@ const ShoppingCart = ({ isOpen, onClose, className = "" }) => {
                             </div>
                           </div>
 
-                          {/* 🔧 FIX: Compact Price Display */}
+                          {/* Enhanced Price Display */}
                           <div className="text-right">
                             <p
                               className={`
@@ -717,11 +653,16 @@ const ShoppingCart = ({ isOpen, onClose, className = "" }) => {
                               {formatPrice(totalPrice)}
                             </p>
 
-                            {/* Unit price */}
                             {displayQuantity > 1 && (
                               <p className="text-xs text-gray-500">
                                 {formatPrice(unitPrice)}/cái
                               </p>
+                            )}
+
+                            {itemIsSelected && (
+                              <div className="text-xs text-green-600 font-medium mt-1">
+                                ✓ Đã chọn
+                              </div>
                             )}
                           </div>
                         </div>
@@ -730,89 +671,52 @@ const ShoppingCart = ({ isOpen, onClose, className = "" }) => {
                   </div>
                 </div>
 
-                {/* 🔧 FIX: Fixed Footer - Always Visible */}
+                {/* Footer */}
                 <div className="border-t border-gray-200 bg-white flex-shrink-0">
-                  {/* 🔧 FIX: Compact Cart Statistics */}
-                  {analytics.stats.uniqueItems > 3 && (
-                    <div className="bg-blue-50 mx-4 mt-3 rounded-lg p-2">
-                      <div className="grid grid-cols-2 gap-2 text-xs text-blue-600">
-                        <div>SP: {analytics.stats.uniqueItems}</div>
-                        <div>
-                          TB: {formatPrice(analytics.stats.averageItemPrice)}
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* 🔧 FIX: Compact Price Summary */}
                   <div className="p-4 space-y-3">
                     <div className="space-y-1">
                       <div className="flex justify-between text-sm">
-                        <span>Tạm tính:</span>
-                        <span>
-                          {formatPrice(
-                            cart.total ||
-                              cart.items.reduce(
-                                (total, item) =>
-                                  total +
-                                  (item.totalPrice ||
-                                    item.unitPrice * item.quantity),
-                                0
-                              )
-                          )}
-                        </span>
+                        <span>Tổng giỏ hàng:</span>
+                        <span>{formatPrice(cartTotal)}</span>
                       </div>
 
-                      {/* Estimated shipping */}
-                      {analytics.stats.estimatedShipping > 0 && (
-                        <div className="flex justify-between text-sm text-gray-600">
-                          <span>Phí VC:</span>
-                          <span>
-                            {formatPrice(analytics.stats.estimatedShipping)}
+                      {selectedItems && selectedItems.length > 0 && (
+                        <div className="flex justify-between text-sm border-t pt-1">
+                          <span className="text-green-600">
+                            Đã chọn ({selectedItems.length} SP):
+                          </span>
+                          <span className="text-green-600 font-semibold">
+                            {formatPrice(selectedTotal)}
                           </span>
                         </div>
                       )}
 
                       <div className="flex justify-between text-lg font-semibold border-t pt-2">
-                        <span>Tổng:</span>
+                        <span>Thanh toán:</span>
                         <span className="text-red-600">
-                          {formatPrice(
-                            (cart.totalAmount || cart.total) +
-                              (analytics.stats.estimatedShipping || 0)
-                          )}
+                          {selectedItems && selectedItems.length > 0
+                            ? formatPrice(selectedTotal)
+                            : formatPrice(cartTotal)}
                         </span>
                       </div>
                     </div>
 
-                    {/* 🔧 FIX: Compact Validation warnings */}
-                    {!analytics.validation.isValid && (
-                      <div className="bg-red-50 border border-red-200 rounded-lg p-2">
-                        <div className="flex items-center space-x-1">
-                          <AlertTriangle className="w-3 h-3 text-red-500" />
-                          <span className="text-xs text-red-800 font-medium">
-                            Có vấn đề với giỏ hàng
-                          </span>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* 🔧 FIX: Compact Action Buttons */}
                     <div className="space-y-2">
                       <button
                         onClick={handleCheckout}
                         className={`
                           w-full py-3 px-4 rounded-lg font-medium transition-all duration-200
                           ${
-                            analytics.validation.isValid
+                            selectedItems && selectedItems.length > 0
                               ? "bg-red-500 text-white hover:bg-red-600 hover:scale-105"
                               : "bg-gray-300 text-gray-500 cursor-not-allowed"
                           }
                         `}
-                        disabled={cart.isEmpty || !analytics.validation.isValid}
+                        disabled={!selectedItems || selectedItems.length === 0}
                       >
-                        {analytics.validation.isValid
-                          ? "Thanh toán"
-                          : "Kiểm tra giỏ hàng"}
+                        {selectedItems && selectedItems.length > 0
+                          ? `Thanh toán (${selectedItems.length} SP)`
+                          : "Chọn sản phẩm để thanh toán"}
                       </button>
 
                       <div className="flex space-x-2">
@@ -826,27 +730,12 @@ const ShoppingCart = ({ isOpen, onClose, className = "" }) => {
                         <button
                           onClick={handleClearCart}
                           className="flex-1 bg-gray-200 text-gray-800 py-2 px-3 rounded-lg hover:bg-gray-300 transition-colors text-sm"
-                          disabled={cart.isEmpty}
+                          disabled={!hasItems}
                         >
                           Xóa toàn bộ
                         </button>
                       </div>
                     </div>
-
-                    {/* 🔧 FIX: Compact Guest cart notice */}
-                    {cart.isGuestCart && !user && (
-                      <div className="bg-gradient-to-r from-blue-50 to-purple-50 border border-blue-200 rounded-lg p-2">
-                        <p className="text-sm text-blue-800 font-medium mb-1">
-                          💡 Đăng nhập để lưu giỏ hàng!
-                        </p>
-                        <button
-                          onClick={() => navigate("/auth")}
-                          className="w-full text-sm bg-blue-500 text-white px-3 py-2 rounded hover:bg-blue-600 transition-colors"
-                        >
-                          Đăng nhập ngay
-                        </button>
-                      </div>
-                    )}
                   </div>
                 </div>
               </div>
