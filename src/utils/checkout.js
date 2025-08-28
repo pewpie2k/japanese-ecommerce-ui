@@ -167,12 +167,6 @@ export const handleApiError = (error, fallbackMessage = "Có lỗi xảy ra") =>
   return fallbackMessage;
 };
 
-export const generateOrderNumber = () => {
-  const timestamp = Date.now().toString();
-  const random = Math.random().toString(36).substring(2, 8).toUpperCase();
-  return `DH${timestamp.slice(-6)}${random}`;
-};
-
 export const formatPhoneNumber = (phone) => {
   // Remove all non-numeric characters
   const cleaned = phone.replace(/\D/g, "");
@@ -250,7 +244,6 @@ export default {
   formatOrderForApi,
   getFieldErrorMessage,
   handleApiError,
-  generateOrderNumber,
   formatPhoneNumber,
   validateCouponCode,
   calculateRewardPointsValue,

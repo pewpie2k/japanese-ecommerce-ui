@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { formatPrice } from "../../utils/dataTransform";
-import { useAuth } from "../../hooks/useAuth";
+import { useAuth } from "../../contexts/AuthContext";
 import CartContext from "../../contexts/CartContext";
 
 const ShoppingCart = ({ isOpen, onClose }) => {
@@ -115,6 +115,13 @@ const ShoppingCart = ({ isOpen, onClose }) => {
 
   // Handle checkout
   const handleCheckout = () => {
+    console.log("[LOG] handleCheckout:", {
+      cartItems,
+      selectedItems,
+      user,
+      checkoutItems: getSelectedItems ? getSelectedItems() : selectedItems,
+    });
+
     if (!cartItems || cartItems.length === 0) {
       addNotification("warning", "Giỏ hàng trống");
       return;
@@ -129,8 +136,13 @@ const ShoppingCart = ({ isOpen, onClose }) => {
     }
 
     if (!user) {
+      console.log("[LOG] Chưa đăng nhập, chuyển hướng /auth?redirect=checkout");
       navigate("/auth?redirect=checkout");
     } else {
+      console.log("[LOG] Đã đăng nhập, chuyển hướng /checkout với state:", {
+        checkoutItems: getSelectedItems ? getSelectedItems() : selectedItems,
+        source: "cart_selection",
+      });
       navigate("/checkout", {
         state: {
           checkoutItems: getSelectedItems ? getSelectedItems() : selectedItems,
