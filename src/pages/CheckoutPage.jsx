@@ -20,8 +20,8 @@ const CheckoutPage = () => {
   const location = useLocation();
   const { user } = useAuth();
 
-  // Get cart methods from context
-  const { removeSelectedItemsFromCart, clearSelection } =
+  // FIXED: Sử dụng method mới để xóa chỉ checkout items
+  const { removeSpecificItemsFromCart, clearSelection, loadCart } =
     useContext(CartContext);
 
   // Main states
@@ -485,7 +485,7 @@ const CheckoutPage = () => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  // Order creation with selective cart removal
+  // FIXED: Order creation với selective cart removal
   const handleCreateOrder = async () => {
     setLoading((prev) => ({ ...prev, order: true }));
     try {
@@ -550,23 +550,35 @@ const CheckoutPage = () => {
       if (result.success) {
         console.log("✅ Đơn hàng được tạo thành công:", result.data);
 
-        // Remove ONLY the checkout items from cart
+        // FIXED: Xóa chỉ checkout items khỏi cart, không phải toàn bộ cart
         try {
           console.log("🗑️ Đang xóa checkout items khỏi giỏ hàng...");
 
-          const removeResult = await removeSelectedItemsFromCart();
+          const removeResult = await removeSpecificItemsFromCart(
+            checkoutData.checkoutItems
+          );
 
           if (removeResult.success) {
-            console.log("✅ Đã xóa checkout items khỏi giỏ hàng");
+            console.log(
+              "✅ Đã xóa checkout items khỏi giỏ hàng:",
+              removeResult.message
+            );
           } else {
-            console.warn("⚠️ Không thể xóa một số items:", removeResult.error);
+            console.warn(
+              "⚠️ Không thể xóa một số items:",
+              removeResult.message
+            );
+            // Không fail toàn bộ checkout vì order đã tạo thành công
           }
         } catch (cartError) {
           console.warn("⚠️ Lỗi khi cập nhật cart:", cartError);
+          // Không fail toàn bộ checkout vì order đã tạo thành công
         }
 
-        // Clear selection in context
-        clearSelection();
+        // Clear selection in context (nếu có)
+        if (clearSelection) {
+          clearSelection();
+        }
 
         // Go to success step
         setOrderResult(result.data);
@@ -665,65 +677,6 @@ const CheckoutPage = () => {
 
       {/* Main Content */}
       <div className="container mx-auto px-4 py-8">
-        {/* Checkout Items Preview */}
-        <div className="mb-6 bg-white rounded-lg shadow p-4">
-          <h3 className="text-lg font-semibold mb-3">
-            Sản phẩm thanh toán ({checkoutData.checkoutItems.length})
-          </h3>
-
-          <div className="space-y-2">
-            {checkoutData.checkoutItems.map((item) => (
-              <div
-                key={`${item.productId}-${item.productVariantId || "default"}`}
-                className="flex items-center space-x-3 p-2 bg-gray-50 rounded"
-              >
-                <img
-                  src={
-                    item.productImage ||
-                    item.product?.mainImage ||
-                    "/images/default-product.svg"
-                  }
-                  alt={item.productName || item.product?.name}
-                  className="w-10 h-10 object-cover rounded"
-                />
-                <div className="flex-1">
-                  <div className="text-sm font-medium">
-                    {item.productName || item.product?.name}
-                  </div>
-                  {item.variantName && (
-                    <div className="text-xs text-gray-500">
-                      {item.variantName}
-                    </div>
-                  )}
-                </div>
-                <div className="text-sm">
-                  {item.quantity} x{" "}
-                  {(item.price || item.unitPrice || 0).toLocaleString()}₫
-                </div>
-                <button
-                  onClick={() =>
-                    handleRemoveFromCheckout(
-                      item.productId,
-                      item.productVariantId
-                    )
-                  }
-                  className="text-red-500 hover:text-red-700 p-1"
-                  title="Xóa khỏi checkout"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-3 pt-3 border-t">
-            <div className="flex justify-between font-semibold">
-              <span>Tổng cộng:</span>
-              <span>{checkoutData.orderSummary.total.toLocaleString()}₫</span>
-            </div>
-          </div>
-        </div>
-
         {/* Global Error Display */}
         {errors.general && (
           <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg">

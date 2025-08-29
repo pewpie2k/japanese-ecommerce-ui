@@ -57,9 +57,16 @@ const cartReducer = (state, action) => {
         error: null,
         lastSync: Date.now(),
         pendingUpdates: new Set(),
-        // Auto-select all items when cart loads
-        selectedItems: action.payload.items || [],
-        selectAllChecked: true,
+        // FIXED: Không auto-select tất cả items, chỉ giữ lại selection hiện tại nếu items vẫn có trong cart
+        selectedItems: state.selectedItems.filter((selectedItem) =>
+          (action.payload.items || []).some(
+            (cartItem) =>
+              cartItem.productId === selectedItem.productId &&
+              (cartItem.productVariantId || null) ===
+                (selectedItem.productVariantId || null)
+          )
+        ),
+        selectAllChecked: false,
       };
 
     // Item selection logic
@@ -167,9 +174,8 @@ const cartReducer = (state, action) => {
       return {
         ...state,
         items: [...state.items, newItem],
-        selectedItems: [...state.selectedItems, newItem],
-        selectAllChecked:
-          state.selectedItems.length + 1 === state.items.length + 1,
+        // FIXED: Không tự động add vào selectedItems
+        selectAllChecked: false,
       };
     }
 
@@ -325,8 +331,9 @@ const cartReducer = (state, action) => {
         totalAmount: action.payload.totalAmount || state.totalAmount,
         totalItems: action.payload.totalItems || state.totalItems,
         isGuestCart: false,
-        selectedItems: action.payload.items || state.items,
-        selectAllChecked: true,
+        // FIXED: Không auto-select sau merge
+        selectedItems: [],
+        selectAllChecked: false,
       };
 
     case CART_ACTIONS.SET_PENDING_UPDATES:
@@ -425,16 +432,9 @@ export const CartProvider = ({ children }) => {
             type: CART_ACTIONS.SET_CART,
             payload: {
               ...backupData,
-              selectedItems: backupData.selectedItems || backupData.items || [],
+              selectedItems: backupData.selectedItems || [],
             },
           });
-
-          if (backupData.selectedItems) {
-            dispatch({
-              type: CART_ACTIONS.SET_SELECTED_ITEMS,
-              payload: backupData.selectedItems,
-            });
-          }
 
           return true;
         }
@@ -503,7 +503,79 @@ export const CartProvider = ({ children }) => {
     return getSelectedItems().reduce((total, item) => total + item.quantity, 0);
   }, [getSelectedItems]);
 
-  // Remove only selected items from cart
+  // FIXED: Method để xóa chỉ những items cụ thể (checkout items)
+  const removeSpecificItemsFromCart = useCallback(async (itemsToRemove) => {
+    try {
+      console.log("🗑️ Removing specific items from cart:", itemsToRemove);
+
+      if (!itemsToRemove || itemsToRemove.length === 0) {
+        return { success: true, message: "No items to remove" };
+      }
+
+      const removeResults = [];
+
+      for (const item of itemsToRemove) {
+        try {
+          console.log(
+            `🗑️ Removing item ${item.productId} (qty: ${item.quantity}) from cart...`
+          );
+
+          const response = await cartService.removeFromCart({
+            productId: item.productId,
+            productVariantId: item.productVariantId,
+            quantity: item.quantity,
+          });
+
+          removeResults.push({
+            productId: item.productId,
+            success: response.success,
+            message: response.message,
+          });
+
+          if (response.success) {
+            console.log(`✅ Successfully removed item ${item.productId}`);
+          } else {
+            console.warn(
+              `⚠️ Failed to remove item ${item.productId}:`,
+              response.message
+            );
+          }
+        } catch (error) {
+          console.warn(`❌ Error removing item ${item.productId}:`, error);
+          removeResults.push({
+            productId: item.productId,
+            success: false,
+            message: error.message,
+          });
+        }
+      }
+
+      // Reload cart để cập nhật UI
+      await loadCart();
+
+      const successCount = removeResults.filter((r) => r.success).length;
+      const totalCount = removeResults.length;
+
+      console.log(
+        `✅ Cart cleanup completed: ${successCount}/${totalCount} items removed`
+      );
+
+      return {
+        success: true,
+        message: `Đã xóa ${successCount}/${totalCount} sản phẩm khỏi giỏ hàng`,
+        results: removeResults,
+      };
+    } catch (error) {
+      console.error("❌ Error removing specific items:", error);
+      return {
+        success: false,
+        error: error.message,
+        message: "Có lỗi khi cập nhật giỏ hàng",
+      };
+    }
+  }, []);
+
+  // Remove only selected items from cart (giữ nguyên method cũ cho tương thích)
   const removeSelectedItemsFromCart = useCallback(async () => {
     try {
       console.log("🗑️ Removing selected items from cart...");
@@ -513,41 +585,19 @@ export const CartProvider = ({ children }) => {
         return { success: true, message: "No items selected to remove" };
       }
 
-      for (const item of selectedItems) {
-        try {
-          const response = await cartService.removeFromCart({
-            productId: item.productId,
-            productVariantId: item.productVariantId,
-            quantity: item.quantity,
-          });
+      const result = await removeSpecificItemsFromCart(selectedItems);
 
-          if (!response.success) {
-            console.warn(
-              `Warning: Could not remove item ${item.productId}:`,
-              response.message
-            );
-          }
-        } catch (error) {
-          console.warn(
-            `Warning: Error removing item ${item.productId}:`,
-            error
-          );
-        }
+      if (result.success) {
+        clearSelection();
+        console.log("✅ Selected items removed from cart");
       }
 
-      await loadCart();
-      clearSelection();
-
-      console.log("✅ Selected items removed from cart");
-      return {
-        success: true,
-        message: "Đã xóa sản phẩm đã đặt hàng khỏi giỏ hàng",
-      };
+      return result;
     } catch (error) {
       console.error("❌ Error removing selected items:", error);
       return { success: false, error: error.message };
     }
-  }, [getSelectedItems, clearSelection]);
+  }, [getSelectedItems, clearSelection, removeSpecificItemsFromCart]);
 
   // Load cart
   const loadCart = useCallback(async () => {
@@ -930,6 +980,9 @@ export const CartProvider = ({ children }) => {
     getSelectedItems,
     isItemSelected,
     removeSelectedItemsFromCart,
+
+    // FIXED: Method mới để xóa items cụ thể
+    removeSpecificItemsFromCart,
 
     // Utilities
     isInCart,
