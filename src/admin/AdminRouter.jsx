@@ -1,25 +1,25 @@
 import React from "react";
 import { Routes, Route } from "react-router-dom";
 import { AdminLayout } from "./components";
-import { AdminLogin, AdminDashboard, AdminUsers } from "./pages";
+import { AdminLogin, AdminDashboard, AdminUsers, AdminProducts } from "./pages";
 
 // Import admin CSS
 import "./styles/admin.css";
 
 // Placeholder components for other pages
-const AdminProducts = () => (
-  <div className="space-y-6">
-    <div className="page-header">
-      <h1 className="page-title">Quản lý sản phẩm</h1>
-      <p className="page-subtitle">Danh sách và quản lý sản phẩm</p>
-    </div>
-    <div className="card">
-      <div className="card-content">
-        <p>Trang quản lý sản phẩm đang được phát triển...</p>
-      </div>
-    </div>
-  </div>
-);
+// const AdminProducts = () => (
+//   <div className="space-y-6">
+//     <div className="page-header">
+//       <h1 className="page-title">Quản lý sản phẩm</h1>
+//       <p className="page-subtitle">Danh sách và quản lý sản phẩm</p>
+//     </div>
+//     <div className="card">
+//       <div className="card-content">
+//         <p>Trang quản lý sản phẩm đang được phát triển...</p>
+//       </div>
+//     </div>
+//   </div>
+// );
 
 const AdminOrders = () => (
   <div className="space-y-6">

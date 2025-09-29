@@ -287,9 +287,15 @@ export const productService = {
       });
 
       const response = await adminApiClient.get(`/product?${params}`);
-      return response.data.success
-        ? response.data
-        : { items: [], totalItems: 0 };
+      const res = response.data;
+      if (res.success) {
+        return {
+          items: res.data,
+          pagination: res.pagination,
+          totalItems: res.pagination?.totalItems || 0,
+        };
+      }
+      return { items: [], pagination: {}, totalItems: 0 };
     } catch (error) {
       console.error("Get products error:", error);
       throw error;

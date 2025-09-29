@@ -248,9 +248,8 @@ const AdminUsers = () => {
                           <div>
                             <div className="font-medium">
                               {user.fullName ||
-                                `${user.firstName || ""} ${
-                                  user.lastName || ""
-                                }`.trim() ||
+                                `${user.firstName || ""} ${user.lastName || ""
+                                  }`.trim() ||
                                 user.userName ||
                                 user.email ||
                                 "Unknown User"}
@@ -264,14 +263,13 @@ const AdminUsers = () => {
                       <td>
                         <span
                           className={`px-3 py-1 rounded-full text-sm font-bold text-white shadow-sm
-                            ${
-                              user.role === "SuperAdmin"
-                                ? "bg-purple-600"
-                                : user.role === "Admin"
+                            ${user.role === "SuperAdmin"
+                              ? "bg-purple-600"
+                              : user.role === "Admin"
                                 ? "bg-red-500"
                                 : user.role === "Staff"
-                                ? "bg-yellow-500 text-gray-900"
-                                : "bg-gray-400"
+                                  ? "bg-yellow-500 text-gray-900"
+                                  : "bg-gray-400"
                             }
                           `}
                         >
@@ -281,14 +279,13 @@ const AdminUsers = () => {
                       <td>
                         <span
                           className={`px-3 py-1 rounded-full text-sm font-bold shadow-sm
-                            ${
-                              user.tier === "Platinum"
-                                ? "bg-gray-400 text-white"
-                                : user.tier === "Gold"
+                            ${user.tier === "Platinum"
+                              ? "bg-gray-400 text-white"
+                              : user.tier === "Gold"
                                 ? "bg-yellow-400 text-gray-900"
                                 : user.tier === "Silver"
-                                ? "bg-blue-400 text-white"
-                                : "bg-orange-400 text-white"
+                                  ? "bg-blue-400 text-white"
+                                  : "bg-orange-400 text-white"
                             }
                           `}
                         >
@@ -300,19 +297,18 @@ const AdminUsers = () => {
                           onClick={() =>
                             handleStatusToggle(user.id, user.status)
                           }
-                          className={`badge cursor-pointer ${
-                            user.status === 2 || user.status === "Active"
-                              ? "badge-success"
-                              : user.status === 3 || user.status === "Suspended"
+                          className={`badge cursor-pointer ${user.status === 2 || user.status === "Active"
+                            ? "badge-success"
+                            : user.status === 3 || user.status === "Suspended"
                               ? "badge-error"
                               : user.status === 4 || user.status === "Banned"
-                              ? "badge-error"
-                              : user.status === 5 || user.status === "Inactive"
-                              ? "badge-gray"
-                              : user.status === 1 || user.status === "Pending"
-                              ? "badge-warning"
-                              : "badge-gray"
-                          }`}
+                                ? "badge-error"
+                                : user.status === 5 || user.status === "Inactive"
+                                  ? "badge-gray"
+                                  : user.status === 1 || user.status === "Pending"
+                                    ? "badge-warning"
+                                    : "badge-gray"
+                            }`}
                         >
                           {(() => {
                             const statusMap = {
