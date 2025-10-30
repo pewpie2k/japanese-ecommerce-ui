@@ -1,7 +1,7 @@
 import React, { useState } from "react";
-import { authService } from "../services/adminApi";
+import { authService } from "../services/AdminApiService";
 
-const AdminApiTest = () => {
+const AdminApiTesterBasic = () => {
   const [testResult, setTestResult] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -84,4 +84,4 @@ const AdminApiTest = () => {
   );
 };
 
-export default AdminApiTest;
+export default AdminApiTesterBasic;

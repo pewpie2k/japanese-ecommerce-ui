@@ -7,7 +7,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  z-index: 999999999999 !important;
+  z-index: 99999999999999999999999 !important;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -28,7 +28,7 @@
   width: 100%;
   max-height: 90vh;
   display: flex;
-  z-index: 9999999999999 !important;
+  z-index: 999999999999999999999999 !important;
   flex-direction: column;
   /* Add smooth entry animation */
   animation: slideInFromRight 0.3s ease-out;

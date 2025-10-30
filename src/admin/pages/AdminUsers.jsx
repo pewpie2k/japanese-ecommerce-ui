@@ -1,23 +1,29 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import UserDetailModal from "../components/UserDetailModal";
 import UserEditModal from "../components/UserEditModal"; // Import UserEditModal
 import {
   Search,
   Plus,
   Filter,
-  MoreVertical,
+  Trash2,
   Eye,
   Edit,
   Users,
+  ChevronDown,
+  UserPlus,
+  Briefcase,
 } from "lucide-react";
-import { userService, formatDate } from "../services/adminApi";
+import { userService, formatDate } from "../services/AdminApiService";
 
 const AdminUsers = () => {
+  const navigate = useNavigate();
   const [users, setUsers] = useState([]);
   const [selectedUser, setSelectedUser] = useState(null);
   const [editingUser, setEditingUser] = useState(null); // State để quản lý user đang edit
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [showAddUserDropdown, setShowAddUserDropdown] = useState(false);
   const [pagination, setPagination] = useState({
     page: 1,
     pageSize: 20,
@@ -32,7 +38,7 @@ const AdminUsers = () => {
   });
 
   // Load users data
-  const loadUsers = async () => {
+  const loadUsers = useCallback(async () => {
     try {
       setLoading(true);
       setError("");
@@ -43,11 +49,42 @@ const AdminUsers = () => {
         ...filters,
       });
 
-      setUsers(response.users || []);
+      console.log("👥 [ADMIN-USERS] API Response:", response);
+
+      // Handle both API and mock data responses
+      const users = response.users || response.data?.users || [];
+      const totalCount = response.totalCount || response.data?.totalCount || 0;
+
+      // 🔍 DEBUG: Log chi tiết user data để kiểm tra field names
+      if (users.length > 0) {
+        console.log("👤 [ADMIN-USERS] First user sample:", users[0]);
+        console.log(
+          "💰 [ADMIN-USERS] All available fields:",
+          Object.keys(users[0])
+        );
+
+        // Log tất cả biến thể có thể của spending fields
+        const spendingFields = {};
+        Object.keys(users[0]).forEach((key) => {
+          if (
+            key.toLowerCase().includes("spent") ||
+            key.toLowerCase().includes("order") ||
+            key.toLowerCase().includes("point")
+          ) {
+            spendingFields[key] = users[0][key];
+          }
+        });
+        console.log(
+          "💸 [ADMIN-USERS] Spending-related fields:",
+          spendingFields
+        );
+      }
+
+      setUsers(users);
       setPagination((prev) => ({
         ...prev,
-        totalItems: response.totalCount || 0,
-        totalPages: Math.ceil((response.totalCount || 0) / pagination.pageSize),
+        totalItems: totalCount,
+        totalPages: Math.ceil(totalCount / pagination.pageSize),
       }));
     } catch (error) {
       console.error("Load users error:", error);
@@ -55,11 +92,11 @@ const AdminUsers = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [pagination.page, pagination.pageSize, filters]);
 
   useEffect(() => {
     loadUsers();
-  }, [pagination.page, filters]);
+  }, [loadUsers]);
 
   const handleStatusToggle = async (userId, currentStatus) => {
     try {
@@ -71,9 +108,62 @@ const AdminUsers = () => {
     }
   };
 
-  // Handle edit user
-  const handleEditUser = (user) => {
-    setEditingUser(user);
+  // Handle edit user - Lấy đầy đủ thông tin từ API
+  const handleEditUser = async (user) => {
+    try {
+      // Show user data immediately without loading
+      setEditingUser(user);
+
+      // Fetch full data in background
+      const response = await userService.getUserById(user.id);
+
+      if (response.success && response.data) {
+        setEditingUser(response.data);
+      }
+    } catch (error) {
+      console.error("Error loading user details:", error);
+      // Keep current user data if API fails
+    }
+  };
+
+  // Handle view user details - Lấy đầy đủ thông tin từ API
+  const handleViewUser = async (user) => {
+    try {
+      // Show user data immediately without loading
+      setSelectedUser(user);
+
+      // Fetch full data in background
+      const response = await userService.getUserById(user.id);
+
+      if (response.success && response.data) {
+        setSelectedUser(response.data);
+      }
+    } catch (error) {
+      console.error("Error loading user details:", error);
+      // Keep current user data if API fails
+    }
+  };
+
+  // Handle delete user
+  const handleDeleteUser = async (userId, userName) => {
+    if (!confirm(`Bạn có chắc chắn muốn xóa người dùng "${userName}"?`)) {
+      return;
+    }
+
+    try {
+      await userService.deleteUser(userId);
+      // Remove user from list immediately for better UX
+      setUsers((prevUsers) => prevUsers.filter((u) => u.id !== userId));
+      setPagination((prev) => ({
+        ...prev,
+        totalItems: prev.totalItems - 1,
+      }));
+    } catch (error) {
+      console.error("Delete user error:", error);
+      alert("Không thể xóa người dùng. Vui lòng thử lại!");
+      // Reload if delete fails
+      loadUsers();
+    }
   };
 
   // Handle save user after edit
@@ -109,10 +199,71 @@ const AdminUsers = () => {
               <Filter size={16} />
               Bộ lọc
             </button>
-            <button className="btn btn-primary">
-              <Plus size={16} />
-              Thêm người dùng
-            </button>
+
+            {/* Add User Dropdown */}
+            <div className="relative">
+              <button
+                className="btn btn-primary"
+                onClick={() => setShowAddUserDropdown(!showAddUserDropdown)}
+              >
+                <Plus size={16} />
+                Thêm người dùng
+                <ChevronDown size={14} />
+              </button>
+
+              {showAddUserDropdown && (
+                <div className="absolute right-0 mt-2 w-56 bg-white rounded-lg shadow-lg border border-zen-gray-200 z-50">
+                  <div className="py-2">
+                    <button
+                      onClick={() => {
+                        navigate("/admin/users/add?type=customer");
+                        setShowAddUserDropdown(false);
+                      }}
+                      className="flex items-center w-full px-4 py-2 text-left text-sm text-zen-gray-700 hover:bg-zen-gray-50 transition-colors"
+                    >
+                      <UserPlus className="h-4 w-4 mr-3 text-sakura-primary" />
+                      <div>
+                        <div className="font-medium">Thêm khách hàng</div>
+                        <div className="text-xs text-zen-gray-500">
+                          Tạo tài khoản khách hàng mới
+                        </div>
+                      </div>
+                    </button>
+                    <button
+                      onClick={() => {
+                        navigate("/admin/users/add?type=staff");
+                        setShowAddUserDropdown(false);
+                      }}
+                      className="flex items-center w-full px-4 py-2 text-left text-sm text-zen-gray-700 hover:bg-zen-gray-50 transition-colors"
+                    >
+                      <Briefcase className="h-4 w-4 mr-3 text-info" />
+                      <div>
+                        <div className="font-medium">Thêm nhân viên</div>
+                        <div className="text-xs text-zen-gray-500">
+                          Tạo tài khoản nhân viên với quyền admin
+                        </div>
+                      </div>
+                    </button>
+                    <div className="border-t border-zen-gray-200 my-2"></div>
+                    <button
+                      onClick={() => {
+                        navigate("/admin/users/select-type");
+                        setShowAddUserDropdown(false);
+                      }}
+                      className="flex items-center w-full px-4 py-2 text-left text-sm text-zen-gray-700 hover:bg-zen-gray-50 transition-colors"
+                    >
+                      <Users className="h-4 w-4 mr-3 text-zen-gray-600" />
+                      <div>
+                        <div className="font-medium">Chọn loại người dùng</div>
+                        <div className="text-xs text-zen-gray-500">
+                          Hướng dẫn chi tiết từng loại
+                        </div>
+                      </div>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -282,17 +433,29 @@ const AdminUsers = () => {
                         <span
                           className={`px-3 py-1 rounded-full text-sm font-bold shadow-sm
                             ${
-                              user.tier === "Platinum"
-                                ? "bg-gray-400 text-white"
-                                : user.tier === "Gold"
-                                ? "bg-yellow-400 text-gray-900"
-                                : user.tier === "Silver"
-                                ? "bg-blue-400 text-white"
-                                : "bg-orange-400 text-white"
+                              user.tier === "Diamond" || user.tier === 5
+                                ? "bg-gradient-to-r from-cyan-400 to-blue-500 text-white"
+                                : user.tier === "Platinum" || user.tier === 4
+                                ? "bg-gradient-to-r from-slate-400 to-slate-500 text-white"
+                                : user.tier === "Gold" || user.tier === 3
+                                ? "bg-gradient-to-r from-yellow-400 to-amber-500 text-gray-900"
+                                : user.tier === "Silver" || user.tier === 2
+                                ? "bg-gradient-to-r from-slate-300 to-slate-400 text-gray-900"
+                                : "bg-gradient-to-r from-amber-600 to-orange-600 text-white"
                             }
                           `}
                         >
-                          {user.tier || "Bronze"}
+                          {user.tier === 5
+                            ? "Diamond"
+                            : user.tier === 4
+                            ? "Platinum"
+                            : user.tier === 3
+                            ? "Gold"
+                            : user.tier === 2
+                            ? "Silver"
+                            : user.tier === 1
+                            ? "Bronze"
+                            : user.tier || "Bronze"}
                         </span>
                       </td>
                       <td>
@@ -329,9 +492,28 @@ const AdminUsers = () => {
                         </button>
                       </td>
                       <td className="font-medium">
-                        {user.totalSpent
-                          ? `${user.totalSpent.toLocaleString()} ₫`
-                          : "0 ₫"}
+                        {(() => {
+                          // Backend có thể dùng nhiều tên field khác nhau
+                          const spent =
+                            user.totalSpent || // camelCase
+                            user.TotalSpent || // PascalCase
+                            user.total_spent || // snake_case
+                            user.totalSpending ||
+                            user.TotalSpending ||
+                            0;
+
+                          return (
+                            <span
+                              className={
+                                spent > 0
+                                  ? "text-green-600 font-semibold"
+                                  : "text-gray-500"
+                              }
+                            >
+                              {Number(spent).toLocaleString("vi-VN")} ₫
+                            </span>
+                          );
+                        })()}
                       </td>
                       <td className="text-sm text-gray-600">
                         {formatDate(user.createdAt || new Date())}
@@ -341,22 +523,28 @@ const AdminUsers = () => {
                           <button
                             className="action-button"
                             title="Xem chi tiết"
-                            onClick={() => setSelectedUser(user)}
+                            onClick={() => handleViewUser(user)}
                           >
                             <Eye size={16} />
                           </button>
                           <button
                             className="action-button"
                             title="Chỉnh sửa"
-                            onClick={() => handleEditUser(user)} // Thêm onClick handler
+                            onClick={() => handleEditUser(user)}
                           >
                             <Edit size={16} />
                           </button>
                           <button
-                            className="action-button"
-                            title="Thêm tùy chọn"
+                            className="action-button hover:bg-red-50 hover:text-red-600"
+                            title="Xóa người dùng"
+                            onClick={() =>
+                              handleDeleteUser(
+                                user.id,
+                                user.fullName || user.userName || user.email
+                              )
+                            }
                           >
-                            <MoreVertical size={16} />
+                            <Trash2 size={16} />
                           </button>
                         </div>
                       </td>

@@ -16,7 +16,13 @@ const AddToCartButton = ({
   const [isAdding, setIsAdding] = useState(false);
   const { actions, utils } = useCartManagement();
 
-  const handleAddToCart = async () => {
+  const handleAddToCart = async (e) => {
+    // Prevent event bubbling to parent elements
+    if (e) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
+
     if (!product || !product.id || disabled || isAdding) return;
 
     try {
@@ -118,9 +124,9 @@ const AddToCartButton = ({
         type="button"
         onClick={handleAddToCart}
         disabled={isButtonDisabled}
-        className={`add-to-cart-btn ${className} ${isAdding ? "loading" : ""} ${
-          isInCart ? "in-cart" : ""
-        }`}
+        className={`add-to-cart-btn cursor-pointer disabled:cursor-not-allowed ${className} ${
+          isAdding ? "loading" : ""
+        } ${isInCart ? "in-cart" : ""}`}
         aria-label={`Thêm ${product?.name || "sản phẩm"} vào giỏ hàng`}
       >
         {isAdding && (
@@ -138,9 +144,9 @@ const AddToCartButton = ({
       type="button"
       onClick={handleAddToCart}
       disabled={isButtonDisabled}
-      className={`add-to-cart-btn ${className} ${isAdding ? "loading" : ""} ${
-        isInCart ? "in-cart" : ""
-      }`}
+      className={`add-to-cart-btn cursor-pointer disabled:cursor-not-allowed ${className} ${
+        isAdding ? "loading" : ""
+      } ${isInCart ? "in-cart" : ""}`}
       aria-label={`Thêm ${product?.name || "sản phẩm"} vào giỏ hàng`}
     >
       {isAdding && (

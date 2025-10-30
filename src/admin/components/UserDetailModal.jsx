@@ -65,25 +65,43 @@ function UserDetailModal({ user, onClose, onEdit, onToggleStatus }) {
   };
 
   const getTierConfig = (tier) => {
+    // Handle both string and number tier values
+    const tierValue =
+      typeof tier === "number"
+        ? tier === 5
+          ? "Diamond"
+          : tier === 4
+          ? "Platinum"
+          : tier === 3
+          ? "Gold"
+          : tier === 2
+          ? "Silver"
+          : "Bronze"
+        : tier;
+
     const configs = {
+      Diamond: {
+        color: "bg-gradient-to-r from-cyan-400 to-blue-500",
+        textColor: "text-white",
+      },
       Platinum: {
-        color: "bg-gradient-to-r from-gray-400 to-gray-500",
+        color: "bg-gradient-to-r from-slate-400 to-slate-500",
         textColor: "text-white",
       },
       Gold: {
-        color: "bg-gradient-to-r from-yellow-400 to-yellow-500",
+        color: "bg-gradient-to-r from-yellow-400 to-amber-500",
         textColor: "text-gray-900",
       },
       Silver: {
-        color: "bg-gradient-to-r from-blue-400 to-blue-500",
-        textColor: "text-white",
+        color: "bg-gradient-to-r from-slate-300 to-slate-400",
+        textColor: "text-gray-900",
       },
       Bronze: {
-        color: "bg-gradient-to-r from-orange-400 to-orange-500",
+        color: "bg-gradient-to-r from-amber-600 to-orange-600",
         textColor: "text-white",
       },
     };
-    return configs[tier] || configs.Bronze;
+    return configs[tierValue] || configs.Bronze;
   };
 
   const getStatusConfig = (status) => {
@@ -219,7 +237,17 @@ function UserDetailModal({ user, onClose, onEdit, onToggleStatus }) {
               <span
                 className={`${tierConfig.color} ${tierConfig.textColor} px-3 py-1 rounded-full text-sm font-semibold shadow-lg`}
               >
-                {user.tier}
+                {typeof user.tier === "number"
+                  ? user.tier === 5
+                    ? "Diamond"
+                    : user.tier === 4
+                    ? "Platinum"
+                    : user.tier === 3
+                    ? "Gold"
+                    : user.tier === 2
+                    ? "Silver"
+                    : "Bronze"
+                  : user.tier}
               </span>
               <span
                 className={`${statusConfig.color} border px-3 py-1 rounded-full text-sm font-semibold flex items-center gap-1`}
@@ -331,9 +359,28 @@ function UserDetailModal({ user, onClose, onEdit, onToggleStatus }) {
                   <div className="flex items-center justify-between">
                     <span className="text-gray-600">Tổng chi tiêu</span>
                     <span className="font-bold text-green-600">
-                      {user.totalSpent
-                        ? `${user.totalSpent.toLocaleString("vi-VN")} ₫`
-                        : "0 ₫"}
+                      {(() => {
+                        const spent =
+                          user.TotalSpent ||
+                          user.totalSpent ||
+                          user.total_spent ||
+                          0;
+                        return spent > 0
+                          ? `${Number(spent).toLocaleString("vi-VN")} ₫`
+                          : "0 ₫";
+                      })()}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-gray-600">Tổng đơn hàng</span>
+                    <span className="font-medium text-blue-600">
+                      {user.TotalOrders || user.totalOrders || 0} đơn
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-gray-600">Điểm tích lũy</span>
+                    <span className="font-medium text-purple-600">
+                      {user.Points || user.points || 0} điểm
                     </span>
                   </div>
                 </div>
@@ -372,24 +419,47 @@ function UserDetailModal({ user, onClose, onEdit, onToggleStatus }) {
               </div>
 
               {/* Quick Stats */}
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-3 gap-4">
                 <div className="bg-blue-50 rounded-xl p-4 text-center">
                   <div className="text-2xl font-bold text-blue-600">
-                    {user.tier}
+                    {typeof user.tier === "number"
+                      ? user.tier === 5
+                        ? "Diamond"
+                        : user.tier === 4
+                        ? "Platinum"
+                        : user.tier === 3
+                        ? "Gold"
+                        : user.tier === 2
+                        ? "Silver"
+                        : "Bronze"
+                      : user.tier}
                   </div>
                   <div className="text-xs text-blue-800 mt-1">
-                    Cấp độ thành viên
+                    Hạng thành viên
                   </div>
                 </div>
                 <div className="bg-green-50 rounded-xl p-4 text-center">
                   <div className="text-2xl font-bold text-green-600">
-                    {user.totalSpent
-                      ? Math.floor(user.totalSpent / 1000000)
-                      : 0}
+                    {(() => {
+                      const spent =
+                        user.TotalSpent ||
+                        user.totalSpent ||
+                        user.total_spent ||
+                        0;
+                      return spent > 0 ? Math.floor(spent / 1000000) : 0;
+                    })()}
                     M
                   </div>
                   <div className="text-xs text-green-800 mt-1">
                     Tổng chi tiêu
+                  </div>
+                </div>
+                <div className="bg-purple-50 rounded-xl p-4 text-center">
+                  <div className="text-2xl font-bold text-purple-600">
+                    {user.Points || user.points || 0}
+                  </div>
+                  <div className="text-xs text-purple-800 mt-1">
+                    Điểm tích lũy
                   </div>
                 </div>
               </div>

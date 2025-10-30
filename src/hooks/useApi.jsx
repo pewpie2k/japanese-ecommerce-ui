@@ -185,22 +185,22 @@ export const useBrands = () => {
   };
 };
 
-// Custom hook for products by category
-export const useProductsByCategory = (categorySlug, params = {}) => {
+// Custom hook for products by category (Updated to use categoryId)
+export const useProductsByCategory = (categoryId, params = {}) => {
   const [products, setProducts] = useState([]);
   const [pagination, setPagination] = useState({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
   const fetchProductsByCategory = useCallback(async () => {
-    if (!categorySlug) return;
+    if (!categoryId) return;
 
     setLoading(true);
     setError(null);
 
     try {
       const response = await productService.getProductsByCategory(
-        categorySlug,
+        categoryId,
         params
       );
       setProducts(response.products);
@@ -212,7 +212,7 @@ export const useProductsByCategory = (categorySlug, params = {}) => {
     } finally {
       setLoading(false);
     }
-  }, [categorySlug, params]);
+  }, [categoryId, params]);
 
   useEffect(() => {
     fetchProductsByCategory();

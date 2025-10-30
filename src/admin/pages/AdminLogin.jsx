@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Eye, EyeOff, Lock, Mail, LogIn, AlertCircle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { authService } from "../services/adminApi";
+import { authService } from "../services/AdminApiService";
 
 const AdminLogin = () => {
   const [formData, setFormData] = useState({

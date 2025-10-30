@@ -1,12 +1,11 @@
-// API Configuration and Base Service
 import axios from "axios";
 import config from "../config/index.js";
 
 const { API_BASE_URL, API_TIMEOUT } = config;
 
 console.log("🔧 API Configuration Debug:");
-console.log("📍 API_BASE_URL:", API_BASE_URL);
-console.log("⏱️ API_TIMEOUT:", API_TIMEOUT);
+console.log("🌐 API_BASE_URL:", API_BASE_URL);
+console.log("ⱖ️ API_TIMEOUT:", API_TIMEOUT);
 
 // Create axios instance
 const axiosInstance = axios.create({
@@ -20,15 +19,33 @@ const axiosInstance = axios.create({
 // Request interceptor
 axiosInstance.interceptors.request.use(
   (config) => {
-    // Add auth token if available - use accessToken as per API documentation
+    // ENHANCED: Try multiple token sources for better compatibility
     const token =
-      localStorage.getItem("accessToken") || localStorage.getItem("auth_token");
+      localStorage.getItem("accessToken") ||
+      localStorage.getItem("auth_token") ||
+      sessionStorage.getItem("accessToken") ||
+      sessionStorage.getItem("auth_token");
+
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
+      console.log("🔐 Token added to request:", token.substring(0, 20) + "...");
+    } else {
+      console.log("⚠️ No authentication token found");
     }
+
+    // Debug request details
+    console.log("📡 API Request:", {
+      method: config.method?.toUpperCase(),
+      url: config.url,
+      baseURL: config.baseURL,
+      data: config.data,
+      params: config.params,
+    });
+
     return config;
   },
   (error) => {
+    console.error("❌ Request interceptor error:", error);
     return Promise.reject(error);
   }
 );
@@ -36,7 +53,7 @@ axiosInstance.interceptors.request.use(
 // Response interceptor
 axiosInstance.interceptors.response.use(
   (response) => {
-    console.log("🔄 API Response interceptor SUCCESS:", {
+    console.log("📨 API Response interceptor SUCCESS:", {
       url: response.config.url,
       method: response.config.method,
       status: response.status,
@@ -60,26 +77,70 @@ axiosInstance.interceptors.response.use(
       // Server responded with error status
       const errorData = error.response.data;
 
-      // Log detailed validation errors for debugging
+      // ENHANCED: Better error logging for debugging
       if (error.response.status === 400 && errorData) {
-        console.error("🚨 Validation Error Details:", errorData);
+        console.error("🚨 400 Bad Request Details:", {
+          url: error.config?.url,
+          method: error.config?.method,
+          requestData:
+            typeof error.config?.data === "string"
+              ? error.config.data
+              : JSON.stringify(error.config?.data),
+          responseData: errorData,
+        });
+
+        console.error(
+          "🚨 Full response data:",
+          JSON.stringify(errorData, null, 2)
+        );
+
+        // Log validation errors in more detail
         if (errorData.errors) {
           console.error("🚨 Validation Errors:", errorData.errors);
+
+          // If errors is an object (field-specific errors)
+          if (
+            typeof errorData.errors === "object" &&
+            !Array.isArray(errorData.errors)
+          ) {
+            Object.keys(errorData.errors).forEach((field) => {
+              console.error(
+                `🚨 Field '${field}' errors:`,
+                errorData.errors[field]
+              );
+            });
+          }
         }
+
+        // Log other error fields
         if (errorData.title) {
-          console.error("🚨 Validation Title:", errorData.title);
+          console.error("🚨 Error Title:", errorData.title);
         }
         if (errorData.detail) {
-          console.error("🚨 Validation Detail:", errorData.detail);
+          console.error("🚨 Error Detail:", errorData.detail);
         }
-        // Try to extract specific field errors
-        if (typeof errorData === "object") {
-          Object.keys(errorData).forEach((key) => {
-            if (Array.isArray(errorData[key])) {
-              console.error(`🚨 Field ${key} errors:`, errorData[key]);
-            }
-          });
+        if (errorData.type) {
+          console.error("🚨 Error Type:", errorData.type);
         }
+      }
+
+      // ENHANCED: Better 401 handling
+      if (error.response.status === 401) {
+        console.error("🔒 Authentication failed - clearing tokens");
+        // Clear all possible token storage locations
+        localStorage.removeItem("accessToken");
+        localStorage.removeItem("auth_token");
+        sessionStorage.removeItem("accessToken");
+        sessionStorage.removeItem("auth_token");
+
+        // Optionally redirect to login
+        // window.location.href = '/login?redirect=' + encodeURIComponent(window.location.pathname);
+      }
+
+      // ENHANCED: Better 403 handling
+      if (error.response.status === 403) {
+        console.error("🚫 Access forbidden");
+        // Có thể thêm logic xử lý forbidden ở đây
       }
 
       // Handle 404 for cart endpoints gracefully for guest users
@@ -99,20 +160,51 @@ axiosInstance.interceptors.response.use(
         };
       }
 
-      const errorMessage =
-        errorData?.message ||
-        errorData?.title ||
-        errorData?.errors?.[0] ||
-        error.response.statusText ||
-        `HTTP ${error.response.status}`;
+      // FIXED: Better error message extraction
+      let errorMessage = "Có lỗi xảy ra";
+
+      if (errorData) {
+        // Ưu tiên message từ backend
+        if (errorData.message) {
+          errorMessage = errorData.message;
+        } else if (errorData.title) {
+          errorMessage = errorData.title;
+        } else if (errorData.errors) {
+          // Handle different error formats
+          if (Array.isArray(errorData.errors) && errorData.errors.length > 0) {
+            errorMessage = errorData.errors[0];
+          } else if (typeof errorData.errors === "object") {
+            // Get first field error
+            const firstField = Object.keys(errorData.errors)[0];
+            if (firstField && errorData.errors[firstField]) {
+              const fieldError = Array.isArray(errorData.errors[firstField])
+                ? errorData.errors[firstField][0]
+                : errorData.errors[firstField];
+              errorMessage = `${firstField}: ${fieldError}`;
+            }
+          } else if (typeof errorData.errors === "string") {
+            errorMessage = errorData.errors;
+          }
+        } else if (error.response.statusText) {
+          errorMessage = error.response.statusText;
+        }
+      }
+
+      // Fallback to HTTP status text
+      if (!errorMessage || errorMessage === "Có lỗi xảy ra") {
+        errorMessage = `HTTP ${error.response.status}`;
+      }
+
       throw new Error(errorMessage);
     } else if (error.request) {
       // Request was made but no response received
+      console.error("🔌 Network Error - No response received:", error.request);
       throw new Error(
         "Không thể kết nối đến server. Vui lòng kiểm tra kết nối internet."
       );
     } else {
       // Something else happened
+      console.error("⚡ Request setup error:", error.message);
       throw new Error(error.message || "Có lỗi xảy ra khi gọi API");
     }
   }
