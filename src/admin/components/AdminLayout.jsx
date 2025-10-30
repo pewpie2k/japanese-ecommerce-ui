@@ -18,9 +18,9 @@ import {
   MessageSquare,
   LogOut,
   Home,
-  TrendingUp,
 } from "lucide-react";
 import { authService } from "../services/adminApi";
+import { adminDashboardService } from "../services/api/AdminDashboardService";
 import "../styles/admin.css";
 
 const AdminLayout = () => {
@@ -28,12 +28,16 @@ const AdminLayout = () => {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [currentAdmin, setCurrentAdmin] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [badges, setBadges] = useState({
+    pendingOrders: 0,
+    unreadNotifications: 0,
+  });
 
   const location = useLocation();
   const navigate = useNavigate();
 
   // Navigation items with real API integration
-  const navigationItems = [
+  const getNavigationItems = () => [
     {
       section: "Tổng quan",
       items: [
@@ -42,13 +46,6 @@ const AdminLayout = () => {
           label: "Dashboard",
           icon: Home,
           path: "/admin",
-          badge: null,
-        },
-        {
-          id: "analytics",
-          label: "Phân tích",
-          icon: TrendingUp,
-          path: "/admin/analytics",
           badge: null,
         },
       ],
@@ -75,7 +72,7 @@ const AdminLayout = () => {
           label: "Đơn hàng",
           icon: ShoppingCart,
           path: "/admin/orders",
-          badge: "12", // This will be populated from API
+          badge: badges.pendingOrders > 0 ? badges.pendingOrders : null,
         },
         {
           id: "brands",
@@ -108,7 +105,8 @@ const AdminLayout = () => {
           label: "Thông báo",
           icon: MessageSquare,
           path: "/admin/notifications",
-          badge: "3",
+          badge:
+            badges.unreadNotifications > 0 ? badges.unreadNotifications : null,
         },
         {
           id: "settings",
@@ -151,9 +149,42 @@ const AdminLayout = () => {
     checkAuth();
   }, [navigate]);
 
+  // Load badge counts from API
+  useEffect(() => {
+    const loadBadgeCounts = async () => {
+      if (!authService.isLoggedIn()) {
+        return;
+      }
+
+      try {
+        // Get order stats for pending orders count
+        const dashboardData =
+          await adminDashboardService.getDashboardOverview();
+        if (dashboardData.success && dashboardData.data) {
+          const pendingOrders = dashboardData.data.orders?.pendingOrders || 0;
+
+          setBadges({
+            pendingOrders: pendingOrders,
+            unreadNotifications: 0, // TODO: Add notification API when available
+          });
+        }
+      } catch (error) {
+        console.error("Error loading badge counts:", error);
+      }
+    };
+
+    loadBadgeCounts();
+
+    // Refresh badge counts every 30 seconds
+    const interval = setInterval(loadBadgeCounts, 30000);
+
+    return () => clearInterval(interval);
+  }, []);
+
   // Get page title from current path
   const getPageTitle = () => {
     const currentPath = location.pathname;
+    const navigationItems = getNavigationItems();
     for (const section of navigationItems) {
       const item = section.items.find((item) => item.path === currentPath);
       if (item) return item.label;
@@ -216,7 +247,7 @@ const AdminLayout = () => {
 
         {/* Navigation */}
         <nav className="sidebar-nav">
-          {navigationItems.map((section, sectionIndex) => (
+          {getNavigationItems().map((section, sectionIndex) => (
             <div key={sectionIndex} className="nav-section">
               {!sidebarCollapsed && (
                 <div className="nav-section-title">{section.section}</div>
@@ -295,7 +326,11 @@ const AdminLayout = () => {
             <div className="header-actions">
               <button className="action-button" title="Thông báo">
                 <Bell size={20} />
-                <div className="notification-badge"></div>
+                {badges.unreadNotifications > 0 && (
+                  <div className="notification-badge">
+                    {badges.unreadNotifications}
+                  </div>
+                )}
               </button>
 
               <button className="action-button" title="Cài đặt">

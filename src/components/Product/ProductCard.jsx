@@ -2,7 +2,7 @@ import React, { useState, memo } from "react";
 import { Star, Heart, Plus, Eye } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { formatPrice, getProductBadges } from "../../utils/dataTransform";
-import { SimpleAddToCartButton } from "../Cart";
+import { AddToCartButton } from "../Cart";
 
 const ProductCard = memo(
   ({
@@ -126,7 +126,7 @@ const ProductCard = memo(
               {/* Quick View Button */}
               <button
                 onClick={handleQuickView}
-                className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-30 transition-all duration-300 flex items-center justify-center opacity-0 group-hover:opacity-100"
+                className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-30 transition-all duration-300 flex items-center justify-center opacity-0 group-hover:opacity-100 cursor-pointer"
                 title="Xem nhanh"
               >
                 <Eye className="w-6 h-6 text-white" />
@@ -179,10 +179,9 @@ const ProductCard = memo(
 
               {/* Action Buttons */}
               <div className="flex items-center space-x-2 mt-4">
-                <SimpleAddToCartButton
+                <AddToCartButton
                   product={product}
                   quantity={1}
-                  className="flex-1 bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg font-medium transition-colors flex items-center justify-center space-x-2"
                   onSuccess={() => {
                     console.log("Added to cart successfully");
                     if (onNotification) {
@@ -202,13 +201,18 @@ const ProductCard = memo(
                     }
                   }}
                 >
-                  <Plus className="w-4 h-4" />
-                  <span>Thêm vào giỏ</span>
-                </SimpleAddToCartButton>
+                  <button
+                    type="button"
+                    className="flex-1 bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg font-medium transition-colors flex items-center justify-center space-x-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Thêm vào giỏ</span>
+                  </button>
+                </AddToCartButton>
 
                 <button
                   onClick={handleToggleWishlist}
-                  className={`p-2 rounded-lg border-2 transition-colors ${
+                  className={`p-2 rounded-lg border-2 transition-colors cursor-pointer ${
                     isWishlisted
                       ? "border-pink-500 bg-pink-50 text-pink-500"
                       : "border-gray-300 text-gray-600 hover:border-pink-500 hover:text-pink-500"
@@ -277,10 +281,9 @@ const ProductCard = memo(
           {/* Hover Action Buttons */}
           <div className="absolute top-3 right-3 flex flex-col space-y-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 transform translate-x-0 md:translate-x-4 md:group-hover:translate-x-0 transition-all duration-300 z-20">
             {/* Add to Cart */}
-            <SimpleAddToCartButton
+            <AddToCartButton
               product={product}
               quantity={1}
-              className="w-10 h-10 bg-white rounded-full flex items-center justify-center shadow-lg hover:shadow-xl transition-all duration-300 hover:bg-red-500 hover:text-white group/btn"
               onSuccess={() => {
                 console.log("Added to cart successfully");
                 if (onNotification) {
@@ -296,15 +299,20 @@ const ProductCard = memo(
                   );
                 }
               }}
-              title="Thêm vào giỏ"
             >
-              <Plus className="w-4 h-4 group-hover/btn:scale-110 transition-transform" />
-            </SimpleAddToCartButton>
+              <button
+                type="button"
+                className="w-10 h-10 bg-white rounded-full flex items-center justify-center shadow-lg hover:shadow-xl transition-all duration-300 hover:bg-red-500 hover:text-white group/btn disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                title="Thêm vào giỏ"
+              >
+                <Plus className="w-4 h-4 group-hover/btn:scale-110 transition-transform" />
+              </button>
+            </AddToCartButton>
 
             {/* Add to Wishlist */}
             <button
               onClick={handleToggleWishlist}
-              className="w-10 h-10 bg-white rounded-full flex items-center justify-center shadow-lg hover:shadow-xl transition-all duration-300 hover:bg-pink-500 hover:text-white group/btn"
+              className="w-10 h-10 bg-white rounded-full flex items-center justify-center shadow-lg hover:shadow-xl transition-all duration-300 hover:bg-pink-500 hover:text-white group/btn cursor-pointer"
               title="Thêm vào yêu thích"
               type="button"
             >
@@ -318,7 +326,7 @@ const ProductCard = memo(
             {/* Quick View */}
             <button
               onClick={handleQuickView}
-              className="w-10 h-10 bg-white rounded-full flex items-center justify-center shadow-lg hover:shadow-xl transition-all duration-300 hover:bg-blue-500 hover:text-white group/btn"
+              className="w-10 h-10 bg-white rounded-full flex items-center justify-center shadow-lg hover:shadow-xl transition-all duration-300 hover:bg-blue-500 hover:text-white group/btn cursor-pointer"
               title="Xem nhanh"
               type="button"
             >

@@ -27,11 +27,14 @@ const SearchBar = ({ isScrolled = false }) => {
 
       searchTimeoutRef.current = setTimeout(async () => {
         try {
+          // Sử dụng searchProducts với endpoint mới
           const response = await productService.searchProducts(value.trim(), {
             pageSize: 5,
+            sortBy: "relevance",
           });
           setSearchSuggestions(response.products || []);
         } catch (error) {
+          console.error("Search suggestions error:", error);
           setSearchSuggestions([]);
         } finally {
           setIsSearching(false);

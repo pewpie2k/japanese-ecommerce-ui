@@ -1,5 +1,9 @@
-import { useState, useEffect, useCallback } from 'react';
-import { productService, categoryService, brandService } from '../services/index.js';
+import { useState, useEffect, useCallback } from "react";
+import {
+  productService,
+  categoryService,
+  brandService,
+} from "../services/index.js";
 
 // Custom hook for fetching products
 export const useProducts = (initialParams = {}) => {
@@ -8,32 +12,46 @@ export const useProducts = (initialParams = {}) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  const fetchProducts = useCallback(async (params = {}) => {
-    console.log('🔍 useProducts: Starting fetchProducts with params:', { ...initialParams, ...params });
-    setLoading(true);
-    setError(null);
-    
-    try {
-      console.log('📡 useProducts: Calling productService.getProducts...');
-      const response = await productService.getProducts({ ...initialParams, ...params });
-      console.log('✅ useProducts: Got response:', response);
-      
-      setProducts(response.products || response || []);
-      setPagination(response.pagination || {});
-      console.log('📦 useProducts: Set products count:', (response.products || response || []).length);
-    } catch (err) {
-      console.error('❌ useProducts: Error fetching products:', err);
-      setError(err.message || 'Failed to fetch products');
-      setProducts([]);
-      setPagination({});
-    } finally {
-      setLoading(false);
-      console.log('🏁 useProducts: Finished loading');
-    }
-  }, [initialParams]);
+  const fetchProducts = useCallback(
+    async (params = {}) => {
+      console.log("🔍 useProducts: Starting fetchProducts with params:", {
+        ...initialParams,
+        ...params,
+      });
+      setLoading(true);
+      setError(null);
+
+      try {
+        console.log("📡 useProducts: Calling productService.getProducts...");
+        const response = await productService.getProducts({
+          ...initialParams,
+          ...params,
+        });
+        console.log("✅ useProducts: Got response:", response);
+
+        setProducts(response.products || response || []);
+        setPagination(response.pagination || {});
+        console.log(
+          "📦 useProducts: Set products count:",
+          (response.products || response || []).length
+        );
+      } catch (err) {
+        console.error("❌ useProducts: Error fetching products:", err);
+        setError(err.message || "Failed to fetch products");
+        setProducts([]);
+        setPagination({});
+      } finally {
+        setLoading(false);
+        console.log("🏁 useProducts: Finished loading");
+      }
+    },
+    [initialParams]
+  );
 
   useEffect(() => {
-    console.log('🔄 useProducts: useEffect triggered, calling fetchProducts...');
+    console.log(
+      "🔄 useProducts: useEffect triggered, calling fetchProducts..."
+    );
     fetchProducts();
   }, [fetchProducts]);
 
@@ -43,7 +61,7 @@ export const useProducts = (initialParams = {}) => {
     loading,
     error,
     refetch: fetchProducts,
-    setProducts
+    setProducts,
   };
 };
 
@@ -55,15 +73,15 @@ export const useProduct = (productId) => {
 
   const fetchProduct = useCallback(async () => {
     if (!productId) return;
-    
+
     setLoading(true);
     setError(null);
-    
+
     try {
       const response = await productService.getProductById(productId);
       setProduct(response.product);
     } catch (err) {
-      setError(err.message || 'Failed to fetch product');
+      setError(err.message || "Failed to fetch product");
       setProduct(null);
     } finally {
       setLoading(false);
@@ -78,7 +96,7 @@ export const useProduct = (productId) => {
     product,
     loading,
     error,
-    refetch: fetchProduct
+    refetch: fetchProduct,
   };
 };
 
@@ -91,12 +109,12 @@ export const useFeaturedProducts = () => {
   const fetchFeaturedProducts = useCallback(async () => {
     setLoading(true);
     setError(null);
-    
+
     try {
       const response = await productService.getFeaturedProducts();
       setProducts(response.products);
     } catch (err) {
-      setError(err.message || 'Failed to fetch featured products');
+      setError(err.message || "Failed to fetch featured products");
       setProducts([]);
     } finally {
       setLoading(false);
@@ -111,7 +129,7 @@ export const useFeaturedProducts = () => {
     products,
     loading,
     error,
-    refetch: fetchFeaturedProducts
+    refetch: fetchFeaturedProducts,
   };
 };
 
@@ -122,29 +140,34 @@ export const useCategories = () => {
   const [error, setError] = useState(null);
 
   const fetchCategories = useCallback(async () => {
-    console.log('🔍 useCategories: Starting fetchCategories...');
+    console.log("🔍 useCategories: Starting fetchCategories...");
     setLoading(true);
     setError(null);
-    
+
     try {
-      console.log('📡 useCategories: Calling categoryService.getCategories...');
+      console.log("📡 useCategories: Calling categoryService.getCategories...");
       const response = await categoryService.getCategories();
-      console.log('✅ useCategories: Got response:', response);
-      
+      console.log("✅ useCategories: Got response:", response);
+
       setCategories(response.categories || response || []);
-      console.log('📦 useCategories: Set categories count:', (response.categories || response || []).length);
+      console.log(
+        "📦 useCategories: Set categories count:",
+        (response.categories || response || []).length
+      );
     } catch (err) {
-      console.error('❌ useCategories: Error fetching categories:', err);
-      setError(err.message || 'Failed to fetch categories');
+      console.error("❌ useCategories: Error fetching categories:", err);
+      setError(err.message || "Failed to fetch categories");
       setCategories([]);
     } finally {
       setLoading(false);
-      console.log('🏁 useCategories: Finished loading');
+      console.log("🏁 useCategories: Finished loading");
     }
   }, []);
 
   useEffect(() => {
-    console.log('🔄 useCategories: useEffect triggered, calling fetchCategories...');
+    console.log(
+      "🔄 useCategories: useEffect triggered, calling fetchCategories..."
+    );
     fetchCategories();
   }, [fetchCategories]);
 
@@ -152,7 +175,7 @@ export const useCategories = () => {
     categories,
     loading,
     error,
-    refetch: fetchCategories
+    refetch: fetchCategories,
   };
 };
 
@@ -165,12 +188,12 @@ export const useBrands = () => {
   const fetchBrands = useCallback(async () => {
     setLoading(true);
     setError(null);
-    
+
     try {
       const response = await brandService.getBrands();
       setBrands(response.brands);
     } catch (err) {
-      setError(err.message || 'Failed to fetch brands');
+      setError(err.message || "Failed to fetch brands");
       setBrands([]);
     } finally {
       setLoading(false);
@@ -185,35 +208,38 @@ export const useBrands = () => {
     brands,
     loading,
     error,
-    refetch: fetchBrands
+    refetch: fetchBrands,
   };
 };
 
-// Custom hook for products by category
-export const useProductsByCategory = (categorySlug, params = {}) => {
+// Custom hook for products by category (Updated to use categoryId)
+export const useProductsByCategory = (categoryId, params = {}) => {
   const [products, setProducts] = useState([]);
   const [pagination, setPagination] = useState({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
   const fetchProductsByCategory = useCallback(async () => {
-    if (!categorySlug) return;
-    
+    if (!categoryId) return;
+
     setLoading(true);
     setError(null);
-    
+
     try {
-      const response = await productService.getProductsByCategory(categorySlug, params);
+      const response = await productService.getProductsByCategory(
+        categoryId,
+        params
+      );
       setProducts(response.products);
       setPagination(response.pagination);
     } catch (err) {
-      setError(err.message || 'Failed to fetch products by category');
+      setError(err.message || "Failed to fetch products by category");
       setProducts([]);
       setPagination({});
     } finally {
       setLoading(false);
     }
-  }, [categorySlug, params]);
+  }, [categoryId, params]);
 
   useEffect(() => {
     fetchProductsByCategory();
@@ -224,7 +250,7 @@ export const useProductsByCategory = (categorySlug, params = {}) => {
     pagination,
     loading,
     error,
-    refetch: fetchProductsByCategory
+    refetch: fetchProductsByCategory,
   };
 };
 
@@ -241,16 +267,16 @@ export const useProductSearch = () => {
       setPagination({});
       return;
     }
-    
+
     setLoading(true);
     setError(null);
-    
+
     try {
       const response = await productService.searchProducts(query, params);
       setProducts(response.products);
       setPagination(response.pagination);
     } catch (err) {
-      setError(err.message || 'Failed to search products');
+      setError(err.message || "Failed to search products");
       setProducts([]);
       setPagination({});
     } finally {
@@ -263,6 +289,6 @@ export const useProductSearch = () => {
     pagination,
     loading,
     error,
-    searchProducts
+    searchProducts,
   };
 };

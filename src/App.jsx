@@ -28,6 +28,7 @@ import { Footer } from "./components/Layout";
 import { Home, ProductsPage, UserProfile, About } from "./pages";
 import { LoginModal, SignupModal } from "./components/Auth";
 import { QuickViewProduct } from "./components/Product";
+import ProductFiltersDemo from "./examples/ProductFiltersDemo.jsx";
 import { NotificationBar } from "./components/Common";
 import ScrollToTop from "./components/Common/ScrollToTop";
 import FloatingButtons from "./components/Common/FloatingButtons";
@@ -588,6 +589,7 @@ const AppContent = () => {
             <Route path="/checkout" element={<CheckoutPage />} />
             <Route path="/profile" element={<UserProfile />} />
             <Route path="/about" element={<About />} />
+            <Route path="/demo/filters" element={<ProductFiltersDemo />} />
           </Routes>
         </Suspense>
       </div>

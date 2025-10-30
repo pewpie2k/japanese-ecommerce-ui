@@ -48,7 +48,18 @@ const UserEditModal = ({ user, onClose, onSave }) => {
         address: user.address || "",
         dateOfBirth: user.dateOfBirth ? user.dateOfBirth.split("T")[0] : "",
         role: user.role || "Customer",
-        tier: user.tier || "Bronze",
+        tier:
+          typeof user.tier === "number"
+            ? user.tier === 5
+              ? "Diamond"
+              : user.tier === 4
+              ? "Platinum"
+              : user.tier === 3
+              ? "Gold"
+              : user.tier === 2
+              ? "Silver"
+              : "Bronze"
+            : user.tier || "Bronze",
         status:
           typeof user.status === "number"
             ? user.status === 2
@@ -157,10 +168,31 @@ const UserEditModal = ({ user, onClose, onSave }) => {
   ];
 
   const tierOptions = [
-    { value: "Bronze", label: "Bronze", color: "bg-orange-400" },
-    { value: "Silver", label: "Silver", color: "bg-blue-400" },
-    { value: "Gold", label: "Gold", color: "bg-yellow-400" },
-    { value: "Platinum", label: "Platinum", color: "bg-gray-400" },
+    {
+      value: "Bronze",
+      label: "Bronze",
+      color: "bg-gradient-to-r from-amber-600 to-orange-600",
+    },
+    {
+      value: "Silver",
+      label: "Silver",
+      color: "bg-gradient-to-r from-slate-300 to-slate-400",
+    },
+    {
+      value: "Gold",
+      label: "Gold",
+      color: "bg-gradient-to-r from-yellow-400 to-amber-500",
+    },
+    {
+      value: "Platinum",
+      label: "Platinum",
+      color: "bg-gradient-to-r from-slate-400 to-slate-500",
+    },
+    {
+      value: "Diamond",
+      label: "Diamond",
+      color: "bg-gradient-to-r from-cyan-400 to-blue-500",
+    },
   ];
 
   const statusOptions = [

@@ -77,7 +77,7 @@ const ProductsPage = ({
       pageSize: itemsPerPage,
     };
 
-    // === FIX: Sort by mapping ===
+    // === UPDATED: Sort by mapping theo API docs ===
     if (sortBy) {
       switch (sortBy) {
         case "name":
@@ -93,20 +93,28 @@ const ProductsPage = ({
           params.sortOrder = "desc";
           break;
         case "newest":
-          params.sortBy = "createdAt";
+          params.sortBy = "created";
           params.sortOrder = "desc";
           break;
         case "bestseller":
-          params.sortBy = "salesCount";
+          params.sortBy = "sold";
           params.sortOrder = "desc";
           break;
         case "rating":
           params.sortBy = "rating";
           params.sortOrder = "desc";
           break;
+        case "popularity":
+          params.sortBy = "popularity";
+          params.sortOrder = "desc";
+          break;
+        case "discount":
+          params.sortBy = "discount";
+          params.sortOrder = "desc";
+          break;
         default:
-          params.sortBy = "name";
-          params.sortOrder = "asc";
+          params.sortBy = "relevance";
+          params.sortOrder = "desc";
       }
     }
 
@@ -115,9 +123,17 @@ const ProductsPage = ({
       params.search = debouncedSearchTerm.trim();
     }
 
-    // Chỉ thêm category nếu không phải "all"
+    // === UPDATED: Sử dụng categoryId (number) thay vì category slug ===
     if (selectedCategory && selectedCategory !== "all") {
-      params.category = selectedCategory;
+      // Chuyển đổi từ category slug/id sang integer categoryId
+      const categoryId =
+        typeof selectedCategory === "string" && selectedCategory !== "all"
+          ? parseInt(selectedCategory) || null
+          : selectedCategory;
+
+      if (categoryId && !isNaN(categoryId)) {
+        params.categoryId = categoryId;
+      }
     }
 
     // === FIX: Price range implementation ===
@@ -407,26 +423,32 @@ const ProductsPage = ({
     [categories]
   );
 
-  // Sort options
+  // Sort options (Updated theo API docs)
   const sortOptions = [
-    { value: "name", label: "Tên A-Z" },
+    { value: "relevance", label: "Phù hợp nhất" },
+    { value: "popularity", label: "Phổ biến nhất" },
+    { value: "rating", label: "Đánh giá cao nhất" },
     { value: "price-low", label: "Giá thấp đến cao" },
     { value: "price-high", label: "Giá cao đến thấp" },
     { value: "newest", label: "Mới nhất" },
     { value: "bestseller", label: "Bán chạy nhất" },
-    { value: "rating", label: "Đánh giá cao nhất" },
+    { value: "discount", label: "Giảm giá nhiều nhất" },
+    { value: "name", label: "Tên A-Z" },
   ];
 
-  // Price ranges
-  const priceRanges = [
-    { label: "Tất cả", value: [0, 10000000] },
-    { label: "Dưới 100k", value: [0, 100000] },
-    { label: "100k - 500k", value: [100000, 500000] },
-    { label: "500k - 1 triệu", value: [500000, 1000000] },
-    { label: "1 triệu - 2 triệu", value: [1000000, 2000000] },
-    { label: "2 triệu - 5 triệu", value: [2000000, 5000000] },
-    { label: "Trên 5 triệu", value: [5000000, 10000000] },
-  ];
+  // Price ranges (Memoized để tránh re-render)
+  const priceRanges = useMemo(
+    () => [
+      { label: "Tất cả", value: [0, 10000000] },
+      { label: "Dưới 100k", value: [0, 100000] },
+      { label: "100k - 500k", value: [100000, 500000] },
+      { label: "500k - 1 triệu", value: [500000, 1000000] },
+      { label: "1 triệu - 2 triệu", value: [1000000, 2000000] },
+      { label: "2 triệu - 5 triệu", value: [2000000, 5000000] },
+      { label: "Trên 5 triệu", value: [5000000, 10000000] },
+    ],
+    []
+  );
 
   // === OPTIMIZATION: Memoized handlers ===
   const handleItemsPerPageChange = useCallback((newItemsPerPage) => {
@@ -449,9 +471,9 @@ const ProductsPage = ({
 
   // === FIX: Category selection handler ===
   const handleCategoryChange = useCallback(
-    (categorySlug) => {
-      console.log("🔄 Changing category to:", categorySlug);
-      setSelectedCategory(categorySlug);
+    (categoryId) => {
+      console.log("🔄 Changing category to:", categoryId);
+      setSelectedCategory(categoryId);
       setCurrentPage(1);
       // Clear search khi chọn category
       if (searchTerm) {
@@ -647,10 +669,10 @@ const ProductsPage = ({
                 {categoryOptions.slice(0, 4).map((category) => (
                   <button
                     key={category.slug}
-                    onClick={() => handleCategoryChange(category.slug)}
+                    onClick={() => handleCategoryChange(category.id)}
                     disabled={apiLoading}
                     className={`px-6 py-3 rounded-2xl text-sm font-semibold transition-all duration-300 transform hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed ${
-                      selectedCategory === category.slug
+                      selectedCategory === category.id
                         ? "bg-gradient-to-r from-red-500 to-red-600 text-white shadow-lg shadow-red-200"
                         : "bg-white text-gray-700 hover:bg-gray-50 border-2 border-gray-200 hover:border-gray-300"
                     }`}
@@ -700,7 +722,7 @@ const ProductsPage = ({
                       className="w-full bg-white border-2 border-gray-200 rounded-xl px-4 py-3 focus:border-red-500 focus:ring-4 focus:ring-red-100 focus:outline-none transition-all text-gray-700 font-medium disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {categoryOptions.map((category) => (
-                        <option key={category.slug} value={category.slug}>
+                        <option key={category.slug} value={category.id}>
                           {category.name}
                         </option>
                       ))}

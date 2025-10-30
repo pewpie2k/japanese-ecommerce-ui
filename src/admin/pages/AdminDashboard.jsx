@@ -18,7 +18,7 @@ import {
   formatCurrency,
   formatDate,
   getStatusColor,
-} from "../services/adminApi";
+} from "../services/AdminApiService";
 
 const AdminDashboard = () => {
   const [stats, setStats] = useState(null);
@@ -37,43 +37,67 @@ const AdminDashboard = () => {
       // Fetch all dashboard data in parallel
       const [overviewData, ordersData, topProductsData, userStats, orderStats] =
         await Promise.all([
-          dashboardService.getOverview().catch(() => null),
+          dashboardService.getDashboardOverview().catch(() => null),
           orderService.getRecentOrders(10).catch(() => []),
-          dashboardService.getTopProducts(5, selectedPeriod).catch(() => []),
-          userService.getUserStats().catch(() => null),
-          orderService.getOrderStats().catch(() => null),
+          dashboardService
+            .getTopProducts(5, selectedPeriod)
+            .catch(() => ({ success: false, data: [] })),
+          userService
+            .getUserStats()
+            .catch(() => ({ success: false, data: null })),
+          orderService
+            .getOrderStats()
+            .catch(() => ({ success: false, data: null })),
         ]);
+
+      // Process API responses with proper error handling
+      const processedOrderStats = orderStats?.success
+        ? orderStats.data
+        : orderStats || {};
+      const processedUserStats = userStats?.success
+        ? userStats.data
+        : userStats || {};
+      const processedOrdersData = ordersData?.success
+        ? ordersData.data
+        : Array.isArray(ordersData)
+        ? ordersData
+        : [];
+      const processedTopProducts = topProductsData?.success
+        ? topProductsData.data
+        : Array.isArray(topProductsData)
+        ? topProductsData
+        : [];
 
       // Combine data from different sources
       const combinedStats = {
         // Orders data
-        totalOrders: orderStats?.totalOrders || 0,
-        todayOrders: orderStats?.todayOrders || 0,
-        pendingOrders: orderStats?.pendingOrders || 0,
-        processingOrders: orderStats?.processingOrders || 0,
+        totalOrders: processedOrderStats?.totalOrders || 0,
+        todayOrders: processedOrderStats?.todayOrders || 0,
+        pendingOrders: processedOrderStats?.pendingOrders || 0,
+        processingOrders: processedOrderStats?.processingOrders || 0,
 
         // Revenue data
-        totalRevenue: orderStats?.totalRevenue || 0,
-        todayRevenue: orderStats?.todayRevenue || 0,
-        averageOrderValue: orderStats?.averageOrderValue || 0,
-        monthlyGrowth: orderStats?.monthlyGrowth || 0,
+        totalRevenue: processedOrderStats?.totalRevenue || 0,
+        todayRevenue: processedOrderStats?.todayRevenue || 0,
+        averageOrderValue: processedOrderStats?.averageOrderValue || 0,
+        monthlyGrowth: processedOrderStats?.monthlyGrowth || 0,
 
         // Users data
-        totalUsers: userStats?.totalUsers || 0,
-        activeUsers: userStats?.activeUsers || 0,
-        newUsersThisMonth: userStats?.newUsersThisMonth || 0,
+        totalUsers: processedUserStats?.totalUsers || 0,
+        activeUsers: processedUserStats?.activeUsers || 0,
+        newUsersThisMonth: processedUserStats?.newUsersThisMonth || 0,
 
-        // Products data (will be implemented when product stats API is available)
+        // Products data
         totalProducts: 0,
         lowStockProducts: 0,
 
-        // Use overview data if available, otherwise use combined data
-        ...overviewData,
+        // Use overview data if available (prioritize overview data)
+        ...(overviewData?.success ? overviewData.data : overviewData || {}),
       };
 
       setStats(combinedStats);
-      setRecentOrders(ordersData || []);
-      setTopProducts(topProductsData || []);
+      setRecentOrders(processedOrdersData);
+      setTopProducts(processedTopProducts);
     } catch (error) {
       console.error("Dashboard data loading error:", error);
       setError("Không thể tải dữ liệu dashboard");
