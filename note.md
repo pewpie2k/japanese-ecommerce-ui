@@ -1,3 +1,16 @@
-- note 19/8: chuyển xử lý coupon (mã giảm giá) vào trang thanh toán (checkout page)
+# 📝 Development Notes
 
-- cải tiến cart cần chạy yarn add lodash để không bị lỗi thiếu thư viện
+## Pending Tasks
+
+### Dependencies
+- [ ] Run `yarn add lodash` - Required for cart improvements
+
+### Features In Progress
+- [x] Coupon/discount system moved to checkout page (completed 19/8)
+
+## Known Issues
+- None currently tracked
+
+## Next Steps
+- See `docs/ADMIN_API_REQUIREMENTS.md` for backend API requirements
+- See `docs/BACKEND_USER_API_REQUIREMENTS.md` for user API fields needed

@@ -15,25 +15,32 @@ Giao diện web bán hàng thương mại điện tử phong cách Nhật Bản 
 ## 📁 Cấu trúc project
 
 ```
-src/
-├── components/           # Tất cả React components
-│   ├── Auth/            # Authentication components
-│   ├── Cart/            # Shopping cart components
-│   ├── Common/          # Common/reusable components
-│   ├── Header/          # Header variants
-│   ├── Layout/          # Layout sections (Hero, Footer, etc.)
-│   ├── Product/         # Product-related components
-│   ├── UI/              # UI utility components
-│   └── Wishlist/        # Wishlist components
-├── pages/               # Page components
-├── hooks/               # Custom React hooks
-├── contexts/            # React Context providers
-├── services/            # API services
-├── utils/               # Utility functions
-├── constants/           # App constants
-├── config/              # Configuration files
-├── styles/              # Global styles
-└── theme/               # Theme configuration
+japanese-ecommerce-ui/
+├── docs/                    # 📚 Documentation & examples
+│   ├── examples/            # Test components & demos
+│   ├── Admin-Complete-API-Guide.md
+│   ├── API_MIGRATION_GUIDE.md
+│   └── CLOUDINARY_SETUP.md
+├── src/
+│   ├── admin/               # 🔐 Admin panel
+│   │   ├── components/      # Admin-specific components
+│   │   ├── pages/           # Admin pages
+│   │   ├── services/        # Admin API services
+│   │   └── styles/          # Admin CSS
+│   ├── components/          # ⚛️ Main app components
+│   │   ├── Auth/            # Authentication
+│   │   ├── Cart/            # Shopping cart
+│   │   ├── Header/          # Headers
+│   │   ├── Product/         # Product components
+│   │   └── UI/              # Reusable UI
+│   ├── pages/               # 📄 Public pages
+│   ├── hooks/               # 🪝 Custom hooks
+│   ├── contexts/            # 🔄 React Context
+│   ├── services/            # 🌐 API services
+│   ├── utils/               # 🛠️ Utilities
+│   └── config/              # ⚙️ Configuration
+├── public/                  # Static assets
+└── package.json             # Dependencies
 ```
 
 ## 🛠️ Cài đặt & Chạy project
@@ -243,21 +250,17 @@ npm run preview
 4. Push to branch: `git push origin feature/AmazingFeature`
 5. Open Pull Request
 
-## 📄 License
+##  Support
 
-This project is licensed under the MIT License.
+Nếu gặp vấn đề, vui lòng tạo issue trong GitHub repository.
 
-## 📞 Support
+## 📚 Documentation
 
-Nếu gặp vấn đề, vui lòng tạo issue trong GitHub repository.+ Vite
+Xem thêm tài liệu kỹ thuật chi tiết tại [`docs/`](./docs/) folder:
+- API Documentation
+- Setup Guides  
+- Code Examples
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+---
 
-Currently, two official plugins are available:
-
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+**Built with ❤️ for Sakura Home**

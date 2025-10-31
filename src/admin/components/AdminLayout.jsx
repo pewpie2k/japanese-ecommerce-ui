@@ -19,7 +19,7 @@ import {
   LogOut,
   Home,
 } from "lucide-react";
-import { authService } from "../services/adminApi";
+import { authService } from "../services/AdminApiService";
 import { adminDashboardService } from "../services/api/AdminDashboardService";
 import "../styles/admin.css";
 

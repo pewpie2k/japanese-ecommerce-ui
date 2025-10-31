@@ -14,7 +14,7 @@ import {
   AlertTriangle,
   CheckCircle,
 } from "lucide-react";
-import { userService } from "../services/adminApi";
+import { userService } from "../services/AdminApiService";
 
 const UserEditModal = ({ user, onClose, onSave }) => {
   const [formData, setFormData] = useState({
