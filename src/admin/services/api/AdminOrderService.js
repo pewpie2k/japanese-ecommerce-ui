@@ -76,7 +76,7 @@ export const adminOrderService = {
         console.log(
           "🔄 [ORDER] Admin orders endpoint failed, trying recent orders..."
         );
-        response = await adminApiClient.get("/order/recent", {
+        response = await adminApiClient.get("/orders/recent", {
           ...queryParams,
           limit: queryParams.pageSize || 20,
         });
@@ -178,7 +178,7 @@ export const adminOrderService = {
     try {
       console.log("🔍 [ORDER] Getting order by ID:", orderId);
 
-      const response = await adminApiClient.get(`/order/${orderId}`);
+      const response = await adminApiClient.get(`/orders/${orderId}`);
 
       if (response.success && response.data) {
         console.log("✅ [ORDER] Order retrieved");
@@ -205,7 +205,7 @@ export const adminOrderService = {
   },
 
   /**
-   * � Create New Order
+   * 📝 Create New Order
    * @param {Object} orderData - Order data
    * @returns {Promise<Object>} Creation result
    */
@@ -213,7 +213,7 @@ export const adminOrderService = {
     try {
       console.log("📝 [ORDER] Creating new order:", orderData);
 
-      const response = await adminApiClient.post("/order", orderData);
+      const response = await adminApiClient.post("/orders", orderData);
 
       if (response.success && response.data) {
         console.log("✅ [ORDER] Order created successfully");
@@ -239,7 +239,7 @@ export const adminOrderService = {
   },
 
   /**
-   * �🔄 Update Order Status
+   * 🔄 Update Order Status
    * @param {string|number} orderId - Order ID
    * @param {string} status - New status
    * @param {string} notes - Optional notes
@@ -249,7 +249,7 @@ export const adminOrderService = {
     try {
       console.log("🔄 [ORDER] Updating order status:", orderId, status);
 
-      const response = await adminApiClient.patch(`/order/${orderId}/status`, {
+      const response = await adminApiClient.patch(`/orders/${orderId}/status`, {
         status,
         note: notes,
       });
@@ -287,7 +287,7 @@ export const adminOrderService = {
     try {
       console.log("✅ [ORDER] Confirming order:", orderId);
 
-      const response = await adminApiClient.patch(`/order/${orderId}/confirm`, {
+      const response = await adminApiClient.patch(`/orders/${orderId}/confirm`, {
         notes,
       });
 
@@ -324,7 +324,7 @@ export const adminOrderService = {
     try {
       console.log("🏭 [ORDER] Processing order:", orderId);
 
-      const response = await adminApiClient.patch(`/order/${orderId}/process`, {
+      const response = await adminApiClient.patch(`/orders/${orderId}/process`, {
         notes,
       });
 
@@ -362,7 +362,7 @@ export const adminOrderService = {
       console.log("🚚 [ORDER] Shipping order:", orderId);
 
       const response = await adminApiClient.patch(
-        `/order/${orderId}/ship`,
+        `/orders/${orderId}/ship`,
         trackingInfo
       );
 
@@ -400,7 +400,7 @@ export const adminOrderService = {
       console.log("📦 [ORDER] Delivering order:", orderId);
 
       const response = await adminApiClient.patch(
-        `/order/${orderId}/deliver`,
+        `/orders/${orderId}/deliver`,
         deliveryInfo
       );
 
@@ -437,7 +437,7 @@ export const adminOrderService = {
       console.log("📊 [ORDER] Getting order statistics for period:", period);
 
       const response = await adminApiClient.get(
-        `/order/stats?period=${period}`
+        `/orders/stats?period=${period}`
       );
 
       if (response.success && response.data) {
@@ -487,7 +487,7 @@ export const adminOrderService = {
     try {
       console.log("📝 [ORDER] Getting recent orders, limit:", limit);
 
-      const response = await adminApiClient.get(`/order/recent?limit=${limit}`);
+      const response = await adminApiClient.get(`/orders/recent?limit=${limit}`);
 
       if (response.success && response.data) {
         console.log("✅ [ORDER] Recent orders retrieved");
@@ -524,7 +524,7 @@ export const adminOrderService = {
       console.log("📄 [ORDER] Adding staff note to order:", orderId);
 
       const response = await adminApiClient.post(
-        `/order/${orderId}/staff-notes`,
+        `/orders/${orderId}/staff-notes`,
         {
           note,
         }
@@ -563,7 +563,7 @@ export const adminOrderService = {
     try {
       console.log("🔄 [ORDER] Processing return for order:", orderId);
 
-      const response = await adminApiClient.patch(`/order/${orderId}/return`, {
+      const response = await adminApiClient.patch(`/orders/${orderId}/return`, {
         approved: returnData.approved,
         reason: returnData.reason,
         refundAmount: returnData.refundAmount,
