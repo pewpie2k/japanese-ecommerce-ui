@@ -21,7 +21,7 @@ const Logo = ({ isScrolled = false }) => {
         <p className="logo-subtitle">Đồ Nhật Chính Hãng</p>
       </div>
 
-      <style jsx>{`
+      <style>{`
         .logo-section {
           display: flex;
           align-items: center;

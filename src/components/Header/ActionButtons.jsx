@@ -42,7 +42,7 @@ const ActionButtons = ({
         </button>
       </div>
 
-      <style jsx>{`
+      <style>{`
         .actions-section {
           display: flex;
           align-items: center;

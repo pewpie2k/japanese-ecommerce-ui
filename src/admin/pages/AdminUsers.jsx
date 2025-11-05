@@ -387,7 +387,23 @@ const AdminUsers = () => {
                     <tr key={user.id}>
                       <td>
                         <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 bg-gradient-to-br from-pink-500 to-rose-500 rounded-full flex items-center justify-center text-white font-semibold">
+                          {user.avatar ? (
+                            <img
+                              src={user.avatar}
+                              alt="Avatar"
+                              className="w-10 h-10 rounded-full object-cover border-2 border-gray-200"
+                              onError={(e) => {
+                                // Fallback to initial if image fails to load
+                                e.target.style.display = "none";
+                                e.target.nextElementSibling.style.display =
+                                  "flex";
+                              }}
+                            />
+                          ) : null}
+                          <div
+                            className="w-10 h-10 bg-gradient-to-br from-pink-500 to-rose-500 rounded-full flex items-center justify-center text-white font-semibold"
+                            style={{ display: user.avatar ? "none" : "flex" }}
+                          >
                             {(
                               user.fullName?.charAt(0) ||
                               user.firstName?.charAt(0) ||

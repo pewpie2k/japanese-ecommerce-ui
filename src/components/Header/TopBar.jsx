@@ -37,7 +37,7 @@ const TopBar = ({ isVisible = true }) => {
         </div>
       </div>
 
-      <style jsx>{`
+      <style>{`
         .top-bar {
           height: 36px;
           opacity: 1;

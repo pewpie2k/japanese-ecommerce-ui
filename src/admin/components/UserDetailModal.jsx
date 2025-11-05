@@ -200,13 +200,30 @@ function UserDetailModal({ user, onClose, onEdit, onToggleStatus }) {
           <div className="flex flex-col items-center text-center">
             {/* Avatar */}
             <div className="relative mb-4">
-              <div className="w-24 h-24 bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center text-white text-4xl font-bold border-4 border-white/30">
+              <div className="w-24 h-24 bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center text-white text-4xl font-bold border-4 border-white/30 overflow-hidden">
                 {user.avatar ? (
-                  <img
-                    src={user.avatar}
-                    alt={user.fullName}
-                    className="w-full h-full rounded-full object-cover"
-                  />
+                  <>
+                    <img
+                      src={user.avatar}
+                      alt={user.fullName || user.email}
+                      className="w-full h-full rounded-full object-cover"
+                      onError={(e) => {
+                        // Fallback to initial if image fails to load
+                        e.target.style.display = "none";
+                        e.target.nextElementSibling.style.display = "flex";
+                      }}
+                    />
+                    <div
+                      className="w-full h-full flex items-center justify-center"
+                      style={{ display: "none" }}
+                    >
+                      {(
+                        user.fullName?.charAt(0) ||
+                        user.email?.charAt(0) ||
+                        "U"
+                      ).toUpperCase()}
+                    </div>
+                  </>
                 ) : (
                   (
                     user.fullName?.charAt(0) ||

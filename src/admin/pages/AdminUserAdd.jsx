@@ -13,11 +13,14 @@ import {
   Users,
   Briefcase,
   UserPlus,
+  CreditCard,
+  DollarSign,
 } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { userService } from "../services/AdminApiService";
-import PasswordStrengthIndicator from "../components/PasswordStrengthIndicator";
+import AdminUserService from "../services/AdminUserService";
 import AvatarUpload from "../components/AvatarUpload";
+import DatePicker from "../components/DatePicker";
+import { UserRole, Gender, AccountStatus } from "../../constants/userEnums";
 
 const AdminUserAdd = () => {
   const navigate = useNavigate();
@@ -30,65 +33,40 @@ const AdminUserAdd = () => {
     firstName: "",
     lastName: "",
     email: "",
-    userName: "",
     password: "",
     confirmPassword: "",
     phoneNumber: "",
     dateOfBirth: "",
-    gender: 1, // 1: Male, 2: Female, 0: Other
+    gender: Gender.MALE, // 1: Male, 2: Female, 0: Unknown
     avatar: null,
     avatarPreview: null,
 
     // Role & Status
-    role: userType === "staff" ? "Staff" : "Customer",
+    role: userType === "staff" ? UserRole.STAFF : UserRole.CUSTOMER,
     isActive: true,
-    status: 2, // 1: Pending, 2: Active, 3: Locked
-    tier: 1, // Customer tier (Bronze, Silver, Gold)
+    status: AccountStatus.ACTIVE,
 
-    // Preferences
-    preferredLanguage: "vi",
-    preferredCurrency: "VND",
-    emailNotifications: true,
-    smsNotifications: false,
-    pushNotifications: true,
-
-    // Staff specific
+    // Staff specific (theo BE API requirements)
     ...(userType === "staff" && {
-      department: "",
-      position: "",
-      salary: "",
-      startDate: "",
-      permissions: {
-        canManageProducts: false,
-        canManageOrders: false,
-        canManageUsers: false,
-        canViewReports: false,
-      },
+      nationalIdCard: "", // CCCD - Required for Staff
+      hireDate: "", // Ngày vào làm - Required for Staff
+      baseSalary: "", // Lương cơ bản - Required for Staff
     }),
 
     // Customer specific
     ...(userType === "customer" && {
-      initialPoints: 0,
-      initialSpent: 0,
-      referralCode: "",
+      tier: 1, // Customer tier (Bronze)
     }),
-
-    // Address (optional)
-    addAddress: false,
-    address: {
-      title: "",
-      fullAddress: "",
-      provinceId: "",
-      districtId: "",
-      wardId: "",
-      isDefault: true,
-    },
   });
 
   const [validation, setValidation] = useState({});
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
+  // Email/CCCD checking states
+  const [emailChecking, setEmailChecking] = useState(false);
+  const [cccdChecking, setCccdChecking] = useState(false);
 
   // Password strength
   const [passwordStrength, setPasswordStrength] = useState({
@@ -102,27 +80,6 @@ const AdminUserAdd = () => {
       special: false,
     },
   });
-
-  // Check password strength
-  const checkPasswordStrength = (password) => {
-    const checks = {
-      length: password.length >= 8,
-      uppercase: /[A-Z]/.test(password),
-      lowercase: /[a-z]/.test(password),
-      number: /\d/.test(password),
-      special: /[!@#$%^&*(),.?":{}|<>]/.test(password),
-    };
-
-    const score = Object.values(checks).filter(Boolean).length;
-    const strength = score / 5;
-
-    return {
-      checks,
-      score,
-      strength,
-      level: strength >= 0.8 ? "strong" : strength >= 0.6 ? "medium" : "weak",
-    };
-  };
 
   // Validate field
   const validateField = (field, value) => {
@@ -142,26 +99,11 @@ const AdminUserAdd = () => {
           error = "Định dạng email không hợp lệ";
         }
         break;
-      case "userName":
-        if (!value) {
-          error = "Tên đăng nhập là bắt buộc";
-        } else if (value.length < 3) {
-          error = "Tên đăng nhập phải có ít nhất 3 ký tự";
-        } else if (!/^[a-zA-Z0-9_]+$/.test(value)) {
-          error = "Tên đăng nhập chỉ chấp nhận chữ cái, số và dấu gạch dưới";
-        }
-        break;
       case "password":
         if (!value) {
           error = "Mật khẩu là bắt buộc";
-        } else if (value.length < 8) {
-          error = "Mật khẩu phải có ít nhất 8 ký tự";
-        } else {
-          const strength = checkPasswordStrength(value);
-          setPasswordStrength(strength);
-          if (strength.score < 3) {
-            error = "Mật khẩu quá yếu";
-          }
+        } else if (value.length < 3) {
+          error = "Mật khẩu phải có ít nhất 3 ký tự";
         }
         break;
       case "confirmPassword":
@@ -170,8 +112,38 @@ const AdminUserAdd = () => {
         }
         break;
       case "phoneNumber":
-        if (value && !/^[0-9]{10,11}$/.test(value.replace(/\s+/g, ""))) {
-          error = "Số điện thoại không hợp lệ";
+        if (value && !/^(\+84|0)[0-9]{9,10}$/.test(value.replace(/\s+/g, ""))) {
+          error =
+            "Số điện thoại không hợp lệ (VD: 0901234567 hoặc +84901234567)";
+        }
+        break;
+      case "nationalIdCard":
+        if (userType === "staff") {
+          if (!value) {
+            error = "CCCD là bắt buộc cho nhân viên";
+          } else if (value.length < 9 || value.length > 20) {
+            error = "CCCD phải từ 9-20 ký tự";
+          } else if (!/^[0-9]+$/.test(value)) {
+            error = "CCCD chỉ chấp nhận số";
+          }
+        }
+        break;
+      case "hireDate":
+        if (userType === "staff") {
+          if (!value) {
+            error = "Ngày vào làm là bắt buộc cho nhân viên";
+          } else if (new Date(value) > new Date()) {
+            error = "Ngày vào làm không được trong tương lai";
+          }
+        }
+        break;
+      case "baseSalary":
+        if (userType === "staff") {
+          if (!value || parseFloat(value) <= 0) {
+            error = "Lương cơ bản phải lớn hơn 0";
+          } else if (parseFloat(value) > 100000000) {
+            error = "Lương cơ bản không được vượt quá 100,000,000 VND";
+          }
         }
         break;
     }
@@ -180,22 +152,61 @@ const AdminUserAdd = () => {
     return error === null;
   };
 
+  // Check email availability on blur
+  const handleEmailBlur = async () => {
+    if (!formData.email || validation.email) return;
+
+    try {
+      setEmailChecking(true);
+      const response = await AdminUserService.checkEmail(formData.email);
+
+      if (!response.data.available) {
+        setValidation((prev) => ({
+          ...prev,
+          email: "Email đã tồn tại trong hệ thống",
+        }));
+      }
+    } catch (error) {
+      console.error("Error checking email:", error);
+    } finally {
+      setEmailChecking(false);
+    }
+  };
+
+  // Check CCCD availability on blur
+  const handleCCCDBlur = async () => {
+    if (!formData.nationalIdCard || validation.nationalIdCard) return;
+
+    try {
+      setCccdChecking(true);
+      const response = await AdminUserService.checkCCCD(
+        formData.nationalIdCard
+      );
+
+      if (!response.data.available) {
+        setValidation((prev) => ({
+          ...prev,
+          nationalIdCard: "CCCD đã tồn tại trong hệ thống",
+        }));
+      }
+    } catch (error) {
+      console.error("Error checking CCCD:", error);
+    } finally {
+      setCccdChecking(false);
+    }
+  };
+
   // Update form field
   const updateField = (field, value) => {
-    if (field.includes(".")) {
-      const [parent, child] = field.split(".");
-      setFormData((prev) => ({
-        ...prev,
-        [parent]: {
-          ...prev[parent],
-          [child]: value,
-        },
-      }));
-    } else {
-      setFormData((prev) => ({ ...prev, [field]: value }));
-    }
-
+    setFormData((prev) => ({ ...prev, [field]: value }));
     validateField(field, value);
+  };
+
+  // Handle salary input with formatting
+  const handleSalaryChange = (e) => {
+    const rawValue = e.target.value.replace(/[^\d]/g, ""); // Remove all non-numeric
+    setFormData((prev) => ({ ...prev, baseSalary: rawValue }));
+    validateField("baseSalary", rawValue);
   };
 
   // Handle avatar upload
@@ -227,15 +238,24 @@ const AdminUserAdd = () => {
     setLoading(true);
 
     try {
-      // Validate all required fields
-      const requiredFields = [
+      // Validate all required fields based on role
+      let requiredFields = [
         "firstName",
         "lastName",
         "email",
-        "userName",
         "password",
         "confirmPassword",
       ];
+
+      // Add staff-specific required fields
+      if (userType === "staff") {
+        requiredFields = [
+          ...requiredFields,
+          "nationalIdCard",
+          "hireDate",
+          "baseSalary",
+        ];
+      }
 
       let isValid = true;
       requiredFields.forEach((field) => {
@@ -245,62 +265,53 @@ const AdminUserAdd = () => {
       });
 
       if (!isValid) {
-        throw new Error("Vui lòng kiểm tra lại thông tin");
+        throw new Error("Vui lòng kiểm tra lại thông tin bắt buộc");
       }
 
-      // Create user payload
+      // Create user payload theo chuẩn BE API
       const payload = {
         firstName: formData.firstName,
         lastName: formData.lastName,
         email: formData.email,
-        userName: formData.userName,
         password: formData.password,
-        phoneNumber: formData.phoneNumber || null,
-        dateOfBirth: formData.dateOfBirth || null,
-        gender: formData.gender,
         role: formData.role,
         isActive: formData.isActive,
-        status: formData.status,
-        tier: formData.tier,
-        preferredLanguage: formData.preferredLanguage,
-        preferredCurrency: formData.preferredCurrency,
-        emailNotifications: formData.emailNotifications,
-        smsNotifications: formData.smsNotifications,
-        pushNotifications: formData.pushNotifications,
       };
 
-      // Add staff specific data
+      // Add optional fields nếu có
+      if (formData.phoneNumber) {
+        payload.phoneNumber = formData.phoneNumber;
+      }
+      if (formData.dateOfBirth) {
+        payload.dateOfBirth = formData.dateOfBirth;
+      }
+      if (formData.gender) {
+        payload.gender = formData.gender;
+      }
+
+      // Add staff specific data (bắt buộc cho Staff/Admin)
       if (userType === "staff") {
-        payload.department = formData.department;
-        payload.position = formData.position;
-        payload.salary = formData.salary ? parseFloat(formData.salary) : 0;
-        payload.startDate = formData.startDate;
-        payload.permissions = formData.permissions;
+        payload.nationalIdCard = formData.nationalIdCard;
+        payload.hireDate = formData.hireDate;
+        payload.baseSalary = parseFloat(formData.baseSalary);
       }
 
-      // Add customer specific data
-      if (userType === "customer") {
-        payload.initialPoints = formData.initialPoints;
-        payload.initialSpent = formData.initialSpent;
-        payload.referralCode = formData.referralCode;
+      // Create user via API
+      const response = await AdminUserService.createUser(payload);
+
+      if (response.success) {
+        alert(
+          `✅ Tạo ${
+            userType === "staff" ? "nhân viên" : "khách hàng"
+          } thành công!\n\nThông tin:\n- Họ tên: ${
+            response.data.fullName
+          }\n- Email: ${response.data.email}\n- Role: ${response.data.role}`
+        );
+        navigate("/admin/users");
       }
-
-      // Add address if specified
-      if (formData.addAddress && formData.address.fullAddress) {
-        payload.initialAddress = formData.address;
-      }
-
-      // Create user
-      await userService.createUser(payload);
-
-      // Success
-      alert(
-        `Tạo ${userType === "staff" ? "nhân viên" : "khách hàng"} thành công!`
-      );
-      navigate("/admin/users");
     } catch (error) {
       console.error("Create user error:", error);
-      alert("Lỗi tạo người dùng: " + error.message);
+      alert("❌ Lỗi tạo người dùng:\n" + error.message);
     } finally {
       setLoading(false);
     }
@@ -419,46 +430,32 @@ const AdminUserAdd = () => {
                 </div>
               </div>
 
-              {/* Email & Username */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="form-group">
-                  <label className="form-label required">Email</label>
-                  <div className="relative">
-                    <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-zen-gray-400" />
-                    <input
-                      type="email"
-                      className={`form-input pl-10 ${
-                        validation.email ? "error" : ""
-                      }`}
-                      placeholder="user@example.com"
-                      value={formData.email}
-                      onChange={(e) => updateField("email", e.target.value)}
-                      required
-                    />
-                  </div>
-                  {validation.email && (
-                    <p className="form-error">{validation.email}</p>
-                  )}
+              {/* Email */}
+              <div className="form-group">
+                <label className="form-label required">Email</label>
+                <div className="relative">
+                  <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-zen-gray-400" />
+                  <input
+                    type="email"
+                    style={{ paddingLeft: "30px" }}
+                    className={`form-input pl-10  ${
+                      validation.email ? "error" : ""
+                    }`}
+                    placeholder="user@example.com"
+                    value={formData.email}
+                    onChange={(e) => updateField("email", e.target.value)}
+                    onBlur={handleEmailBlur}
+                    required
+                  />
                 </div>
-                <div className="form-group">
-                  <label className="form-label required">Tên đăng nhập</label>
-                  <div className="relative">
-                    <User className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-zen-gray-400" />
-                    <input
-                      type="text"
-                      className={`form-input pl-10 ${
-                        validation.userName ? "error" : ""
-                      }`}
-                      placeholder="username"
-                      value={formData.userName}
-                      onChange={(e) => updateField("userName", e.target.value)}
-                      required
-                    />
-                  </div>
-                  {validation.userName && (
-                    <p className="form-error">{validation.userName}</p>
-                  )}
-                </div>
+                {emailChecking && (
+                  <p className="text-sm text-info mt-1">
+                    Đang kiểm tra email...
+                  </p>
+                )}
+                {validation.email && (
+                  <p className="form-error">{validation.email}</p>
+                )}
               </div>
 
               {/* Password Fields */}
@@ -469,6 +466,7 @@ const AdminUserAdd = () => {
                     <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-zen-gray-400" />
                     <input
                       type={showPassword ? "text" : "password"}
+                      style={{ paddingLeft: "30px" }}
                       className={`form-input pl-10 pr-10 ${
                         validation.password ? "error" : ""
                       }`}
@@ -489,11 +487,6 @@ const AdminUserAdd = () => {
                       )}
                     </button>
                   </div>
-                  <PasswordStrengthIndicator
-                    password={formData.password}
-                    strength={passwordStrength}
-                    onStrengthChange={setPasswordStrength}
-                  />
                   {validation.password && (
                     <p className="form-error">{validation.password}</p>
                   )}
@@ -506,6 +499,7 @@ const AdminUserAdd = () => {
                     <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-zen-gray-400" />
                     <input
                       type={showConfirmPassword ? "text" : "password"}
+                      style={{ paddingLeft: "30px" }}
                       className={`form-input pl-10 pr-10 ${
                         validation.confirmPassword ? "error" : ""
                       }`}
@@ -544,6 +538,7 @@ const AdminUserAdd = () => {
                     <Phone className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-zen-gray-400" />
                     <input
                       type="tel"
+                      style={{ paddingLeft: "30px" }}
                       className={`form-input pl-10 ${
                         validation.phoneNumber ? "error" : ""
                       }`}
@@ -560,17 +555,13 @@ const AdminUserAdd = () => {
                 </div>
                 <div className="form-group">
                   <label className="form-label">Ngày sinh</label>
-                  <div className="relative">
-                    <Calendar className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-zen-gray-400" />
-                    <input
-                      type="date"
-                      className="form-input pl-10"
-                      value={formData.dateOfBirth}
-                      onChange={(e) =>
-                        updateField("dateOfBirth", e.target.value)
-                      }
-                    />
-                  </div>
+                  <DatePicker
+                    id="dateOfBirth-input"
+                    value={formData.dateOfBirth}
+                    onChange={(date) => updateField("dateOfBirth", date)}
+                    placeholder="Chọn ngày sinh"
+                    maxDate={new Date()}
+                  />
                 </div>
               </div>
 
@@ -622,206 +613,138 @@ const AdminUserAdd = () => {
             </div>
           </div>
 
-          {/* Staff Specific Fields */}
+          {/* Staff Specific Fields - Theo chuẩn BE API */}
           {userType === "staff" && (
             <div className="card">
               <div className="card-header">
                 <div className="flex items-center space-x-2">
                   <Briefcase className="h-5 w-5 text-info" />
-                  <h3 className="card-title">Thông tin công việc</h3>
+                  <h3 className="card-title">Thông tin nhân viên</h3>
                 </div>
+                <p className="text-sm text-zen-gray-500 mt-1">
+                  Các thông tin bắt buộc cho nhân viên theo quy định
+                </p>
               </div>
               <div className="card-content space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="form-group">
-                    <label className="form-label">Phòng ban</label>
-                    <select
-                      className="form-select"
-                      value={formData.department}
-                      onChange={(e) =>
-                        updateField("department", e.target.value)
-                      }
-                    >
-                      <option value="">Chọn phòng ban</option>
-                      <option value="sales">Kinh doanh</option>
-                      <option value="marketing">Marketing</option>
-                      <option value="tech">Kỹ thuật</option>
-                      <option value="hr">Nhân sự</option>
-                      <option value="finance">Tài chính</option>
-                    </select>
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label">Chức vụ</label>
-                    <input
-                      type="text"
-                      className="form-input"
-                      placeholder="Nhập chức vụ"
-                      value={formData.position}
-                      onChange={(e) => updateField("position", e.target.value)}
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="form-group">
-                    <label className="form-label">Lương cơ bản</label>
-                    <input
-                      type="number"
-                      className="form-input"
-                      placeholder="0"
-                      value={formData.salary}
-                      onChange={(e) => updateField("salary", e.target.value)}
-                    />
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label">Ngày bắt đầu</label>
-                    <input
-                      type="date"
-                      className="form-input"
-                      value={formData.startDate}
-                      onChange={(e) => updateField("startDate", e.target.value)}
-                    />
-                  </div>
-                </div>
-
-                {/* Permissions */}
+                {/* CCCD */}
                 <div className="form-group">
-                  <label className="form-label">Quyền hạn</label>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {Object.entries({
-                      canManageProducts: "Quản lý sản phẩm",
-                      canManageOrders: "Quản lý đơn hàng",
-                      canManageUsers: "Quản lý người dùng",
-                      canViewReports: "Xem báo cáo",
-                    }).map(([key, label]) => (
-                      <label
-                        key={key}
-                        className="flex items-center space-x-2 cursor-pointer"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={formData.permissions[key]}
-                          onChange={(e) =>
-                            updateField(`permissions.${key}`, e.target.checked)
-                          }
-                          className="form-checkbox"
-                        />
-                        <span>{label}</span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Customer Specific Fields */}
-          {userType === "customer" && (
-            <div className="card">
-              <div className="card-header">
-                <div className="flex items-center space-x-2">
-                  <User className="h-5 w-5 text-sakura-primary" />
-                  <h3 className="card-title">Thông tin khách hàng</h3>
-                </div>
-              </div>
-              <div className="card-content space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="form-group">
-                    <label className="form-label">Hạng thành viên</label>
-                    <select
-                      className="form-select"
-                      value={formData.tier}
-                      onChange={(e) =>
-                        updateField("tier", parseInt(e.target.value))
-                      }
-                    >
-                      <option value="1">Đồng (Bronze)</option>
-                      <option value="2">Bạc (Silver)</option>
-                      <option value="3">Vàng (Gold)</option>
-                    </select>
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label">Điểm ban đầu</label>
-                    <input
-                      type="number"
-                      className="form-input"
-                      placeholder="0"
-                      min="0"
-                      value={formData.initialPoints}
-                      onChange={(e) =>
-                        updateField(
-                          "initialPoints",
-                          parseInt(e.target.value) || 0
-                        )
-                      }
-                    />
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label">Mã giới thiệu</label>
+                  <label className="form-label required">Số CCCD/CMND</label>
+                  <div className="relative">
+                    <CreditCard className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-zen-gray-400" />
                     <input
                       type="text"
-                      className="form-input"
-                      placeholder="REF123"
-                      value={formData.referralCode}
+                      style={{ paddingLeft: "30px" }}
+                      className={`form-input pl-10 ${
+                        validation.nationalIdCard ? "error" : ""
+                      }`}
+                      placeholder="Nhập số CCCD/CMND (9-20 chữ số)"
+                      value={formData.nationalIdCard}
                       onChange={(e) =>
-                        updateField("referralCode", e.target.value)
+                        updateField("nationalIdCard", e.target.value)
                       }
+                      onBlur={handleCCCDBlur}
+                      maxLength={20}
+                      required
                     />
+                  </div>
+                  {cccdChecking && (
+                    <p className="text-sm text-info mt-1">
+                      Đang kiểm tra CCCD...
+                    </p>
+                  )}
+                  {validation.nationalIdCard && (
+                    <p className="form-error">{validation.nationalIdCard}</p>
+                  )}
+                  <p className="text-sm text-zen-gray-500 mt-1">
+                    CCCD phải duy nhất và từ 9-20 chữ số
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {/* Hire Date */}
+                  <div className="form-group">
+                    <label className="form-label required">Ngày vào làm</label>
+                    <DatePicker
+                      id="hireDate-input"
+                      style={{ paddingLeft: "30px" }}
+                      value={formData.hireDate}
+                      onChange={(date) => updateField("hireDate", date)}
+                      placeholder="Chọn ngày vào làm"
+                      maxDate={new Date()}
+                      error={validation.hireDate}
+                      required
+                    />
+                    {validation.hireDate && (
+                      <p className="form-error">{validation.hireDate}</p>
+                    )}
+                    <p className="text-sm text-zen-gray-500 mt-1">
+                      Không được chọn ngày trong tương lai
+                    </p>
+                  </div>
+
+                  {/* Base Salary */}
+                  <div className="form-group">
+                    <label className="form-label required">
+                      Lương cơ bản (VND)
+                    </label>
+                    <div className="relative">
+                      <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-zen-gray-400" />
+                      <input
+                        type="text"
+                        style={{ paddingLeft: "30px" }}
+                        className={`form-input pl-10 ${
+                          validation.baseSalary ? "error" : ""
+                        }`}
+                        value={
+                          formData.baseSalary
+                            ? formData.baseSalary.replace(
+                                /\B(?=(\d{3})+(?!\d))/g,
+                                "."
+                              )
+                            : ""
+                        }
+                        onChange={handleSalaryChange}
+                        required
+                      />
+                    </div>
+                    {validation.baseSalary && (
+                      <p className="form-error">{validation.baseSalary}</p>
+                    )}
+                    <p className="text-sm text-zen-gray-500 mt-1">
+                      Từ 0 đến 100.000.000 VND
+                    </p>
                   </div>
                 </div>
               </div>
             </div>
           )}
 
-          {/* Optional Address */}
+          {/* Account Status */}
           <div className="card">
             <div className="card-header">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-2">
-                  <MapPin className="h-5 w-5 text-zen-gray-600" />
-                  <h3 className="card-title">Địa chỉ (tùy chọn)</h3>
-                </div>
+              <div className="flex items-center space-x-2">
+                <Settings className="h-5 w-5 text-zen-gray-600" />
+                <h3 className="card-title">Trạng thái tài khoản</h3>
+              </div>
+            </div>
+            <div className="card-content space-y-4">
+              <div className="form-group">
                 <label className="flex items-center space-x-2 cursor-pointer">
                   <input
                     type="checkbox"
-                    checked={formData.addAddress}
-                    onChange={(e) =>
-                      updateField("addAddress", e.target.checked)
-                    }
+                    checked={formData.isActive}
+                    onChange={(e) => updateField("isActive", e.target.checked)}
                     className="form-checkbox"
                   />
-                  <span className="text-sm">Thêm địa chỉ ban đầu</span>
+                  <span className="font-medium">Kích hoạt tài khoản ngay</span>
                 </label>
+                <p className="text-sm text-zen-gray-500 mt-2">
+                  {formData.isActive
+                    ? "✅ Tài khoản sẽ được kích hoạt ngay sau khi tạo"
+                    : "⏸️ Tài khoản sẽ ở trạng thái chờ kích hoạt"}
+                </p>
               </div>
             </div>
-            {formData.addAddress && (
-              <div className="card-content space-y-4">
-                <div className="form-group">
-                  <label className="form-label">Tiêu đề địa chỉ</label>
-                  <input
-                    type="text"
-                    className="form-input"
-                    placeholder="Nhà riêng, Công ty..."
-                    value={formData.address.title}
-                    onChange={(e) =>
-                      updateField("address.title", e.target.value)
-                    }
-                  />
-                </div>
-                <div className="form-group">
-                  <label className="form-label">Địa chỉ đầy đủ</label>
-                  <textarea
-                    className="form-textarea"
-                    rows="3"
-                    placeholder="Nhập địa chỉ đầy đủ..."
-                    value={formData.address.fullAddress}
-                    onChange={(e) =>
-                      updateField("address.fullAddress", e.target.value)
-                    }
-                  />
-                </div>
-              </div>
-            )}
           </div>
         </div>
 
@@ -839,154 +762,79 @@ const AdminUserAdd = () => {
             </div>
           </div>
 
-          {/* Status & Settings */}
-          <div className="card">
-            <div className="card-header">
-              <div className="flex items-center space-x-2">
-                <Settings className="h-5 w-5 text-zen-gray-600" />
-                <h3 className="card-title">Cài đặt tài khoản</h3>
-              </div>
-            </div>
-            <div className="card-content space-y-4">
-              {/* Account Status */}
-              <div className="form-group">
-                <label className="form-label">Trạng thái tài khoản</label>
-                <div className="space-y-2">
-                  {[
-                    { value: 1, label: "Chờ xác thực", color: "warning" },
-                    { value: 2, label: "Hoạt động", color: "success" },
-                    { value: 3, label: "Tạm khóa", color: "error" },
-                  ].map((status) => (
-                    <label
-                      key={status.value}
-                      className="flex items-center space-x-2 cursor-pointer"
-                    >
-                      <input
-                        type="radio"
-                        name="status"
-                        value={status.value}
-                        checked={formData.status === status.value}
-                        onChange={(e) =>
-                          updateField("status", parseInt(e.target.value))
-                        }
-                        className="form-radio"
-                      />
-                      <span
-                        className={`flex items-center space-x-2 text-${status.color}`}
-                      >
-                        <span
-                          className={`w-2 h-2 rounded-full bg-${status.color}`}
-                        />
-                        <span>{status.label}</span>
+          {/* Summary */}
+          <div className="card bg-gradient-to-br from-sakura-50 to-pink-50 border-sakura-200">
+            <div className="card-content space-y-3">
+              <h4 className="font-semibold text-zen-gray-800">
+                📝 Tóm tắt thông tin
+              </h4>
+              <div className="space-y-2 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-zen-gray-600">Loại tài khoản:</span>
+                  <span className="font-medium">
+                    {userType === "staff" ? "🔧 Nhân viên" : "👤 Khách hàng"}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-zen-gray-600">Trạng thái:</span>
+                  <span className="font-medium">
+                    {formData.isActive ? "✅ Hoạt động" : "⏸️ Chưa kích hoạt"}
+                  </span>
+                </div>
+                {userType === "staff" && (
+                  <>
+                    <div className="flex justify-between">
+                      <span className="text-zen-gray-600">CCCD:</span>
+                      <span className="font-medium">
+                        {formData.nationalIdCard || "Chưa nhập"}
                       </span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              {/* Preferences */}
-              <div className="form-group">
-                <label className="form-label">Tùy chọn</label>
-                <div className="space-y-2">
-                  <label className="flex items-center space-x-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={formData.isActive}
-                      onChange={(e) =>
-                        updateField("isActive", e.target.checked)
-                      }
-                      className="form-checkbox"
-                    />
-                    <span>Tài khoản hoạt động</span>
-                  </label>
-                  <label className="flex items-center space-x-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={formData.emailNotifications}
-                      onChange={(e) =>
-                        updateField("emailNotifications", e.target.checked)
-                      }
-                      className="form-checkbox"
-                    />
-                    <span>Thông báo email</span>
-                  </label>
-                  <label className="flex items-center space-x-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={formData.smsNotifications}
-                      onChange={(e) =>
-                        updateField("smsNotifications", e.target.checked)
-                      }
-                      className="form-checkbox"
-                    />
-                    <span>Thông báo SMS</span>
-                  </label>
-                </div>
-              </div>
-
-              {/* Language & Currency */}
-              <div className="space-y-3">
-                <div className="form-group">
-                  <label className="form-label">Ngôn ngữ</label>
-                  <select
-                    className="form-select"
-                    value={formData.preferredLanguage}
-                    onChange={(e) =>
-                      updateField("preferredLanguage", e.target.value)
-                    }
-                  >
-                    <option value="vi">Tiếng Việt</option>
-                    <option value="en">English</option>
-                    <option value="ja">日本語</option>
-                  </select>
-                </div>
-                <div className="form-group">
-                  <label className="form-label">Tiền tệ</label>
-                  <select
-                    className="form-select"
-                    value={formData.preferredCurrency}
-                    onChange={(e) =>
-                      updateField("preferredCurrency", e.target.value)
-                    }
-                  >
-                    <option value="VND">VND (₫)</option>
-                    <option value="USD">USD ($)</option>
-                    <option value="JPY">JPY (¥)</option>
-                  </select>
-                </div>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-zen-gray-600">Lương CB:</span>
+                      <span className="font-medium">
+                        {formData.baseSalary
+                          ? `${parseInt(formData.baseSalary).toLocaleString(
+                              "vi-VN"
+                            )} ₫`
+                          : "Chưa nhập"}
+                      </span>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
           </div>
 
           {/* Action Buttons */}
           <div className="card">
-            <div className="card-content">
-              <div className="space-y-3">
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className={`btn btn-${config.color} w-full`}
-                >
-                  {loading ? (
-                    <>
-                      <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent mr-2" />
-                      Đang tạo...
-                    </>
-                  ) : (
-                    <>
-                      <UserPlus className="h-4 w-4 mr-2" />
+            <div className="card-content space-y-3">
+              <button
+                type="submit"
+                disabled={loading || emailChecking || cccdChecking}
+                className="btn-primary w-full"
+              >
+                {loading ? (
+                  <span className="flex items-center justify-center space-x-2">
+                    <span className="animate-spin">⏳</span>
+                    <span>Đang tạo...</span>
+                  </span>
+                ) : (
+                  <span className="flex items-center justify-center space-x-2">
+                    <UserPlus className="h-4 w-4" />
+                    <span>
                       Tạo {userType === "staff" ? "nhân viên" : "khách hàng"}
-                    </>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost w-full"
-                  onClick={() => navigate("/admin/users")}
-                >
-                  Hủy bỏ
-                </button>
-              </div>
+                    </span>
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => navigate("/admin/users")}
+                className="btn-outline-secondary w-full"
+              >
+                Hủy bỏ
+              </button>
             </div>
           </div>
         </div>

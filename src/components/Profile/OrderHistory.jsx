@@ -12,6 +12,7 @@ import {
   Search,
   Calendar,
 } from "lucide-react";
+import { orderService } from "../../services/orderService";
 
 const OrderHistory = () => {
   const [orders, setOrders] = useState([]);
@@ -25,125 +26,200 @@ const OrderHistory = () => {
     search: "",
   });
 
-  useEffect(() => {
-    fetchOrders();
-  }, [fetchOrders]);
-
+  // Khai báo fetchOrders TRƯỚC khi sử dụng trong useEffect
   const fetchOrders = useCallback(async () => {
     try {
       setLoading(true);
-      // Mock data - replace with actual API call
-      const mockOrders = [
-        {
-          id: "ORD001",
-          orderNumber: "SKR-2024-001",
-          date: new Date("2024-01-15"),
-          status: "delivered",
-          total: 2850000,
-          itemCount: 3,
-          shippingAddress: {
-            name: "Nguyễn Văn A",
-            address: "123 Đường ABC, Phường XYZ, Quận 1, TP.HCM",
-          },
-          items: [
-            {
-              id: 1,
-              name: "Bộ chén dĩa gốm sứ Nhật Bản",
-              image: "/images/product1.jpg",
-              price: 1200000,
-              quantity: 1,
-              sku: "CHE001",
-            },
-            {
-              id: 2,
-              name: "Ấm trà Kyusu truyền thống",
-              image: "/images/product2.jpg",
-              price: 850000,
-              quantity: 1,
-              sku: "TEA001",
-            },
-            {
-              id: 3,
-              name: "Đũa gỗ cao cấp (5 đôi)",
-              image: "/images/product3.jpg",
-              price: 400000,
-              quantity: 2,
-              sku: "CHO001",
-            },
-          ],
-        },
-        {
-          id: "ORD002",
-          orderNumber: "SKR-2024-002",
-          date: new Date("2024-01-20"),
-          status: "shipping",
-          total: 1580000,
-          itemCount: 2,
-          shippingAddress: {
-            name: "Nguyễn Văn A",
-            address: "123 Đường ABC, Phường XYZ, Quận 1, TP.HCM",
-          },
-          items: [
-            {
-              id: 4,
-              name: "Nồi cơm điện Zojirushi",
-              image: "/images/product4.jpg",
-              price: 980000,
-              quantity: 1,
-              sku: "KIT001",
-            },
-            {
-              id: 5,
-              name: "Bộ dao nhật Santoku",
-              image: "/images/product5.jpg",
-              price: 600000,
-              quantity: 1,
-              sku: "KNI001",
-            },
-          ],
-        },
-      ];
 
-      // Apply filters
-      let filteredOrders = mockOrders;
+      // Gọi API lấy orders từ backend
+      const params = {
+        page: 1,
+        limit: 100, // Lấy nhiều orders để frontend filter
+        sortBy: "createdAt",
+        sortOrder: "desc",
+      };
 
-      if (filters.status !== "all") {
-        filteredOrders = filteredOrders.filter(
-          (order) => order.status === filters.status
-        );
+      // Thêm status filter nếu có
+      if (filters.status && filters.status !== "all") {
+        params.status = filters.status;
       }
 
+      console.log("📦 Fetching orders with params:", params);
+      const response = await orderService.getUserOrders(params);
+
+      console.log("📦 Orders response:", response);
+      console.log("📦 response.data type:", typeof response.data);
+      console.log("📦 response.data:", response.data);
+      console.log("📦 response.orders:", response.orders);
+
+      // Backend có thể trả về nhiều format khác nhau
+      let ordersData = [];
+
+      // Format 1: { orders: [...] }
+      if (response.orders && Array.isArray(response.orders)) {
+        ordersData = response.orders;
+      }
+      // Format 2: { data: { orders: [...] } }
+      else if (
+        response.data &&
+        response.data.orders &&
+        Array.isArray(response.data.orders)
+      ) {
+        ordersData = response.data.orders;
+      }
+      // Format 3: { data: [...] }
+      else if (response.data && Array.isArray(response.data)) {
+        ordersData = response.data;
+      }
+      // Format 4: Direct array
+      else if (Array.isArray(response)) {
+        ordersData = response;
+      }
+      // Format 5: data is an object with items property
+      else if (
+        response.data &&
+        response.data.items &&
+        Array.isArray(response.data.items)
+      ) {
+        ordersData = response.data.items;
+      }
+
+      console.log("📦 Orders data:", ordersData);
+
+      // Status mapping function: backend numeric status to frontend string
+      const mapBackendStatus = (status) => {
+        // If status is already a string, convert to lowercase
+        if (typeof status === "string") {
+          return status.toLowerCase();
+        }
+
+        // Map numeric status codes to strings (ASP.NET enum values)
+        const statusMap = {
+          0: "pending", // Pending = 0
+          1: "pending", // PendingPayment = 1 (treat as pending)
+          2: "confirmed", // Confirmed = 2
+          3: "shipping", // Shipping = 3
+          4: "delivered", // Delivered = 4
+          5: "cancelled", // Cancelled = 5
+          6: "returned", // Returned = 6
+        };
+
+        return statusMap[status] || "pending";
+      };
+
+      // Transform backend data to frontend format
+      let transformedOrders = ordersData.map((order) => {
+        // Backend currently returns itemNames array instead of full item details
+        // Create simplified items from itemNames for display
+        let items = [];
+        if (
+          order.items &&
+          Array.isArray(order.items) &&
+          order.items.length > 0
+        ) {
+          // If backend provides full items array, use it
+          items = order.items;
+        } else if (
+          order.orderItems &&
+          Array.isArray(order.orderItems) &&
+          order.orderItems.length > 0
+        ) {
+          // If backend provides orderItems array, use it
+          items = order.orderItems;
+        } else if (
+          order.itemNames &&
+          Array.isArray(order.itemNames) &&
+          order.itemNames.length > 0
+        ) {
+          // Fallback: create simplified items from itemNames
+          items = order.itemNames.map((name, index) => ({
+            id: index + 1,
+            name: name,
+            productName: name,
+            quantity: 1, // We don't have quantity info, assume 1
+            price:
+              order.itemCount > 0
+                ? Math.round(order.totalAmount / order.itemCount)
+                : 0,
+            image: null, // No image available
+          }));
+        }
+
+        return {
+          id: order.id || order.orderId,
+          orderNumber: order.orderNumber || `ORD-${order.id}`,
+          date: new Date(order.createdAt || order.orderDate),
+          status: mapBackendStatus(order.status),
+          statusText: order.statusText,
+          total: order.totalAmount || order.total || 0,
+          itemCount: order.itemCount || order.totalItems || items.length || 0,
+          shippingAddress: order.shippingAddress || {
+            name: order.shippingName,
+            address: order.shippingAddressLine,
+          },
+          paymentMethod: order.paymentMethod,
+          paymentStatus: order.paymentStatus,
+          items: items,
+        };
+      });
+
+      console.log("✅ Orders loaded:", transformedOrders.length);
+
+      // Apply frontend filters (search, date range)
       if (filters.search) {
-        filteredOrders = filteredOrders.filter(
+        transformedOrders = transformedOrders.filter(
           (order) =>
             order.orderNumber
               .toLowerCase()
               .includes(filters.search.toLowerCase()) ||
             order.items.some((item) =>
-              item.name.toLowerCase().includes(filters.search.toLowerCase())
+              (item.name || item.productName || "")
+                .toLowerCase()
+                .includes(filters.search.toLowerCase())
             )
         );
       }
 
       if (filters.dateFrom) {
-        filteredOrders = filteredOrders.filter(
+        transformedOrders = transformedOrders.filter(
           (order) => new Date(order.date) >= new Date(filters.dateFrom)
         );
       }
 
       if (filters.dateTo) {
-        filteredOrders = filteredOrders.filter(
+        transformedOrders = transformedOrders.filter(
           (order) => new Date(order.date) <= new Date(filters.dateTo)
         );
       }
 
-      setOrders(filteredOrders);
+      setOrders(transformedOrders);
+      console.log("✅ Orders loaded:", transformedOrders.length);
     } catch (error) {
-      console.error("Error fetching orders:", error);
+      console.error("❌ Error fetching orders:", error);
+
+      // Fallback to empty array on error
+      setOrders([]);
+
+      // Show error notification (optional)
+      if (
+        error.message.includes("401") ||
+        error.message.includes("Unauthorized")
+      ) {
+        console.warn("⚠️ User not authenticated. Please login.");
+      } else if (error.message.includes("404")) {
+        console.log("ℹ️ No orders found for this user.");
+      } else {
+        console.error("⚠️ Failed to load orders:", error.message);
+      }
     } finally {
       setLoading(false);
     }
   }, [filters]);
+
+  // useEffect gọi fetchOrders khi component mount hoặc filters thay đổi
+  useEffect(() => {
+    fetchOrders();
+  }, [fetchOrders]);
 
   const getStatusColor = (status) => {
     const statusColors = {
