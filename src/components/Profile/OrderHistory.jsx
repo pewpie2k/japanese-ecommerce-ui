@@ -30,13 +30,13 @@ const OrderHistory = () => {
   const fetchOrders = useCallback(async () => {
     try {
       setLoading(true);
-      
+
       // Gọi API lấy orders từ backend
       const params = {
         page: 1,
         limit: 100, // Lấy nhiều orders để frontend filter
-        sortBy: 'createdAt',
-        sortOrder: 'desc'
+        sortBy: "createdAt",
+        sortOrder: "desc",
       };
 
       // Thêm status filter nếu có
@@ -46,7 +46,7 @@ const OrderHistory = () => {
 
       console.log("📦 Fetching orders with params:", params);
       const response = await orderService.getUserOrders(params);
-      
+
       console.log("📦 Orders response:", response);
       console.log("📦 response.data type:", typeof response.data);
       console.log("📦 response.data:", response.data);
@@ -54,25 +54,33 @@ const OrderHistory = () => {
 
       // Backend có thể trả về nhiều format khác nhau
       let ordersData = [];
-      
+
       // Format 1: { orders: [...] }
       if (response.orders && Array.isArray(response.orders)) {
         ordersData = response.orders;
-      } 
+      }
       // Format 2: { data: { orders: [...] } }
-      else if (response.data && response.data.orders && Array.isArray(response.data.orders)) {
+      else if (
+        response.data &&
+        response.data.orders &&
+        Array.isArray(response.data.orders)
+      ) {
         ordersData = response.data.orders;
       }
       // Format 3: { data: [...] }
       else if (response.data && Array.isArray(response.data)) {
         ordersData = response.data;
-      } 
+      }
       // Format 4: Direct array
       else if (Array.isArray(response)) {
         ordersData = response;
       }
       // Format 5: data is an object with items property
-      else if (response.data && response.data.items && Array.isArray(response.data.items)) {
+      else if (
+        response.data &&
+        response.data.items &&
+        Array.isArray(response.data.items)
+      ) {
         ordersData = response.data.items;
       }
 
@@ -81,47 +89,62 @@ const OrderHistory = () => {
       // Status mapping function: backend numeric status to frontend string
       const mapBackendStatus = (status) => {
         // If status is already a string, convert to lowercase
-        if (typeof status === 'string') {
+        if (typeof status === "string") {
           return status.toLowerCase();
         }
-        
+
         // Map numeric status codes to strings (ASP.NET enum values)
         const statusMap = {
-          0: 'pending',      // Pending = 0
-          1: 'pending',      // PendingPayment = 1 (treat as pending)
-          2: 'confirmed',    // Confirmed = 2
-          3: 'shipping',     // Shipping = 3
-          4: 'delivered',    // Delivered = 4
-          5: 'cancelled',    // Cancelled = 5
-          6: 'returned'      // Returned = 6
+          0: "pending", // Pending = 0
+          1: "pending", // PendingPayment = 1 (treat as pending)
+          2: "confirmed", // Confirmed = 2
+          3: "shipping", // Shipping = 3
+          4: "delivered", // Delivered = 4
+          5: "cancelled", // Cancelled = 5
+          6: "returned", // Returned = 6
         };
-        
-        return statusMap[status] || 'pending';
+
+        return statusMap[status] || "pending";
       };
 
       // Transform backend data to frontend format
-      let transformedOrders = ordersData.map(order => {
+      let transformedOrders = ordersData.map((order) => {
         // Backend currently returns itemNames array instead of full item details
         // Create simplified items from itemNames for display
         let items = [];
-        if (order.items && Array.isArray(order.items) && order.items.length > 0) {
+        if (
+          order.items &&
+          Array.isArray(order.items) &&
+          order.items.length > 0
+        ) {
           // If backend provides full items array, use it
           items = order.items;
-        } else if (order.orderItems && Array.isArray(order.orderItems) && order.orderItems.length > 0) {
+        } else if (
+          order.orderItems &&
+          Array.isArray(order.orderItems) &&
+          order.orderItems.length > 0
+        ) {
           // If backend provides orderItems array, use it
           items = order.orderItems;
-        } else if (order.itemNames && Array.isArray(order.itemNames) && order.itemNames.length > 0) {
+        } else if (
+          order.itemNames &&
+          Array.isArray(order.itemNames) &&
+          order.itemNames.length > 0
+        ) {
           // Fallback: create simplified items from itemNames
           items = order.itemNames.map((name, index) => ({
             id: index + 1,
             name: name,
             productName: name,
             quantity: 1, // We don't have quantity info, assume 1
-            price: order.itemCount > 0 ? Math.round(order.totalAmount / order.itemCount) : 0,
-            image: null // No image available
+            price:
+              order.itemCount > 0
+                ? Math.round(order.totalAmount / order.itemCount)
+                : 0,
+            image: null, // No image available
           }));
         }
-        
+
         return {
           id: order.id || order.orderId,
           orderNumber: order.orderNumber || `ORD-${order.id}`,
@@ -132,14 +155,14 @@ const OrderHistory = () => {
           itemCount: order.itemCount || order.totalItems || items.length || 0,
           shippingAddress: order.shippingAddress || {
             name: order.shippingName,
-            address: order.shippingAddressLine
+            address: order.shippingAddressLine,
           },
           paymentMethod: order.paymentMethod,
           paymentStatus: order.paymentStatus,
-          items: items
+          items: items,
         };
       });
-      
+
       console.log("✅ Orders loaded:", transformedOrders.length);
 
       // Apply frontend filters (search, date range)
@@ -150,7 +173,7 @@ const OrderHistory = () => {
               .toLowerCase()
               .includes(filters.search.toLowerCase()) ||
             order.items.some((item) =>
-              (item.name || item.productName || '')
+              (item.name || item.productName || "")
                 .toLowerCase()
                 .includes(filters.search.toLowerCase())
             )
@@ -171,15 +194,17 @@ const OrderHistory = () => {
 
       setOrders(transformedOrders);
       console.log("✅ Orders loaded:", transformedOrders.length);
-      
     } catch (error) {
       console.error("❌ Error fetching orders:", error);
-      
+
       // Fallback to empty array on error
       setOrders([]);
-      
+
       // Show error notification (optional)
-      if (error.message.includes("401") || error.message.includes("Unauthorized")) {
+      if (
+        error.message.includes("401") ||
+        error.message.includes("Unauthorized")
+      ) {
         console.warn("⚠️ User not authenticated. Please login.");
       } else if (error.message.includes("404")) {
         console.log("ℹ️ No orders found for this user.");

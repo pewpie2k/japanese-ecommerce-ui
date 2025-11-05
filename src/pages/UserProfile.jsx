@@ -85,7 +85,9 @@ const UserProfile = () => {
       const response = await userService.getUserActivities();
       console.log("📋 Activities response:", response);
       if (response.success && response.activities) {
-        setUserActivities(Array.isArray(response.activities) ? response.activities : []);
+        setUserActivities(
+          Array.isArray(response.activities) ? response.activities : []
+        );
       } else {
         setUserActivities([]);
       }
@@ -1321,42 +1323,43 @@ const ActivitiesTab = ({ activities = [] }) => (
     </h2>
 
     <div className="space-y-4">
-      {Array.isArray(activities) && activities.map((activity) => (
-        <div
-          key={activity.id}
-          className="flex items-center space-x-4 p-4 border border-gray-200 rounded-lg"
-        >
+      {Array.isArray(activities) &&
+        activities.map((activity) => (
           <div
-            className={`p-2 rounded-full ${
-              activity.activityType === "Login"
-                ? "bg-green-100"
-                : activity.activityType === "ChangePassword"
-                ? "bg-blue-100"
-                : "bg-gray-100"
-            }`}
+            key={activity.id}
+            className="flex items-center space-x-4 p-4 border border-gray-200 rounded-lg"
           >
-            <Activity
-              className={`w-4 h-4 ${
+            <div
+              className={`p-2 rounded-full ${
                 activity.activityType === "Login"
-                  ? "text-green-600"
+                  ? "bg-green-100"
                   : activity.activityType === "ChangePassword"
-                  ? "text-blue-600"
-                  : "text-gray-600"
+                  ? "bg-blue-100"
+                  : "bg-gray-100"
               }`}
-            />
-          </div>
+            >
+              <Activity
+                className={`w-4 h-4 ${
+                  activity.activityType === "Login"
+                    ? "text-green-600"
+                    : activity.activityType === "ChangePassword"
+                    ? "text-blue-600"
+                    : "text-gray-600"
+                }`}
+              />
+            </div>
 
-          <div className="flex-1">
-            <div className="font-medium text-gray-900">
-              {activity.description}
-            </div>
-            <div className="text-sm text-gray-500">
-              IP: {activity.ipAddress} •{" "}
-              {new Date(activity.createdAt).toLocaleString("vi-VN")}
+            <div className="flex-1">
+              <div className="font-medium text-gray-900">
+                {activity.description}
+              </div>
+              <div className="text-sm text-gray-500">
+                IP: {activity.ipAddress} •{" "}
+                {new Date(activity.createdAt).toLocaleString("vi-VN")}
+              </div>
             </div>
           </div>
-        </div>
-      ))}
+        ))}
 
       {activities.length === 0 && (
         <div className="text-center py-8 text-gray-500">
