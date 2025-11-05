@@ -88,7 +88,7 @@ const SearchBar = ({ isScrolled = false }) => {
         )}
       </div>
 
-      <style jsx>{`
+      <style>{`
         .search-section {
           flex: 1;
           max-width: 600px;

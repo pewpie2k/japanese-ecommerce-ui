@@ -274,16 +274,18 @@ export const adminUserService = {
 
   /**
    * ✏️ Update User
+   * Following API documentation: PUT /api/admin/users/{userId}/update
    * @param {string|number} userId - User ID
-   * @param {Object} userData - Updated user data
+   * @param {Object} userData - Updated user data (partial update)
    * @returns {Promise<Object>} Updated user
    */
   async updateUser(userId, userData) {
     try {
-      console.log("✏️ [USER] Updating user:", userId);
+      console.log("✏️ [USER] Updating user:", userId, userData);
 
+      // Use the correct endpoint as per API documentation
       const response = await adminApiClient.put(
-        `/admin/users/${userId}`,
+        `/admin/users/${userId}/update`,
         userData
       );
 
@@ -292,7 +294,7 @@ export const adminUserService = {
         return {
           success: true,
           data: response.data,
-          message: "User updated successfully",
+          message: response.message || "Cập nhật user thành công",
         };
       }
 
@@ -300,10 +302,20 @@ export const adminUserService = {
       return {
         success: false,
         data: null,
-        error: response.message || "Failed to update user",
+        error: response.message || response.errors || "Failed to update user",
       };
     } catch (error) {
       console.error("❌ [USER] Update user error:", error);
+
+      // Handle validation errors from backend
+      if (error.response?.data?.errors) {
+        return {
+          success: false,
+          data: null,
+          error: error.response.data.errors,
+        };
+      }
+
       return {
         success: false,
         data: null,

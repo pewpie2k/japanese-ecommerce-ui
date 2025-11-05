@@ -250,15 +250,16 @@ npm run preview
 4. Push to branch: `git push origin feature/AmazingFeature`
 5. Open Pull Request
 
-##  Support
+## Support
 
 Nếu gặp vấn đề, vui lòng tạo issue trong GitHub repository.
 
 ## 📚 Documentation
 
 Xem thêm tài liệu kỹ thuật chi tiết tại [`docs/`](./docs/) folder:
+
 - API Documentation
-- Setup Guides  
+- Setup Guides
 - Code Examples
 
 ---

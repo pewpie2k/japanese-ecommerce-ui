@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
   User,
   Settings,
@@ -21,8 +21,12 @@ import {
   Globe,
   Award,
   Star,
+  Upload,
+  Loader,
+  ImageIcon,
+  AlertTriangle,
 } from "lucide-react";
-import { userService, addressService } from "../services";
+import { userService, addressService, cloudinaryService } from "../services";
 import AddressManager from "../components/Profile/AddressManager";
 import OrderHistory from "../components/Profile/OrderHistory";
 import WishlistTab from "../components/Profile/WishlistTab";
@@ -34,8 +38,18 @@ const UserProfile = () => {
   const [activeTab, setActiveTab] = useState("profile");
   const [isEditing, setIsEditing] = useState(false);
   const [editForm, setEditForm] = useState({});
+  const [errors, setErrors] = useState({});
+  const [saving, setSaving] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [userActivities, setUserActivities] = useState([]);
+
+  // Avatar upload states
+  const [selectedAvatarFile, setSelectedAvatarFile] = useState(null);
+  const [localAvatarPreview, setLocalAvatarPreview] = useState(null);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [showAvatarModal, setShowAvatarModal] = useState(false);
+  const fileInputRef = useRef(null);
+
   const [passwordForm, setPasswordForm] = useState({
     currentPassword: "",
     newPassword: "",
@@ -69,12 +83,15 @@ const UserProfile = () => {
   const fetchUserActivities = useCallback(async () => {
     try {
       const response = await userService.getUserActivities();
-      if (response.success) {
-        setUserActivities(response.activities || []);
+      console.log("📋 Activities response:", response);
+      if (response.success && response.activities) {
+        setUserActivities(Array.isArray(response.activities) ? response.activities : []);
+      } else {
+        setUserActivities([]);
       }
     } catch (error) {
       console.error("Error fetching activities:", error);
-      // Keep mock data as fallback
+      // Use mock data as fallback if API endpoint doesn't exist
       setUserActivities([
         {
           id: 1,
@@ -112,27 +129,308 @@ const UserProfile = () => {
     }, 5000);
   };
 
-  const handleEditProfile = async () => {
+  // Helper function to convert gender enum
+  const getGenderValue = (gender) => {
+    if (typeof gender === "number") return gender;
+    const map = { Unknown: 0, Male: 1, Female: 2, Other: 3, PreferNotToSay: 4 };
+    return map[gender] || 0;
+  };
+
+  // Validation function
+  const validateForm = () => {
+    const newErrors = {};
+
+    // First Name
+    if (!editForm.firstName?.trim()) {
+      newErrors.firstName = "Họ không được để trống";
+    } else if (editForm.firstName.length > 100) {
+      newErrors.firstName = "Họ không được quá 100 ký tự";
+    }
+
+    // Last Name
+    if (!editForm.lastName?.trim()) {
+      newErrors.lastName = "Tên không được để trống";
+    } else if (editForm.lastName.length > 100) {
+      newErrors.lastName = "Tên không được quá 100 ký tự";
+    }
+
+    // Email
+    if (!editForm.email?.trim()) {
+      newErrors.email = "Email không được để trống";
+    } else {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(editForm.email)) {
+        newErrors.email = "Email không hợp lệ";
+      } else if (editForm.email.length > 256) {
+        newErrors.email = "Email không được quá 256 ký tự";
+      }
+    }
+
+    // Phone Number
+    if (editForm.phoneNumber) {
+      const phoneRegex = /^[0-9]{10,11}$/;
+      const cleanPhone = editForm.phoneNumber.replace(/[\s-]/g, "");
+      if (!phoneRegex.test(cleanPhone)) {
+        newErrors.phoneNumber = "Số điện thoại phải có 10-11 chữ số";
+      }
+    }
+
+    // Date of Birth
+    if (editForm.dateOfBirth) {
+      const dob = new Date(editForm.dateOfBirth);
+      const age = (new Date() - dob) / (365.25 * 24 * 60 * 60 * 1000);
+
+      if (age < 16) {
+        newErrors.dateOfBirth = "Bạn phải từ 16 tuổi trở lên";
+      } else if (age > 100) {
+        newErrors.dateOfBirth = "Tuổi không hợp lệ";
+      }
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  // Handle avatar file selection
+  const handleAvatarFileSelect = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const validation = cloudinaryService.validateImage(file);
+    if (!validation.valid) {
+      setErrors((prev) => ({ ...prev, avatar: validation.error }));
+      return;
+    }
+
     try {
-      const response = await userService.updateProfile(editForm);
-      if (response.success && response.user) {
+      setErrors((prev) => ({ ...prev, avatar: "" }));
+      const previewUrl = URL.createObjectURL(file);
+      setSelectedAvatarFile(file);
+      setLocalAvatarPreview(previewUrl);
+      console.log("📷 File selected:", file.name);
+    } catch (error) {
+      console.error("❌ Preview error:", error);
+      setErrors((prev) => ({ ...prev, avatar: "Có lỗi khi hiển thị preview" }));
+    } finally {
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    }
+  };
+
+  // Clear avatar selection
+  const handleClearAvatar = () => {
+    setSelectedAvatarFile(null);
+    setLocalAvatarPreview(null);
+    setEditForm((prev) => ({ ...prev, avatar: "" }));
+    if (localAvatarPreview?.startsWith("blob:")) {
+      URL.revokeObjectURL(localAvatarPreview);
+    }
+  };
+
+  // Trigger file input
+  const handleAvatarButtonClick = () => {
+    fileInputRef.current?.click();
+  };
+
+  // Cleanup preview URL
+  useEffect(() => {
+    return () => {
+      if (localAvatarPreview?.startsWith("blob:")) {
+        URL.revokeObjectURL(localAvatarPreview);
+      }
+    };
+  }, [localAvatarPreview]);
+
+  // Save avatar only (from modal)
+  const handleSaveAvatar = async () => {
+    if (!selectedAvatarFile) {
+      addNotification("error", "Lỗi", "Vui lòng chọn ảnh");
+      return;
+    }
+
+    try {
+      setUploadingAvatar(true);
+      setErrors((prev) => ({ ...prev, avatar: "" }));
+
+      // Upload to Cloudinary
+      const uploadResult = await cloudinaryService.uploadImage(
+        selectedAvatarFile,
+        {
+          folder: "sakurahome/avatars",
+          tags: ["user", "avatar"],
+        }
+      );
+
+      if (!uploadResult.success) {
+        setErrors((prev) => ({
+          ...prev,
+          avatar: uploadResult.error || "Upload thất bại",
+        }));
+        addNotification("error", "Lỗi", "Upload ảnh thất bại");
+        return;
+      }
+
+      // Use the original secure_url instead of transformed URL
+      const uploadedAvatarUrl = uploadResult.url;
+
+      // Update avatar with required fields (backend requires firstName & lastName)
+      const response = await userService.updateProfile({
+        firstName: user.firstName,
+        lastName: user.lastName,
+        avatar: uploadedAvatarUrl,
+      });
+
+      if (response.success) {
         setUser(response.user);
-        setIsEditing(false);
+        setEditForm(response.user);
+        setSelectedAvatarFile(null);
+        setLocalAvatarPreview(null);
+        setShowAvatarModal(false);
         addNotification(
           "success",
           "Thành công",
-          response.message || "Cập nhật thông tin thành công"
+          "Cập nhật ảnh đại diện thành công"
         );
       } else {
+        setErrors((prev) => ({
+          ...prev,
+          avatar: response.message || "Cập nhật thất bại",
+        }));
         addNotification(
           "error",
           "Lỗi",
-          response.message || "Không thể cập nhật thông tin"
+          response.message || "Không thể cập nhật ảnh"
+        );
+      }
+    } catch (error) {
+      console.error("❌ Save avatar error:", error);
+      setErrors((prev) => ({ ...prev, avatar: "Có lỗi xảy ra khi lưu ảnh" }));
+      addNotification("error", "Lỗi", "Có lỗi xảy ra khi lưu ảnh");
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
+
+  const handleEditProfile = async () => {
+    // Validate form
+    if (!validateForm()) {
+      addNotification("error", "Lỗi", "Vui lòng kiểm tra lại thông tin");
+      return;
+    }
+
+    try {
+      setSaving(true);
+
+      // Upload avatar first if new file selected
+      let uploadedAvatarUrl = null;
+      if (selectedAvatarFile) {
+        console.log("📤 Uploading avatar...");
+        setUploadingAvatar(true);
+
+        const uploadResult = await cloudinaryService.uploadImage(
+          selectedAvatarFile,
+          {
+            folder: "sakurahome/avatars",
+            tags: ["user", "avatar"],
+          }
+        );
+
+        if (uploadResult.success) {
+          // Use the original secure_url instead of transformed URL
+          uploadedAvatarUrl = uploadResult.url;
+          console.log("✅ Avatar uploaded");
+        } else {
+          setErrors((prev) => ({
+            ...prev,
+            avatar: uploadResult.error || "Upload thất bại",
+          }));
+          setUploadingAvatar(false);
+          setSaving(false);
+          addNotification("error", "Lỗi", "Upload ảnh thất bại");
+          return;
+        }
+
+        setUploadingAvatar(false);
+      }
+
+      // Build partial update
+      const updateData = {};
+
+      if (editForm.firstName !== user.firstName)
+        updateData.firstName = editForm.firstName;
+      if (editForm.lastName !== user.lastName)
+        updateData.lastName = editForm.lastName;
+      if (editForm.email !== user.email) updateData.email = editForm.email;
+      if (editForm.phoneNumber !== user.phoneNumber)
+        updateData.phoneNumber = editForm.phoneNumber || null;
+      if (
+        editForm.dateOfBirth !==
+        (user.dateOfBirth ? user.dateOfBirth.split("T")[0] : "")
+      ) {
+        updateData.dateOfBirth = editForm.dateOfBirth || null;
+      }
+
+      const currentGender = getGenderValue(user.gender);
+      const newGender =
+        typeof editForm.gender === "number"
+          ? editForm.gender
+          : getGenderValue(editForm.gender);
+      if (newGender !== currentGender) {
+        updateData.gender = newGender;
+      }
+
+      if (uploadedAvatarUrl) {
+        updateData.avatar = uploadedAvatarUrl;
+      } else if (editForm.avatar !== user.avatar) {
+        updateData.avatar = editForm.avatar || null;
+      }
+
+      if (editForm.preferredLanguage !== user.preferredLanguage) {
+        updateData.preferredLanguage = editForm.preferredLanguage;
+      }
+      if (editForm.preferredCurrency !== user.preferredCurrency) {
+        updateData.preferredCurrency = editForm.preferredCurrency;
+      }
+
+      if (Object.keys(updateData).length === 0) {
+        addNotification("info", "Thông báo", "Không có thay đổi nào");
+        setIsEditing(false);
+        setSaving(false);
+        return;
+      }
+
+      console.log("📤 Updating profile:", updateData);
+
+      const response = await userService.updateProfile(updateData);
+
+      if (response.success && response.user) {
+        setUser(response.user);
+        setEditForm(response.user);
+        setIsEditing(false);
+        setSelectedAvatarFile(null);
+        setLocalAvatarPreview(null);
+        addNotification(
+          "success",
+          "Thành công",
+          "Cập nhật thông tin thành công"
+        );
+      } else {
+        if (response.error && typeof response.error === "object") {
+          setErrors(response.error);
+        }
+        addNotification(
+          "error",
+          "Lỗi",
+          response.message || "Không thể cập nhật"
         );
       }
     } catch (error) {
       console.error("Error updating profile:", error);
       addNotification("error", "Lỗi", "Không thể cập nhật thông tin");
+    } finally {
+      setSaving(false);
+      setUploadingAvatar(false);
     }
   };
 
@@ -243,7 +541,10 @@ const UserProfile = () => {
                     </span>
                   )}
                 </div>
-                <button className="absolute bottom-0 right-0 bg-white rounded-full p-2 shadow-lg hover:shadow-xl transition-shadow">
+                <button
+                  onClick={() => setShowAvatarModal(true)}
+                  className="absolute bottom-0 right-0 bg-white rounded-full p-2 shadow-lg hover:shadow-xl transition-shadow"
+                >
                   <Camera className="w-4 h-4 text-gray-600" />
                 </button>
               </div>
@@ -336,6 +637,10 @@ const UserProfile = () => {
             setEditForm={setEditForm}
             setIsEditing={setIsEditing}
             handleEditProfile={handleEditProfile}
+            errors={errors}
+            setErrors={setErrors}
+            saving={saving}
+            uploadingAvatar={uploadingAvatar}
           />
         )}
 
@@ -360,6 +665,27 @@ const UserProfile = () => {
 
         {activeTab === "notifications" && <NotificationsTab user={user} />}
       </div>
+
+      {/* Avatar Upload Modal */}
+      <AvatarUploadModal
+        show={showAvatarModal}
+        onClose={() => {
+          setShowAvatarModal(false);
+          setSelectedAvatarFile(null);
+          setLocalAvatarPreview(null);
+          setErrors((prev) => ({ ...prev, avatar: "" }));
+        }}
+        user={user}
+        localAvatarPreview={localAvatarPreview}
+        selectedAvatarFile={selectedAvatarFile}
+        uploadingAvatar={uploadingAvatar}
+        errors={errors}
+        fileInputRef={fileInputRef}
+        handleAvatarFileSelect={handleAvatarFileSelect}
+        handleAvatarButtonClick={handleAvatarButtonClick}
+        handleClearAvatar={handleClearAvatar}
+        handleSaveAvatar={handleSaveAvatar}
+      />
     </div>
   );
 };
@@ -372,315 +698,422 @@ const ProfileTab = ({
   setEditForm,
   setIsEditing,
   handleEditProfile,
-}) => (
-  <div className="bg-white rounded-lg shadow-sm p-6">
-    <div className="flex justify-between items-center mb-6">
-      <h2 className="text-xl font-semibold text-gray-900">Thông tin cá nhân</h2>
-      {!isEditing ? (
-        <button
-          onClick={() => setIsEditing(true)}
-          className="flex items-center space-x-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
-        >
-          <Edit3 className="w-4 h-4" />
-          <span>Chỉnh sửa</span>
-        </button>
-      ) : (
-        <div className="flex space-x-2">
+  errors,
+  setErrors,
+  saving,
+  uploadingAvatar,
+}) => {
+  // Helper to clear error on input change
+  const handleInputChange = (field, value) => {
+    setEditForm((prev) => ({ ...prev, [field]: value }));
+    if (errors[field]) {
+      setErrors((prev) => ({ ...prev, [field]: "" }));
+    }
+  };
+
+  return (
+    <div className="bg-white rounded-lg shadow-sm p-6">
+      <div className="flex justify-between items-center mb-6">
+        <h2 className="text-xl font-semibold text-gray-900">
+          Thông tin cá nhân
+        </h2>
+        {!isEditing ? (
           <button
-            onClick={handleEditProfile}
-            className="flex items-center space-x-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
+            onClick={() => setIsEditing(true)}
+            className="flex items-center space-x-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
           >
-            <Save className="w-4 h-4" />
-            <span>Lưu</span>
+            <Edit3 className="w-4 h-4" />
+            <span>Chỉnh sửa</span>
           </button>
-          <button
-            onClick={() => setIsEditing(false)}
-            className="flex items-center space-x-2 px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition-colors"
-          >
-            <X className="w-4 h-4" />
-            <span>Hủy</span>
-          </button>
+        ) : (
+          <div className="flex space-x-2">
+            <button
+              onClick={handleEditProfile}
+              disabled={saving || uploadingAvatar}
+              className="flex items-center space-x-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {saving || uploadingAvatar ? (
+                <>
+                  <Loader className="w-4 h-4 animate-spin" />
+                  <span>
+                    {uploadingAvatar ? "Đang upload..." : "Đang lưu..."}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <Save className="w-4 h-4" />
+                  <span>Lưu thay đổi</span>
+                </>
+              )}
+            </button>
+            <button
+              onClick={() => {
+                setIsEditing(false);
+                setErrors({});
+              }}
+              disabled={saving || uploadingAvatar}
+              className="flex items-center space-x-2 px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <X className="w-4 h-4" />
+              <span>Hủy</span>
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Error banner */}
+      {errors.general && (
+        <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg">
+          <p className="text-red-600 text-sm flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4" />
+            {errors.general}
+          </p>
         </div>
       )}
-    </div>
 
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-      {/* Personal Information */}
-      <div className="space-y-4">
-        <h3 className="text-lg font-medium text-gray-900 mb-4">
-          Thông tin cơ bản
-        </h3>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {/* Personal Information */}
+        <div className="space-y-4">
+          <h3 className="text-lg font-medium text-gray-900 mb-4">
+            Thông tin cơ bản
+          </h3>
 
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            Họ
-          </label>
-          {isEditing ? (
-            <input
-              type="text"
-              value={editForm.firstName || ""}
-              onChange={(e) =>
-                setEditForm({ ...editForm, firstName: e.target.value })
-              }
-              className="w-full px-3 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 focus:bg-white placeholder-gray-500"
-              placeholder="Nhập họ của bạn"
-            />
-          ) : (
-            <p className="text-gray-900">
-              {user?.firstName || "Chưa cập nhật"}
-            </p>
-          )}
-        </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Họ <span className="text-red-500">*</span>
+            </label>
+            {isEditing ? (
+              <>
+                <input
+                  type="text"
+                  value={editForm.firstName || ""}
+                  onChange={(e) =>
+                    handleInputChange("firstName", e.target.value)
+                  }
+                  className={`w-full px-3 py-2 bg-white text-gray-900 border ${
+                    errors.firstName ? "border-red-500" : "border-gray-300"
+                  } rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 placeholder-gray-500`}
+                  placeholder="Nhập họ của bạn"
+                  maxLength={100}
+                />
+                {errors.firstName && (
+                  <p className="text-red-500 text-sm mt-1">
+                    {errors.firstName}
+                  </p>
+                )}
+              </>
+            ) : (
+              <p className="text-gray-900">
+                {user?.firstName || "Chưa cập nhật"}
+              </p>
+            )}
+          </div>
 
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            Tên
-          </label>
-          {isEditing ? (
-            <input
-              type="text"
-              value={editForm.lastName || ""}
-              onChange={(e) =>
-                setEditForm({ ...editForm, lastName: e.target.value })
-              }
-              className="w-full px-3 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 focus:bg-white placeholder-gray-500"
-              placeholder="Nhập tên của bạn"
-            />
-          ) : (
-            <p className="text-gray-900">{user?.lastName || "Chưa cập nhật"}</p>
-          )}
-        </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Tên <span className="text-red-500">*</span>
+            </label>
+            {isEditing ? (
+              <>
+                <input
+                  type="text"
+                  value={editForm.lastName || ""}
+                  onChange={(e) =>
+                    handleInputChange("lastName", e.target.value)
+                  }
+                  className={`w-full px-3 py-2 bg-white text-gray-900 border ${
+                    errors.lastName ? "border-red-500" : "border-gray-300"
+                  } rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 placeholder-gray-500`}
+                  placeholder="Nhập tên của bạn"
+                  maxLength={100}
+                />
+                {errors.lastName && (
+                  <p className="text-red-500 text-sm mt-1">{errors.lastName}</p>
+                )}
+              </>
+            ) : (
+              <p className="text-gray-900">
+                {user?.lastName || "Chưa cập nhật"}
+              </p>
+            )}
+          </div>
 
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            Email
-          </label>
-          <div className="flex items-center space-x-2">
-            <Mail className="w-4 h-4 text-gray-400" />
-            <p className="text-gray-900">{user?.email}</p>
-            {user?.emailVerified && (
-              <span className="text-green-600 text-sm">✓ Đã xác thực</span>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Email <span className="text-red-500">*</span>
+            </label>
+            {isEditing ? (
+              <>
+                <input
+                  type="email"
+                  value={editForm.email || ""}
+                  onChange={(e) => handleInputChange("email", e.target.value)}
+                  className={`w-full px-3 py-2 bg-white text-gray-900 border ${
+                    errors.email ? "border-red-500" : "border-gray-300"
+                  } rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 placeholder-gray-500`}
+                  placeholder="user@example.com"
+                  maxLength={256}
+                />
+                {errors.email && (
+                  <p className="text-red-500 text-sm mt-1">{errors.email}</p>
+                )}
+                <p className="text-xs text-gray-500 mt-1">
+                  ⚠️ Email được dùng để đăng nhập
+                </p>
+              </>
+            ) : (
+              <div className="flex items-center space-x-2">
+                <Mail className="w-4 h-4 text-gray-400" />
+                <p className="text-gray-900">{user?.email}</p>
+                {user?.emailVerified && (
+                  <span className="text-green-600 text-sm">✓ Đã xác thực</span>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Số điện thoại{" "}
+              <span className="text-xs text-gray-500">(10-11 chữ số)</span>
+            </label>
+            {isEditing ? (
+              <>
+                <input
+                  type="tel"
+                  value={editForm.phoneNumber || ""}
+                  onChange={(e) =>
+                    handleInputChange("phoneNumber", e.target.value)
+                  }
+                  className={`w-full px-3 py-2 bg-white text-gray-900 border ${
+                    errors.phoneNumber ? "border-red-500" : "border-gray-300"
+                  } rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 placeholder-gray-500`}
+                  placeholder="0901234567"
+                />
+                {errors.phoneNumber && (
+                  <p className="text-red-500 text-sm mt-1">
+                    {errors.phoneNumber}
+                  </p>
+                )}
+              </>
+            ) : (
+              <div className="flex items-center space-x-2">
+                <Phone className="w-4 h-4 text-gray-400" />
+                <p className="text-gray-900">
+                  {user?.phoneNumber || "Chưa cập nhật"}
+                </p>
+                {user?.phoneVerified && (
+                  <span className="text-green-600 text-sm">✓ Đã xác thực</span>
+                )}
+              </div>
             )}
           </div>
         </div>
 
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            Số điện thoại
-          </label>
-          {isEditing ? (
-            <input
-              type="tel"
-              value={editForm.phoneNumber || ""}
-              onChange={(e) =>
-                setEditForm({ ...editForm, phoneNumber: e.target.value })
-              }
-              className="w-full px-3 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 focus:bg-white placeholder-gray-500"
-              placeholder="Nhập số điện thoại"
-            />
-          ) : (
-            <div className="flex items-center space-x-2">
-              <Phone className="w-4 h-4 text-gray-400" />
-              <p className="text-gray-900">
-                {user?.phoneNumber || "Chưa cập nhật"}
-              </p>
-              {user?.phoneVerified && (
-                <span className="text-green-600 text-sm">✓ Đã xác thực</span>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
+        {/* Additional Information */}
+        <div className="space-y-4">
+          <h3 className="text-lg font-medium text-gray-900 mb-4">
+            Thông tin bổ sung
+          </h3>
 
-      {/* Additional Information */}
-      <div className="space-y-4">
-        <h3 className="text-lg font-medium text-gray-900 mb-4">
-          Thông tin bổ sung
-        </h3>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Ngày sinh{" "}
+              <span className="text-xs text-gray-500">(16-100 tuổi)</span>
+            </label>
+            {isEditing ? (
+              <>
+                <input
+                  type="date"
+                  value={
+                    editForm.dateOfBirth
+                      ? editForm.dateOfBirth.split("T")[0]
+                      : ""
+                  }
+                  onChange={(e) =>
+                    handleInputChange("dateOfBirth", e.target.value)
+                  }
+                  className={`w-full px-3 py-2 bg-white text-gray-900 border ${
+                    errors.dateOfBirth ? "border-red-500" : "border-gray-300"
+                  } rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500`}
+                />
+                {errors.dateOfBirth && (
+                  <p className="text-red-500 text-sm mt-1">
+                    {errors.dateOfBirth}
+                  </p>
+                )}
+              </>
+            ) : (
+              <div className="flex items-center space-x-2">
+                <Calendar className="w-4 h-4 text-gray-400" />
+                <p className="text-gray-900">
+                  {user?.dateOfBirth
+                    ? new Date(user.dateOfBirth).toLocaleDateString("vi-VN")
+                    : "Chưa cập nhật"}
+                </p>
+              </div>
+            )}
+          </div>
 
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            Ngày sinh
-          </label>
-          {isEditing ? (
-            <input
-              type="date"
-              value={
-                editForm.dateOfBirth ? editForm.dateOfBirth.split("T")[0] : ""
-              }
-              onChange={(e) =>
-                setEditForm({ ...editForm, dateOfBirth: e.target.value })
-              }
-              className="w-full px-3 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 focus:bg-white"
-            />
-          ) : (
-            <div className="flex items-center space-x-2">
-              <Calendar className="w-4 h-4 text-gray-400" />
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Giới tính
+            </label>
+            {isEditing ? (
+              <select
+                value={editForm.gender || 0}
+                onChange={(e) =>
+                  handleInputChange("gender", parseInt(e.target.value))
+                }
+                className="w-full px-3 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500"
+              >
+                <option value={0} className="text-gray-900">
+                  Không xác định
+                </option>
+                <option value={1} className="text-gray-900">
+                  Nam
+                </option>
+                <option value={2} className="text-gray-900">
+                  Nữ
+                </option>
+                <option value={3} className="text-gray-900">
+                  Khác
+                </option>
+                <option value={4} className="text-gray-900">
+                  Không muốn tiết lộ
+                </option>
+              </select>
+            ) : (
               <p className="text-gray-900">
-                {user?.dateOfBirth
-                  ? new Date(user.dateOfBirth).toLocaleDateString("vi-VN")
+                {user?.gender === 0
+                  ? "Không xác định"
+                  : user?.gender === 1
+                  ? "Nam"
+                  : user?.gender === 2
+                  ? "Nữ"
+                  : user?.gender === 3
+                  ? "Khác"
+                  : user?.gender === 4
+                  ? "Không muốn tiết lộ"
                   : "Chưa cập nhật"}
               </p>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
 
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            Giới tính
-          </label>
-          {isEditing ? (
-            <select
-              value={editForm.gender || 0}
-              onChange={(e) =>
-                setEditForm({ ...editForm, gender: parseInt(e.target.value) })
-              }
-              className="w-full px-3 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 focus:bg-white"
-            >
-              <option value={0} className="text-gray-900">
-                Không xác định
-              </option>
-              <option value={1} className="text-gray-900">
-                Nam
-              </option>
-              <option value={2} className="text-gray-900">
-                Nữ
-              </option>
-              <option value={3} className="text-gray-900">
-                Khác
-              </option>
-              <option value={4} className="text-gray-900">
-                Không muốn tiết lộ
-              </option>
-            </select>
-          ) : (
-            <p className="text-gray-900">
-              {user?.gender === 0
-                ? "Không xác định"
-                : user?.gender === 1
-                ? "Nam"
-                : user?.gender === 2
-                ? "Nữ"
-                : user?.gender === 3
-                ? "Khác"
-                : user?.gender === 4
-                ? "Không muốn tiết lộ"
-                : "Chưa cập nhật"}
-            </p>
-          )}
-        </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Ngôn ngữ ưa thích
+            </label>
+            {isEditing ? (
+              <select
+                value={editForm.preferredLanguage || "vi"}
+                onChange={(e) =>
+                  handleInputChange("preferredLanguage", e.target.value)
+                }
+                className="w-full px-3 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500"
+              >
+                <option value="vi" className="text-gray-900">
+                  Tiếng Việt
+                </option>
+                <option value="en" className="text-gray-900">
+                  English
+                </option>
+                <option value="ja" className="text-gray-900">
+                  日本語
+                </option>
+              </select>
+            ) : (
+              <div className="flex items-center space-x-2">
+                <Globe className="w-4 h-4 text-gray-400" />
+                <p className="text-gray-900">
+                  {user?.preferredLanguage === "vi"
+                    ? "Tiếng Việt"
+                    : user?.preferredLanguage === "en"
+                    ? "English"
+                    : user?.preferredLanguage === "ja"
+                    ? "日本語"
+                    : "Tiếng Việt"}
+                </p>
+              </div>
+            )}
+          </div>
 
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            Ngôn ngữ ưa thích
-          </label>
-          {isEditing ? (
-            <select
-              value={editForm.preferredLanguage || "vi"}
-              onChange={(e) =>
-                setEditForm({ ...editForm, preferredLanguage: e.target.value })
-              }
-              className="w-full px-3 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 focus:bg-white"
-            >
-              <option value="vi" className="text-gray-900">
-                Tiếng Việt
-              </option>
-              <option value="en" className="text-gray-900">
-                English
-              </option>
-              <option value="ja" className="text-gray-900">
-                日本語
-              </option>
-            </select>
-          ) : (
-            <div className="flex items-center space-x-2">
-              <Globe className="w-4 h-4 text-gray-400" />
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Tiền tệ ưa thích
+            </label>
+            {isEditing ? (
+              <select
+                value={editForm.preferredCurrency || "VND"}
+                onChange={(e) =>
+                  handleInputChange("preferredCurrency", e.target.value)
+                }
+                className="w-full px-3 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500"
+              >
+                <option value="VND" className="text-gray-900">
+                  VND - Việt Nam Đồng
+                </option>
+                <option value="USD" className="text-gray-900">
+                  USD - US Dollar
+                </option>
+                <option value="JPY" className="text-gray-900">
+                  JPY - Japanese Yen
+                </option>
+              </select>
+            ) : (
               <p className="text-gray-900">
-                {user?.preferredLanguage === "vi"
-                  ? "Tiếng Việt"
-                  : user?.preferredLanguage === "en"
-                  ? "English"
-                  : user?.preferredLanguage === "ja"
-                  ? "日本語"
-                  : "Tiếng Việt"}
+                {user?.preferredCurrency || "VND"}
               </p>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Account Stats */}
+      <div className="mt-8 pt-6 border-t border-gray-200">
+        <h3 className="text-lg font-medium text-gray-900 mb-4">
+          Thống kê tài khoản
+        </h3>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="bg-blue-50 p-4 rounded-lg">
+            <div className="text-2xl font-bold text-blue-600">
+              {user?.points || 0}
             </div>
-          )}
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            Tiền tệ ưa thích
-          </label>
-          {isEditing ? (
-            <select
-              value={editForm.preferredCurrency || "VND"}
-              onChange={(e) =>
-                setEditForm({ ...editForm, preferredCurrency: e.target.value })
-              }
-              className="w-full px-3 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 focus:bg-white"
-            >
-              <option value="VND" className="text-gray-900">
-                VND - Việt Nam Đồng
-              </option>
-              <option value="USD" className="text-gray-900">
-                USD - US Dollar
-              </option>
-              <option value="JPY" className="text-gray-900">
-                JPY - Japanese Yen
-              </option>
-            </select>
-          ) : (
-            <p className="text-gray-900">{user?.preferredCurrency || "VND"}</p>
-          )}
+            <div className="text-sm text-blue-600">Điểm tích lũy</div>
+          </div>
+          <div className="bg-green-50 p-4 rounded-lg">
+            <div className="text-2xl font-bold text-green-600">
+              {user?.totalOrders || 0}
+            </div>
+            <div className="text-sm text-green-600">Tổng đơn hàng</div>
+          </div>
+          <div className="bg-purple-50 p-4 rounded-lg">
+            <div className="text-2xl font-bold text-purple-600">
+              {new Intl.NumberFormat("vi-VN").format(user?.totalSpent || 0)}₫
+            </div>
+            <div className="text-sm text-purple-600">Tổng chi tiêu</div>
+          </div>
+          <div
+            className={`p-4 rounded-lg ${
+              user?.tier === "Bronze"
+                ? "text-amber-600 bg-amber-50"
+                : user?.tier === "Silver"
+                ? "text-gray-600 bg-gray-50"
+                : user?.tier === "Gold"
+                ? "text-yellow-600 bg-yellow-50"
+                : user?.tier === "Platinum"
+                ? "text-purple-600 bg-purple-50"
+                : "text-gray-600 bg-gray-50"
+            }`}
+          >
+            <div className="text-2xl font-bold">{user?.tier || "Bronze"}</div>
+            <div className="text-sm">Hạng thành viên</div>
+          </div>
         </div>
       </div>
     </div>
-
-    {/* Account Stats */}
-    <div className="mt-8 pt-6 border-t border-gray-200">
-      <h3 className="text-lg font-medium text-gray-900 mb-4">
-        Thống kê tài khoản
-      </h3>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-blue-50 p-4 rounded-lg">
-          <div className="text-2xl font-bold text-blue-600">
-            {user?.points || 0}
-          </div>
-          <div className="text-sm text-blue-600">Điểm tích lũy</div>
-        </div>
-        <div className="bg-green-50 p-4 rounded-lg">
-          <div className="text-2xl font-bold text-green-600">
-            {user?.totalOrders || 0}
-          </div>
-          <div className="text-sm text-green-600">Tổng đơn hàng</div>
-        </div>
-        <div className="bg-purple-50 p-4 rounded-lg">
-          <div className="text-2xl font-bold text-purple-600">
-            {new Intl.NumberFormat("vi-VN").format(user?.totalSpent || 0)}₫
-          </div>
-          <div className="text-sm text-purple-600">Tổng chi tiêu</div>
-        </div>
-        <div
-          className={`p-4 rounded-lg ${
-            user?.tier === "Bronze"
-              ? "text-amber-600 bg-amber-50"
-              : user?.tier === "Silver"
-              ? "text-gray-600 bg-gray-50"
-              : user?.tier === "Gold"
-              ? "text-yellow-600 bg-yellow-50"
-              : user?.tier === "Platinum"
-              ? "text-purple-600 bg-purple-50"
-              : "text-gray-600 bg-gray-50"
-          }`}
-        >
-          <div className="text-2xl font-bold">{user?.tier || "Bronze"}</div>
-          <div className="text-sm">Hạng thành viên</div>
-        </div>
-      </div>
-    </div>
-  </div>
-);
+  );
+};
 
 // Security Tab Component
 const SecurityTab = ({
@@ -881,14 +1314,14 @@ const SecurityTab = ({
 );
 
 // Activities Tab Component
-const ActivitiesTab = ({ activities }) => (
+const ActivitiesTab = ({ activities = [] }) => (
   <div className="bg-white rounded-lg shadow-sm p-6">
     <h2 className="text-xl font-semibold text-gray-900 mb-6">
       Lịch sử hoạt động
     </h2>
 
     <div className="space-y-4">
-      {activities.map((activity) => (
+      {Array.isArray(activities) && activities.map((activity) => (
         <div
           key={activity.id}
           className="flex items-center space-x-4 p-4 border border-gray-200 rounded-lg"
@@ -934,5 +1367,148 @@ const ActivitiesTab = ({ activities }) => (
     </div>
   </div>
 );
+
+// Avatar Upload Modal Component
+const AvatarUploadModal = ({
+  show,
+  onClose,
+  user,
+  localAvatarPreview,
+  selectedAvatarFile,
+  uploadingAvatar,
+  errors,
+  fileInputRef,
+  handleAvatarFileSelect,
+  handleAvatarButtonClick,
+  handleClearAvatar,
+  handleSaveAvatar,
+}) => {
+  if (!show) return null;
+
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+      <div className="bg-white rounded-lg max-w-md w-full p-6">
+        {/* Header */}
+        <div className="flex justify-between items-center mb-6">
+          <h3 className="text-xl font-semibold text-gray-900">
+            Cập nhật ảnh đại diện
+          </h3>
+          <button
+            onClick={onClose}
+            disabled={uploadingAvatar}
+            className="text-gray-400 hover:text-gray-600 transition-colors disabled:opacity-50"
+          >
+            <X className="w-6 h-6" />
+          </button>
+        </div>
+
+        {/* Current Avatar Preview */}
+        <div className="mb-6">
+          <div className="flex justify-center mb-4">
+            <div className="relative">
+              <div className="h-32 w-32 rounded-full bg-gradient-to-br from-red-500 to-pink-500 flex items-center justify-center text-white text-3xl font-bold overflow-hidden">
+                {localAvatarPreview || selectedAvatarFile ? (
+                  <img
+                    src={localAvatarPreview}
+                    alt="Preview"
+                    className="h-32 w-32 rounded-full object-cover"
+                  />
+                ) : user?.avatar ? (
+                  <img
+                    src={user.avatar}
+                    alt="Avatar"
+                    className="h-32 w-32 rounded-full object-cover"
+                  />
+                ) : (
+                  <span>
+                    {user?.firstName?.[0]}
+                    {user?.lastName?.[0]}
+                  </span>
+                )}
+              </div>
+
+              {(localAvatarPreview || selectedAvatarFile) && (
+                <button
+                  onClick={handleClearAvatar}
+                  disabled={uploadingAvatar}
+                  className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1.5 hover:bg-red-600 transition-colors disabled:opacity-50"
+                  title="Xóa ảnh đã chọn"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Error Display */}
+          {errors.avatar && (
+            <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+              <p className="text-red-600 text-sm flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4" />
+                {errors.avatar}
+              </p>
+            </div>
+          )}
+
+          {/* Hidden File Input */}
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/gif"
+            onChange={handleAvatarFileSelect}
+            className="hidden"
+          />
+
+          {/* Upload Button */}
+          <div className="space-y-3">
+            <button
+              onClick={handleAvatarButtonClick}
+              disabled={uploadingAvatar}
+              className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Upload className="w-5 h-5" />
+              <span>Chọn ảnh từ máy tính</span>
+            </button>
+
+            {/* Info */}
+            <div className="text-xs text-gray-500 space-y-1">
+              <p>• Định dạng: JPG, PNG, WEBP, GIF</p>
+              <p>• Kích thước tối đa: 10MB</p>
+              <p>• Khuyến nghị: Ảnh vuông, tỉ lệ 1:1</p>
+            </div>
+          </div>
+        </div>
+
+        {/* Action Buttons */}
+        <div className="flex gap-3">
+          <button
+            onClick={onClose}
+            disabled={uploadingAvatar}
+            className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Hủy
+          </button>
+          <button
+            onClick={handleSaveAvatar}
+            disabled={!selectedAvatarFile || uploadingAvatar}
+            className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+          >
+            {uploadingAvatar ? (
+              <>
+                <Loader className="w-4 h-4 animate-spin" />
+                <span>Đang upload...</span>
+              </>
+            ) : (
+              <>
+                <Save className="w-4 h-4" />
+                <span>Lưu ảnh</span>
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 export default UserProfile;

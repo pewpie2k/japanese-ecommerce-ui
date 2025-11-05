@@ -14,6 +14,7 @@ import { addressService } from "./addressService.js";
 import { couponService } from "./couponService.js";
 import { shippingService } from "./shippingService.js";
 import { analyticsService } from "./analyticsService.js";
+import { cloudinaryService } from "./cloudinaryService.js";
 
 // Export individual services for named imports
 export {
@@ -28,6 +29,7 @@ export {
   couponService,
   shippingService,
   analyticsService,
+  cloudinaryService,
   apiClient,
 };
 
@@ -44,6 +46,7 @@ export default {
   couponService,
   shippingService,
   analyticsService,
+  cloudinaryService,
   apiClient,
 };
 
