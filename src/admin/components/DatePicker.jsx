@@ -44,7 +44,7 @@ const DatePicker = ({
     <div className="relative">
       {/* Icon Calendar - Click to open DatePicker */}
       <span
-        className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-zen-gray-400 z-10 cursor-pointer hover:text-sakura-primary transition-colors"
+        className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-zen-gray-400 z-10 cursor-pointer hover:text-sakuko-primary transition-colors"
         onClick={() => setIsOpen(!isOpen)}
         title="Mở lịch chọn ngày"
       >

@@ -9,18 +9,25 @@ import {
 } from "lucide-react";
 import { formatPrice } from "../../../utils/dataTransform";
 import { orderService } from "../../../services/orderService";
+import { useNotifications } from "../../../hooks/useNotifications";
 
 const Step3OrderSuccess = ({
   orderResult,
   onContinueShopping,
   onViewOrder,
 }) => {
+  const { addNotification } = useNotifications();
+
   const handleDownloadInvoice = async () => {
     try {
       await checkoutApi.downloadInvoice(orderResult.id);
     } catch (error) {
       console.error("Failed to download invoice:", error);
-      alert("Không thể tải hóa đơn. Vui lòng thử lại sau.");
+      addNotification(
+        "error",
+        "Lỗi",
+        "Không thể tải hóa đơn. Vui lòng thử lại sau."
+      );
     }
   };
 
@@ -53,7 +60,7 @@ const Step3OrderSuccess = ({
         </h1>
 
         <p className="text-lg text-gray-600 mb-2">
-          Cảm ơn bạn đã tin tương và đặt hàng tại SakuraHome
+          Cảm ơn bạn đã tin tương và đặt hàng tại sakukoHome
         </p>
         <p className="text-gray-600">
           Chúng tôi đã nhận được đơn hàng và sẽ xử lý trong thời gian sớm nhất.
@@ -302,7 +309,7 @@ const Step3OrderSuccess = ({
           </div>
           <div className="flex items-center justify-center space-x-2 text-green-600">
             <Mail className="w-4 h-4" />
-            <span className="font-medium">support@sakurahome.vn</span>
+            <span className="font-medium">support@sakukohome.vn</span>
           </div>
         </div>
 
@@ -316,7 +323,7 @@ const Step3OrderSuccess = ({
       {/* Thank You Message */}
       <div className="text-center mt-8 mb-4">
         <p className="text-lg text-gray-600">
-          Cảm ơn bạn đã lựa chọn SakuraHome!
+          Cảm ơn bạn đã lựa chọn sakukoHome!
         </p>
         <p className="text-gray-500">
           Chúng tôi hy vọng bạn sẽ hài lòng với sản phẩm và dịch vụ.

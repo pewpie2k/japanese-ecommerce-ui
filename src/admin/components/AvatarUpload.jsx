@@ -77,10 +77,10 @@ const AvatarUpload = ({
           transition-all duration-200 group
           ${
             isDragOver
-              ? "border-sakura-primary bg-sakura-50"
+              ? "border-sakuko-primary bg-sakuko-50"
               : avatarPreview
-              ? "border-zen-gray-300 hover:border-sakura-primary"
-              : "border-zen-gray-300 hover:border-sakura-primary hover:bg-zen-gray-50"
+              ? "border-zen-gray-300 hover:border-sakuko-primary"
+              : "border-zen-gray-300 hover:border-sakuko-primary hover:bg-zen-gray-50"
           }
           ${error ? "border-error bg-red-50" : ""}
         `}
@@ -136,7 +136,7 @@ const AvatarUpload = ({
             </div>
           </>
         ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center text-zen-gray-400 group-hover:text-sakura-primary transition-colors">
+          <div className="w-full h-full flex flex-col items-center justify-center text-zen-gray-400 group-hover:text-sakuko-primary transition-colors">
             {isDragOver ? (
               <>
                 <Upload className="h-8 w-8 mb-2" />

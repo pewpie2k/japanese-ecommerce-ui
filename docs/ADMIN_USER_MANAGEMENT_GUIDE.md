@@ -136,7 +136,7 @@ POST /api/admin/users/create
 {
   "firstName": "Lê",
   "lastName": "Văn B",
-  "email": "staff@sakurahome.com",
+  "email": "staff@sakukohome.com",
   "password": "Staff123!",
   "phoneNumber": "+84901234567",
   "dateOfBirth": "1990-01-15",
@@ -429,4 +429,4 @@ Soft delete (không xóa vĩnh viễn):
 
 ---
 
-**🌸 SakuraHome E-commerce - Admin Panel**
+**🌸 sakukoHome E-commerce - Admin Panel**

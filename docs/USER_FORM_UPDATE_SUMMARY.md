@@ -88,7 +88,7 @@
 {
   "firstName": "Lê",
   "lastName": "Văn B",
-  "email": "staff@sakurahome.com",
+  "email": "staff@sakukohome.com",
   "password": "Staff123!",
   "phoneNumber": "+84901234567",
   "dateOfBirth": "1990-01-15",

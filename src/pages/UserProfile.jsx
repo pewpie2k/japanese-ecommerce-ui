@@ -259,7 +259,7 @@ const UserProfile = () => {
       const uploadResult = await cloudinaryService.uploadImage(
         selectedAvatarFile,
         {
-          folder: "sakurahome/avatars",
+          folder: "sakukohome/avatars",
           tags: ["user", "avatar"],
         }
       );
@@ -333,7 +333,7 @@ const UserProfile = () => {
         const uploadResult = await cloudinaryService.uploadImage(
           selectedAvatarFile,
           {
-            folder: "sakurahome/avatars",
+            folder: "sakukohome/avatars",
             tags: ["user", "avatar"],
           }
         );

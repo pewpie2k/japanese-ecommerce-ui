@@ -65,7 +65,7 @@ const handleSubmit = async (e) => {
     const uploadResult = await cloudinaryService.uploadImage(
       selectedAvatarFile,
       {
-        folder: "sakurahome/avatars",
+        folder: "sakukohome/avatars",
         tags: ["user", "avatar"],
       }
     );

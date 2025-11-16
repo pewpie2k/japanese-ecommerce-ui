@@ -39,8 +39,10 @@ import {
   AuthProvider,
   useAuth as useAuthContext,
 } from "./contexts/AuthContext";
+import { NotificationProvider } from "./contexts/NotificationContext";
 import { useCart } from "./hooks/useCart";
 import { useWishlist } from "./hooks/useWishlist";
+import { useNotifications } from "./hooks/useNotifications";
 
 const initialUIState = {
   isMenuOpen: false,
@@ -98,7 +100,9 @@ const useUIState = () => {
   };
 };
 
-const useNotifications = () => {
+// LOCAL NOTIFICATION HOOK - DEPRECATED (keeping for backward compatibility)
+// Use NotificationContext instead
+const useLocalNotifications = () => {
   const [notifications, setNotifications] = useState([]);
 
   const addNotification = useCallback((type, title, message) => {
@@ -153,19 +157,21 @@ const LoadingFallback = () => (
 const App = () => {
   return (
     <AuthProvider>
-      <CartProvider>
-        <Router>
-          <Suspense fallback={<LoadingFallback />}>
-            <Routes>
-              {/* Admin Routes - Lazy loaded */}
-              <Route path="/admin/*" element={<AdminRouter />} />
+      <NotificationProvider>
+        <CartProvider>
+          <Router>
+            <Suspense fallback={<LoadingFallback />}>
+              <Routes>
+                {/* Admin Routes - Lazy loaded */}
+                <Route path="/admin/*" element={<AdminRouter />} />
 
-              {/* Customer Routes */}
-              <Route path="/*" element={<AppContent />} />
-            </Routes>
-          </Suspense>
-        </Router>
-      </CartProvider>
+                {/* Customer Routes */}
+                <Route path="/*" element={<AppContent />} />
+              </Routes>
+            </Suspense>
+          </Router>
+        </CartProvider>
+      </NotificationProvider>
     </AuthProvider>
   );
 };
@@ -190,11 +196,13 @@ const AppContent = () => {
     loadWishlist,
   } = useWishlist();
 
+  // 🎯 NEW: Use global NotificationContext instead of local state
+  const { showToast, dismissToast, toastNotifications } = useNotifications();
+
   const navigate = useNavigate();
 
   // 🎯 OPTIMIZATION 6: Use custom hooks instead of multiple useState
-  const { notifications, addNotification, removeNotification } =
-    useNotifications();
+  // Local notifications removed - using NotificationContext
   const {
     uiState,
     formState,
@@ -203,6 +211,14 @@ const AppContent = () => {
     updateForm,
     updateQuickView,
   } = useUIState();
+
+  // Wrapper function for backward compatibility
+  const addNotification = useCallback(
+    (type, title, message) => {
+      showToast({ type, title, message });
+    },
+    [showToast]
+  );
 
   // 🎯 OPTIMIZATION 7: Memoized reload function
   const reloadUserData = useCallback(async () => {
@@ -474,8 +490,8 @@ const AppContent = () => {
     try {
       if (navigator.share) {
         await navigator.share({
-          title: "SakuraHome - Cửa hàng nội thất",
-          text: "Khám phá những sản phẩm nội thất tuyệt vời tại SakuraHome!",
+          title: "sakukoHome - Cửa hàng nội thất",
+          text: "Khám phá những sản phẩm nội thất tuyệt vời tại sakukoHome!",
           url: window.location.href,
         });
       } else {
@@ -552,8 +568,8 @@ const AppContent = () => {
   return (
     <>
       <NotificationBar
-        notifications={notifications}
-        onClose={removeNotification}
+        notifications={toastNotifications}
+        onClose={dismissToast}
       />
 
       <MemoizedHeader {...headerProps} />

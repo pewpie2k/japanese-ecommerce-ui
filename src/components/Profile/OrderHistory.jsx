@@ -11,14 +11,37 @@ import {
   Filter,
   Search,
   Calendar,
+  AlertCircle,
+  FileText,
+  ShoppingCart,
 } from "lucide-react";
 import { orderService } from "../../services/orderService";
+import {
+  OrderStatus,
+  canCancelOrder,
+  canCustomerConfirmDelivery,
+} from "../../constants/orderEnums";
+import { useCart } from "../../hooks/useCart";
+import { useNotifications } from "../../hooks/useNotifications";
 
 const OrderHistory = () => {
+  const { addToCart } = useCart();
+  const { addNotification } = useNotifications();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [showOrderDetail, setShowOrderDetail] = useState(false);
+
+  // Modal states
+  const [showCancelModal, setShowCancelModal] = useState(false);
+  const [showConfirmDeliveryModal, setShowConfirmDeliveryModal] =
+    useState(false);
+  const [showReportIssueModal, setShowReportIssueModal] = useState(false);
+  const [modalLoading, setModalLoading] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
+  const [deliveryNotes, setDeliveryNotes] = useState("");
+  const [issueDescription, setIssueDescription] = useState("");
+
   const [filters, setFilters] = useState({
     status: "all",
     dateFrom: "",
@@ -86,25 +109,56 @@ const OrderHistory = () => {
 
       console.log("📦 Orders data:", ordersData);
 
-      // Status mapping function: backend numeric status to frontend string
+      // Status mapping function: backend status to frontend format
       const mapBackendStatus = (status) => {
-        // If status is already a string, convert to lowercase
+        console.log("🔄 Mapping status:", status, "Type:", typeof status);
+
+        // If status is already a string (Vietnamese or English)
         if (typeof status === "string") {
-          return status.toLowerCase();
+          const statusLower = status.toLowerCase().trim();
+
+          // Vietnamese status mapping
+          const vietnameseMap = {
+            "đang chờ xử lý": "pending",
+            "chờ xử lý": "pending",
+            "đã xác nhận": "confirmed",
+            "đang xử lý": "processing",
+            "đã đóng gói": "packed",
+            "đang vận chuyển": "shipped",
+            "đang giao hàng": "outfordelivery",
+            "đã giao hàng": "delivered",
+            "đã hủy": "cancelled",
+            "đã trả hàng": "returned",
+            "đã hoàn tiền": "refunded",
+            "hoàn tất": "completed",
+            "đã hoàn tất": "completed",
+            "đã hoàn thành": "completed",
+            "hoàn thành": "completed",
+          };
+
+          const mapped = vietnameseMap[statusLower] || statusLower;
+          console.log("✅ String mapped:", statusLower, "→", mapped);
+          return mapped;
         }
 
-        // Map numeric status codes to strings (ASP.NET enum values)
+        // Map numeric status codes (OrderStatus enum)
         const statusMap = {
-          0: "pending", // Pending = 0
-          1: "pending", // PendingPayment = 1 (treat as pending)
-          2: "confirmed", // Confirmed = 2
-          3: "shipping", // Shipping = 3
-          4: "delivered", // Delivered = 4
-          5: "cancelled", // Cancelled = 5
-          6: "returned", // Returned = 6
+          1: "pending", // OrderStatus.PENDING = 1
+          2: "confirmed", // OrderStatus.CONFIRMED = 2
+          3: "processing", // OrderStatus.PROCESSING = 3
+          4: "packed", // OrderStatus.PACKED = 4
+          5: "shipped", // OrderStatus.SHIPPED = 5
+          6: "outfordelivery", // OrderStatus.OUT_FOR_DELIVERY = 6
+          7: "delivered", // OrderStatus.DELIVERED = 7
+          8: "cancelled", // OrderStatus.CANCELLED = 8
+          9: "returned", // OrderStatus.RETURNED = 9
+          10: "refunded", // OrderStatus.REFUNDED = 10
+          11: "completed", // OrderStatus.COMPLETED = 11
         };
 
-        return statusMap[status] || "pending";
+        const mapped = statusMap[status] || "pending";
+        console.log("✅ Number mapped:", status, "→", mapped);
+        return mapped;
       };
 
       // Transform backend data to frontend format
@@ -221,14 +275,155 @@ const OrderHistory = () => {
     fetchOrders();
   }, [fetchOrders]);
 
+  // Handle Cancel Order
+  const handleCancelOrder = async () => {
+    if (!selectedOrder || !cancelReason.trim()) {
+      addNotification("error", "Lỗi", "Vui lòng nhập lý do hủy đơn hàng");
+      return;
+    }
+
+    try {
+      setModalLoading(true);
+      await orderService.cancelOrder(selectedOrder.id);
+      addNotification("success", "Thành công", "Đã hủy đơn hàng thành công");
+      setShowCancelModal(false);
+      setCancelReason("");
+      fetchOrders(); // Reload orders
+    } catch (error) {
+      console.error("Error cancelling order:", error);
+      addNotification(
+        "error",
+        "Lỗi",
+        "Không thể hủy đơn hàng: " + (error.message || "Lỗi không xác định")
+      );
+    } finally {
+      setModalLoading(false);
+    }
+  };
+
+  // Handle Confirm Delivery
+  const handleConfirmDelivery = async () => {
+    if (!selectedOrder) return;
+
+    try {
+      setModalLoading(true);
+      const response = await orderService.confirmDelivery(selectedOrder.id, {
+        isReceived: true,
+        notes: deliveryNotes.trim() || "Đã nhận hàng",
+      });
+
+      console.log("✅ Confirm delivery response:", response);
+
+      addNotification(
+        "success",
+        "Xác nhận thành công",
+        "Cảm ơn bạn đã mua hàng!"
+      );
+      setShowConfirmDeliveryModal(false);
+      setDeliveryNotes("");
+
+      // Reload orders to get updated status (backend will change to COMPLETED)
+      await fetchOrders();
+    } catch (error) {
+      console.error("Error confirming delivery:", error);
+      addNotification(
+        "error",
+        "Lỗi",
+        "Không thể xác nhận nhận hàng: " +
+          (error.message || "Lỗi không xác định")
+      );
+    } finally {
+      setModalLoading(false);
+    }
+  };
+
+  // Handle Report Issue (Delivery Failed)
+  const handleReportIssue = async () => {
+    if (!selectedOrder || !issueDescription.trim()) {
+      addNotification("error", "Lỗi", "Vui lòng mô tả vấn đề bạn gặp phải");
+      return;
+    }
+
+    try {
+      setModalLoading(true);
+      await orderService.deliveryFailed(selectedOrder.id, issueDescription);
+      addNotification(
+        "success",
+        "Đã ghi nhận",
+        "Chúng tôi sẽ liên hệ sớm nhất"
+      );
+      setShowReportIssueModal(false);
+      setIssueDescription("");
+      fetchOrders(); // Reload orders
+    } catch (error) {
+      console.error("Error reporting issue:", error);
+      addNotification(
+        "error",
+        "Lỗi",
+        "Không thể gửi báo cáo: " + (error.message || "Lỗi không xác định")
+      );
+    } finally {
+      setModalLoading(false);
+    }
+  };
+
+  // Handle Reorder (Add all items back to cart)
+  const handleReorder = async (order) => {
+    try {
+      if (!order.items || order.items.length === 0) {
+        addNotification(
+          "error",
+          "Lỗi",
+          "Không có sản phẩm nào trong đơn hàng này"
+        );
+        return;
+      }
+
+      let addedCount = 0;
+
+      // Add each item to cart
+      for (const item of order.items) {
+        try {
+          // Assuming items have productId and quantity
+          await addToCart(item.productId || item.id, item.quantity || 1);
+          addedCount++;
+        } catch (error) {
+          console.error("Error adding item to cart:", item, error);
+        }
+      }
+
+      if (addedCount > 0) {
+        addNotification(
+          "success",
+          "Đã thêm vào giỏ",
+          `Đã thêm ${addedCount} sản phẩm vào giỏ hàng!`
+        );
+      } else {
+        addNotification("error", "Lỗi", "Không thể thêm sản phẩm vào giỏ hàng");
+      }
+    } catch (error) {
+      console.error("Error reordering:", error);
+      addNotification(
+        "error",
+        "Lỗi",
+        "Có lỗi xảy ra khi thêm sản phẩm vào giỏ hàng"
+      );
+    }
+  };
+
   const getStatusColor = (status) => {
     const statusColors = {
       pending: "bg-yellow-100 text-yellow-800 border-yellow-200",
       confirmed: "bg-blue-100 text-blue-800 border-blue-200",
-      shipping: "bg-purple-100 text-purple-800 border-purple-200",
+      processing: "bg-indigo-100 text-indigo-800 border-indigo-200",
+      packed: "bg-purple-100 text-purple-800 border-purple-200",
+      shipped: "bg-cyan-100 text-cyan-800 border-cyan-200",
+      outfordelivery: "bg-teal-100 text-teal-800 border-teal-200",
       delivered: "bg-green-100 text-green-800 border-green-200",
       cancelled: "bg-red-100 text-red-800 border-red-200",
       returned: "bg-gray-100 text-gray-800 border-gray-200",
+      refunded: "bg-orange-100 text-orange-800 border-orange-200",
+      completed: "bg-emerald-100 text-emerald-800 border-emerald-200",
     };
     return statusColors[status] || "bg-gray-100 text-gray-800 border-gray-200";
   };
@@ -236,11 +431,16 @@ const OrderHistory = () => {
   const getStatusIcon = (status) => {
     const icons = {
       pending: <Clock className="w-4 h-4" />,
-      confirmed: <Package className="w-4 h-4" />,
-      shipping: <Truck className="w-4 h-4" />,
+      confirmed: <CheckCircle className="w-4 h-4" />,
+      processing: <Package className="w-4 h-4" />,
+      packed: <Package className="w-4 h-4" />,
+      shipped: <Truck className="w-4 h-4" />,
+      outfordelivery: <Truck className="w-4 h-4" />,
       delivered: <CheckCircle className="w-4 h-4" />,
       cancelled: <XCircle className="w-4 h-4" />,
       returned: <RotateCcw className="w-4 h-4" />,
+      refunded: <RotateCcw className="w-4 h-4" />,
+      completed: <CheckCircle className="w-4 h-4" />,
     };
     return icons[status] || <Package className="w-4 h-4" />;
   };
@@ -249,12 +449,35 @@ const OrderHistory = () => {
     const statusTexts = {
       pending: "Chờ xử lý",
       confirmed: "Đã xác nhận",
-      shipping: "Đang giao",
-      delivered: "Đã giao",
+      processing: "Đang xử lý",
+      packed: "Đã đóng gói",
+      shipped: "Đang vận chuyển",
+      outfordelivery: "Đang giao hàng",
+      delivered: "Đã giao hàng",
       cancelled: "Đã hủy",
       returned: "Đã trả hàng",
+      refunded: "Đã hoàn tiền",
+      completed: "Hoàn tất",
     };
     return statusTexts[status] || "Không xác định";
+  };
+
+  // Convert string status to numeric status code for enum functions
+  const getStatusCode = (status) => {
+    const statusCodeMap = {
+      pending: OrderStatus.PENDING, // 1
+      confirmed: OrderStatus.CONFIRMED, // 2
+      processing: OrderStatus.PROCESSING, // 3
+      packed: OrderStatus.PACKED, // 4
+      shipped: OrderStatus.SHIPPED, // 5
+      outfordelivery: OrderStatus.OUT_FOR_DELIVERY, // 6
+      delivered: OrderStatus.DELIVERED, // 7
+      cancelled: OrderStatus.CANCELLED, // 8
+      returned: OrderStatus.RETURNED, // 9
+      refunded: OrderStatus.REFUNDED, // 10
+      completed: OrderStatus.COMPLETED, // 11
+    };
+    return statusCodeMap[status] || OrderStatus.PENDING;
   };
 
   const formatPrice = (price) => {
@@ -317,10 +540,15 @@ const OrderHistory = () => {
               <option value="all">Tất cả</option>
               <option value="pending">Chờ xử lý</option>
               <option value="confirmed">Đã xác nhận</option>
-              <option value="shipping">Đang giao</option>
-              <option value="delivered">Đã giao</option>
+              <option value="processing">Đang xử lý</option>
+              <option value="packed">Đã đóng gói</option>
+              <option value="shipped">Đang vận chuyển</option>
+              <option value="outfordelivery">Đang giao hàng</option>
+              <option value="delivered">Đã giao hàng</option>
+              <option value="completed">Hoàn tất</option>
               <option value="cancelled">Đã hủy</option>
               <option value="returned">Đã trả hàng</option>
+              <option value="refunded">Đã hoàn tiền</option>
             </select>
           </div>
 
@@ -374,92 +602,175 @@ const OrderHistory = () => {
 
       {/* Orders List */}
       <div className="space-y-4">
-        {orders.map((order) => (
-          <div
-            key={order.id}
-            className="bg-white rounded-lg shadow-sm border border-gray-200"
-          >
-            {/* Order Header */}
-            <div className="p-6 border-b border-gray-200">
-              <div className="flex justify-between items-start">
-                <div>
-                  <div className="flex items-center space-x-3 mb-2">
-                    <h3 className="text-lg font-semibold text-gray-900">
-                      {order.orderNumber}
-                    </h3>
-                    <span
-                      className={`inline-flex items-center space-x-1 px-3 py-1 rounded-full text-sm font-medium border ${getStatusColor(
-                        order.status
-                      )}`}
-                    >
-                      {getStatusIcon(order.status)}
-                      <span>{getStatusText(order.status)}</span>
-                    </span>
-                  </div>
-                  <div className="flex items-center space-x-4 text-sm text-gray-600">
-                    <div className="flex items-center space-x-1">
-                      <Calendar className="w-4 h-4" />
-                      <span>{formatDate(order.date)}</span>
-                    </div>
-                    <div className="flex items-center space-x-1">
-                      <Package className="w-4 h-4" />
-                      <span>{order.itemCount} sản phẩm</span>
-                    </div>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <div className="text-2xl font-bold text-red-600">
-                    {formatPrice(order.total)}
-                  </div>
-                  <button
-                    onClick={() => {
-                      setSelectedOrder(order);
-                      setShowOrderDetail(true);
-                    }}
-                    className="mt-2 inline-flex items-center space-x-1 px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors"
-                  >
-                    <Eye className="w-4 h-4" />
-                    <span>Xem chi tiết</span>
-                  </button>
-                </div>
-              </div>
-            </div>
+        {orders.map((order) => {
+          // Debug log
+          const statusCode = getStatusCode(order.status);
+          const shouldShowReorder =
+            order.status === "delivered" ||
+            order.status === "completed" ||
+            order.status === "cancelled" ||
+            order.status === "returned" ||
+            order.status === "refunded";
 
-            {/* Order Items Preview */}
-            <div className="p-6">
-              <h4 className="font-medium text-gray-900 mb-3">
-                Sản phẩm trong đơn hàng
-              </h4>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {order.items.slice(0, 3).map((item) => (
-                  <div
-                    key={item.id}
-                    className="flex items-center space-x-3 p-3 bg-gray-50 rounded-lg"
-                  >
-                    <div className="w-12 h-12 bg-gray-200 rounded-lg flex items-center justify-center">
-                      <Package className="w-6 h-6 text-gray-400" />
+          console.log(`📦 Order ${order.orderNumber}:`, {
+            status: order.status,
+            statusType: typeof order.status,
+            statusCode,
+            canCancel: canCancelOrder(statusCode),
+            canConfirm: canCustomerConfirmDelivery(statusCode),
+            shouldShowReorder,
+          });
+
+          return (
+            <div
+              key={order.id}
+              className="bg-white rounded-lg shadow-sm border border-gray-200"
+            >
+              {/* Order Header */}
+              <div className="p-6 border-b border-gray-200">
+                <div className="flex justify-between items-start">
+                  <div>
+                    <div className="flex items-center space-x-3 mb-2">
+                      <h3 className="text-lg font-semibold text-gray-900">
+                        {order.orderNumber}
+                      </h3>
+                      <span
+                        className={`inline-flex items-center space-x-1 px-3 py-1 rounded-full text-sm font-medium border ${getStatusColor(
+                          order.status
+                        )}`}
+                      >
+                        {getStatusIcon(order.status)}
+                        <span>{getStatusText(order.status)}</span>
+                      </span>
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-gray-900 truncate">
-                        {item.name}
-                      </p>
-                      <p className="text-sm text-gray-600">
-                        {formatPrice(item.price)} × {item.quantity}
-                      </p>
+                    <div className="flex items-center space-x-4 text-sm text-gray-600">
+                      <div className="flex items-center space-x-1">
+                        <Calendar className="w-4 h-4" />
+                        <span>{formatDate(order.date)}</span>
+                      </div>
+                      <div className="flex items-center space-x-1">
+                        <Package className="w-4 h-4" />
+                        <span>{order.itemCount} sản phẩm</span>
+                      </div>
                     </div>
                   </div>
-                ))}
-                {order.items.length > 3 && (
-                  <div className="flex items-center justify-center p-3 bg-gray-50 rounded-lg border-2 border-dashed border-gray-300">
-                    <span className="text-sm text-gray-600">
-                      +{order.items.length - 3} sản phẩm khác
-                    </span>
+                  <div className="text-right">
+                    <div className="text-2xl font-bold text-red-600">
+                      {formatPrice(order.total)}
+                    </div>
+
+                    {/* Action Buttons */}
+                    <div className="mt-2 flex flex-col gap-2">
+                      <button
+                        onClick={() => {
+                          setSelectedOrder(order);
+                          setShowOrderDetail(true);
+                        }}
+                        className="inline-flex items-center justify-center space-x-1 px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors text-sm"
+                      >
+                        <Eye className="w-4 h-4" />
+                        <span>Chi tiết</span>
+                      </button>
+
+                      {/* Cancel Order Button */}
+                      {canCancelOrder(getStatusCode(order.status)) && (
+                        <button
+                          onClick={() => {
+                            setSelectedOrder(order);
+                            setShowCancelModal(true);
+                          }}
+                          className="inline-flex items-center justify-center space-x-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors text-sm"
+                        >
+                          <XCircle className="w-4 h-4" />
+                          <span>Hủy đơn</span>
+                        </button>
+                      )}
+
+                      {/* Confirm Delivery Button - Only show for DELIVERED status */}
+                      {canCustomerConfirmDelivery(
+                        getStatusCode(order.status)
+                      ) && (
+                        <button
+                          onClick={() => {
+                            setSelectedOrder(order);
+                            setShowConfirmDeliveryModal(true);
+                          }}
+                          className="inline-flex items-center justify-center space-x-1 px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors text-sm"
+                        >
+                          <CheckCircle className="w-4 h-4" />
+                          <span>Đã nhận hàng</span>
+                        </button>
+                      )}
+
+                      {/* Report Issue Button */}
+                      {(order.status === "delivered" ||
+                        order.status === "shipping") && (
+                        <button
+                          onClick={() => {
+                            setSelectedOrder(order);
+                            setShowReportIssueModal(true);
+                          }}
+                          className="inline-flex items-center justify-center space-x-1 px-4 py-2 bg-amber-100 text-amber-700 rounded-lg hover:bg-amber-200 transition-colors text-sm"
+                        >
+                          <AlertCircle className="w-4 h-4" />
+                          <span>Báo vấn đề</span>
+                        </button>
+                      )}
+
+                      {/* Reorder Button - Show ONLY for completely finished orders */}
+                      {(order.status === "completed" ||
+                        order.status === "cancelled" ||
+                        order.status === "returned" ||
+                        order.status === "refunded") && (
+                        <button
+                          onClick={() => handleReorder(order)}
+                          className="inline-flex items-center justify-center space-x-1 px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors text-sm"
+                        >
+                          <ShoppingCart className="w-4 h-4" />
+                          <span>Mua lại</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
-                )}
+                </div>
+              </div>
+
+              {/* Order Items Preview */}
+              <div className="p-6">
+                <h4 className="font-medium text-gray-900 mb-3">
+                  Sản phẩm trong đơn hàng
+                </h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {order.items.slice(0, 3).map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex items-center space-x-3 p-3 bg-gray-50 rounded-lg"
+                    >
+                      <div className="w-12 h-12 bg-gray-200 rounded-lg flex items-center justify-center">
+                        <Package className="w-6 h-6 text-gray-400" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium text-gray-900 truncate">
+                          {item.name}
+                        </p>
+                        <p className="text-sm text-gray-600">
+                          {formatPrice(item.price)} × {item.quantity}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                  {order.items.length > 3 && (
+                    <div className="flex items-center justify-center p-3 bg-gray-50 rounded-lg border-2 border-dashed border-gray-300">
+                      <span className="text-sm text-gray-600">
+                        +{order.items.length - 3} sản phẩm khác
+                      </span>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {/* Empty State */}
@@ -584,6 +895,157 @@ const OrderHistory = () => {
                   </div>
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Cancel Order Modal */}
+      {showCancelModal && selectedOrder && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-lg max-w-md w-full p-6">
+            <div className="flex items-center space-x-2 mb-4">
+              <XCircle className="w-6 h-6 text-red-500" />
+              <h3 className="text-lg font-bold text-gray-900">Hủy đơn hàng</h3>
+            </div>
+            <p className="text-gray-600 mb-4">
+              Bạn có chắc muốn hủy đơn hàng{" "}
+              <strong>{selectedOrder.orderNumber}</strong>?
+            </p>
+            <div className="mb-4">
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Lý do hủy <span className="text-red-500">*</span>
+              </label>
+              <textarea
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
+                rows="3"
+                placeholder="Vui lòng cho chúng tôi biết lý do..."
+              />
+            </div>
+            <div className="flex space-x-3">
+              <button
+                onClick={() => {
+                  setShowCancelModal(false);
+                  setCancelReason("");
+                }}
+                className="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300"
+                disabled={modalLoading}
+              >
+                Đóng
+              </button>
+              <button
+                onClick={handleCancelOrder}
+                className="flex-1 px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 disabled:opacity-50"
+                disabled={modalLoading || !cancelReason.trim()}
+              >
+                {modalLoading ? "Đang xử lý..." : "Xác nhận hủy"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirm Delivery Modal */}
+      {showConfirmDeliveryModal && selectedOrder && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-lg max-w-md w-full p-6">
+            <div className="flex items-center space-x-2 mb-4">
+              <CheckCircle className="w-6 h-6 text-green-500" />
+              <h3 className="text-lg font-bold text-gray-900">
+                Xác nhận nhận hàng
+              </h3>
+            </div>
+            <p className="text-gray-600 mb-4">
+              Bạn đã nhận được đơn hàng{" "}
+              <strong>{selectedOrder.orderNumber}</strong>?
+            </p>
+            <div className="mb-4">
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Ghi chú (tùy chọn)
+              </label>
+              <textarea
+                value={deliveryNotes}
+                onChange={(e) => setDeliveryNotes(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
+                rows="3"
+                placeholder="Đánh giá về giao hàng, chất lượng sản phẩm..."
+              />
+            </div>
+            <div className="flex space-x-3">
+              <button
+                onClick={() => {
+                  setShowConfirmDeliveryModal(false);
+                  setDeliveryNotes("");
+                }}
+                className="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300"
+                disabled={modalLoading}
+              >
+                Đóng
+              </button>
+              <button
+                onClick={handleConfirmDelivery}
+                className="flex-1 px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 disabled:opacity-50"
+                disabled={modalLoading}
+              >
+                {modalLoading ? "Đang xử lý..." : "Xác nhận"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Report Issue Modal */}
+      {showReportIssueModal && selectedOrder && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-lg max-w-md w-full p-6">
+            <div className="flex items-center space-x-2 mb-4">
+              <AlertCircle className="w-6 h-6 text-amber-500" />
+              <h3 className="text-lg font-bold text-gray-900">
+                Báo cáo vấn đề
+              </h3>
+            </div>
+            <p className="text-gray-600 mb-4">
+              Gặp vấn đề với đơn hàng{" "}
+              <strong>{selectedOrder.orderNumber}</strong>?
+            </p>
+            <div className="mb-4">
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Mô tả vấn đề <span className="text-red-500">*</span>
+              </label>
+              <textarea
+                value={issueDescription}
+                onChange={(e) => setIssueDescription(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent"
+                rows="4"
+                placeholder="VD: Chưa nhận được hàng, sản phẩm bị lỗi, thiếu hàng..."
+              />
+            </div>
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-4">
+              <p className="text-sm text-blue-800">
+                💡 Chúng tôi sẽ liên hệ với bạn trong vòng 24h để giải quyết vấn
+                đề.
+              </p>
+            </div>
+            <div className="flex space-x-3">
+              <button
+                onClick={() => {
+                  setShowReportIssueModal(false);
+                  setIssueDescription("");
+                }}
+                className="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300"
+                disabled={modalLoading}
+              >
+                Đóng
+              </button>
+              <button
+                onClick={handleReportIssue}
+                className="flex-1 px-4 py-2 bg-amber-500 text-white rounded-lg hover:bg-amber-600 disabled:opacity-50"
+                disabled={modalLoading || !issueDescription.trim()}
+              >
+                {modalLoading ? "Đang gửi..." : "Gửi báo cáo"}
+              </button>
             </div>
           </div>
         </div>

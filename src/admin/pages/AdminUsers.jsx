@@ -221,7 +221,7 @@ const AdminUsers = () => {
                       }}
                       className="flex items-center w-full px-4 py-2 text-left text-sm text-zen-gray-700 hover:bg-zen-gray-50 transition-colors"
                     >
-                      <UserPlus className="h-4 w-4 mr-3 text-sakura-primary" />
+                      <UserPlus className="h-4 w-4 mr-3 text-sakuko-primary" />
                       <div>
                         <div className="font-medium">Thêm khách hàng</div>
                         <div className="text-xs text-zen-gray-500">
@@ -281,6 +281,7 @@ const AdminUsers = () => {
                 />
                 <input
                   type="text"
+                  style={{ paddingLeft: "30px" }}
                   value={filters.search}
                   onChange={(e) =>
                     setFilters({ ...filters, search: e.target.value })

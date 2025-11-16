@@ -1,14 +1,14 @@
-/* 🌸 SakuraHome Admin Panel - Modern Japanese-inspired Design */
+/* 🌸 sakukoHome Admin Panel - Modern Japanese-inspired Design */
 
 :root {
-  /* 🌸 Sakura Color Palette */
-  --sakura-primary: #ff6b9d;
+  /* 🌸 sakuko Color Palette */
+  --sakuko-primary: #ff6b9d;
   /* Cherry blossom pink */
-  --sakura-secondary: #ffa8cc;
+  --sakuko-secondary: #ffa8cc;
   /* Light pink */
-  --sakura-accent: #ff85a2;
+  --sakuko-accent: #ff85a2;
   /* Medium pink */
-  --sakura-dark: #d63384;
+  --sakuko-dark: #d63384;
   /* Dark pink */
 
   /* Japanese Natural Colors */
@@ -102,147 +102,211 @@ body {
   background: var(--zen-gray-50);
 }
 
-/* Sidebar Styles */
+/* 減 SAKUKO SIDEBAR V2 - REFINED & COMPATIBLE */
+
+/* Container chính của Sidebar */
 .admin-sidebar {
-  width: 280px;
-  background: linear-gradient(
-    135deg,
-    var(--zen-white) 0%,
-    var(--zen-gray-50) 100%
-  );
-  border-right: 1px solid var(--zen-gray-200);
-  box-shadow: var(--shadow-lg);
+  width: 280px; /* Giữ nguyên kích thước gốc */
+  background: var(--zen-white);
+  border-right: 1px solid var(--zen-gray-100);
+  /* Shadow mềm mại hơn, tạo độ nổi hiện đại */
+  box-shadow: 4px 0 24px rgba(0, 0, 0, 0.02), var(--shadow-sm);
   position: fixed;
   left: 0;
   top: 0;
   height: 100vh;
   z-index: 1000;
   overflow-y: auto;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  overflow-x: hidden; /* Quan trọng: ngăn thanh cuộn ngang khi animation */
+  /* Hiệu ứng chuyển động mượt (Cubic Bezier) thay vì linear */
+  transition: width 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
+/* Trạng thái thu gọn */
 .admin-sidebar.collapsed {
-  width: 80px;
+  width: 80px; /* Giữ nguyên 80px để khớp với admin-main cũ */
 }
 
+/* Header chứa Logo */
 .sidebar-header {
-  padding: var(--spacing-lg);
-  border-bottom: 1px solid var(--zen-gray-200);
+  height: 80px; /* Cố định chiều cao bằng với top header */
+  padding: 0 var(--spacing-lg);
   display: flex;
   align-items: center;
   gap: var(--spacing-md);
+  position: sticky;
+  top: 0;
+  background: var(--zen-white);
+  z-index: 10;
+  border-bottom: 1px solid var(--zen-gray-100);
+  overflow: hidden; /* Ẩn phần text tràn ra khi thu nhỏ */
+}
+
+.admin-sidebar.collapsed .sidebar-header {
+  padding: 0;
+  justify-content: center; /* Căn giữa logo khi thu gọn */
 }
 
 .sidebar-logo {
   width: 40px;
   height: 40px;
-  background: linear-gradient(
-    135deg,
-    var(--sakura-primary),
-    var(--sakura-accent)
-  );
-  border-radius: var(--radius-lg);
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: white;
-  font-weight: 700;
-  font-size: 1.25rem;
-  flex-shrink: 0;
+  transition: transform 0.4s ease;
 }
 
+.admin-sidebar.collapsed .sidebar-logo {
+  transform: scale(1.1); /* Phóng to logo nhẹ khi thu gọn để tạo điểm nhấn */
+}
+
+.sidebar-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(
+    0 2px 4px rgba(255, 107, 157, 0.2)
+  ); /* Thêm shadow nhẹ cho logo */
+}
+
+/* Tên thương hiệu bên cạnh logo */
 .sidebar-title {
   font-size: var(--font-size-xl);
-  font-weight: 700;
-  color: var(--zen-gray-800);
+  font-weight: 800;
   background: linear-gradient(
     135deg,
-    var(--sakura-primary),
-    var(--sakura-dark)
+    var(--sakuko-primary),
+    var(--sakuko-dark)
   );
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
+  white-space: nowrap; /* Không xuống dòng */
+  opacity: 1;
+  transition: opacity 0.2s ease; /* Ẩn nhanh hơn khi sidebar thu lại */
 }
 
+.admin-sidebar.collapsed .sidebar-title {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Khu vực Menu */
 .sidebar-nav {
-  padding: var(--spacing-lg) 0;
+  padding: var(--spacing-lg) var(--spacing-md);
 }
 
 .nav-section {
-  margin-bottom: var(--spacing-xl);
+  margin-bottom: var(--spacing-lg);
 }
 
+/* Tiêu đề từng section nhỏ (VD: QUẢN LÝ) */
 .nav-section-title {
-  padding: 0 var(--spacing-lg);
-  font-size: var(--font-size-xs);
-  font-weight: 600;
+  padding: 0 var(--spacing-sm);
+  font-size: 11px;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.08em;
   color: var(--zen-gray-400);
   margin-bottom: var(--spacing-sm);
+  white-space: nowrap;
+  opacity: 1;
+  transition: all 0.3s ease;
 }
 
+.admin-sidebar.collapsed .nav-section-title {
+  opacity: 0;
+  height: 0;
+  margin-bottom: 0;
+}
+
+/* Nav Item Container */
 .nav-item {
-  margin: 0 var(--spacing-md);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
+  margin-bottom: 4px;
 }
 
+/* Nav Link - Phần quan trọng nhất */
 .nav-link {
   display: flex;
   align-items: center;
-  gap: var(--spacing-md);
-  padding: var(--spacing-md) var(--spacing-lg);
+  gap: 14px; /* Khoảng cách cố định giữa icon và text */
+  padding: 12px 16px;
   color: var(--zen-gray-600);
   text-decoration: none;
   font-weight: 500;
-  transition: all 0.2s ease;
+  border-radius: var(--radius-lg);
+  transition: all 0.3s ease;
   position: relative;
+  overflow: hidden; /* Cắt bỏ phần text thừa khi animation */
+  white-space: nowrap;
 }
 
 .nav-link:hover {
   background: var(--zen-gray-100);
-  color: var(--sakura-primary);
-  transform: translateX(2px);
+  color: var(--sakuko-dark);
 }
 
+/* Active State mới - Dùng vạch kẻ bên trái thay vì full nền */
 .nav-link.active {
   background: linear-gradient(
-    135deg,
-    var(--sakura-primary),
-    var(--sakura-accent)
+    to right,
+    rgba(255, 107, 157, 0.15),
+    rgba(255, 107, 157, 0.05)
   );
-  color: white;
-  box-shadow: var(--shadow-md);
+  color: var(--sakuko-dark);
+  font-weight: 600;
 }
 
 .nav-link.active::before {
   content: "";
   position: absolute;
   left: 0;
-  top: 0;
-  bottom: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 20px; /* Chiều cao vạch indicator */
   width: 4px;
-  background: var(--sakura-dark);
+  border-radius: 0 4px 4px 0;
+  background: var(--sakuko-primary);
 }
 
+/* Icon Menu */
 .nav-icon {
-  width: 20px;
-  height: 20px;
-  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0; /* Không cho phép icon bị méo */
+  color: inherit;
+  transition: all 0.3s ease;
 }
 
-.nav-badge {
-  margin-left: auto;
-  background: var(--sakura-primary);
-  color: white;
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  padding: 0.125rem 0.5rem;
-  border-radius: 999px;
-  min-width: 20px;
-  text-align: center;
+/* Xử lý text khi thu gọn */
+/* Lưu ý: CSS này giả định text nằm trần hoặc trong thẻ span */
+.nav-link > *:not(.nav-icon) {
+  opacity: 1;
+  transition: opacity 0.2s ease;
+}
+
+/* TRẠNG THÁI KHI SIDEBAR THU GỌN (80px) */
+.admin-sidebar.collapsed .nav-link {
+  padding: 12px 0; /* Bỏ padding ngang để dễ căn giữa */
+  justify-content: center; /* Căn giữa icon */
+}
+
+.admin-sidebar.collapsed .nav-link > *:not(.nav-icon) {
+  opacity: 0; /* Ẩn text */
+  width: 0;
+  visibility: hidden; /* Đảm bảo không tương tác được */
+}
+
+.admin-sidebar.collapsed .nav-icon {
+  width: 24px; /* Phóng to icon một chút khi ở chế độ icon-only */
+  height: 24px;
+}
+
+.admin-sidebar.collapsed .nav-link.active::before {
+  height: 100%; /* Vạch indicator full chiều cao khi thu gọn cho đẹp mắt */
+  border-radius: 0;
+  width: 3px;
 }
 
 /* Main Content Area */
@@ -291,7 +355,7 @@ body {
 
 .header-toggle:hover {
   background: var(--zen-gray-100);
-  color: var(--sakura-primary);
+  color: var(--sakuko-primary);
 }
 
 .header-breadcrumb {
@@ -335,7 +399,7 @@ body {
 
 .search-input:focus {
   outline: none;
-  border-color: var(--sakura-primary);
+  border-color: var(--sakuko-primary);
   background: white;
   box-shadow: 0 0 0 3px rgba(255, 107, 157, 0.1);
 }
@@ -369,7 +433,7 @@ body {
 
 .action-button:hover {
   background: var(--zen-gray-100);
-  color: var(--sakura-primary);
+  color: var(--sakuko-primary);
 }
 
 .notification-badge {
@@ -409,7 +473,7 @@ body {
   height: 36px;
   border-radius: 50%;
   object-fit: cover;
-  border: 2px solid var(--sakura-secondary);
+  border: 2px solid var(--sakuko-secondary);
 }
 
 .user-info {
@@ -528,8 +592,8 @@ body {
   height: 4px;
   background: linear-gradient(
     90deg,
-    var(--sakura-primary),
-    var(--sakura-accent)
+    var(--sakuko-primary),
+    var(--sakuko-accent)
   );
 }
 
@@ -604,8 +668,8 @@ body {
 .btn-primary {
   background: linear-gradient(
     135deg,
-    var(--sakura-primary),
-    var(--sakura-accent)
+    var(--sakuko-primary),
+    var(--sakuko-accent)
   );
   color: white;
   box-shadow: var(--shadow-sm);
@@ -614,8 +678,8 @@ body {
 .btn-primary:hover:not(:disabled) {
   background: linear-gradient(
     135deg,
-    var(--sakura-dark),
-    var(--sakura-primary)
+    var(--sakuko-dark),
+    var(--sakuko-primary)
   );
   box-shadow: var(--shadow-md);
   transform: translateY(-1px);
@@ -639,8 +703,8 @@ body {
 
 .btn-outline:hover:not(:disabled) {
   background: var(--zen-gray-50);
-  border-color: var(--sakura-primary);
-  color: var(--sakura-primary);
+  border-color: var(--sakuko-primary);
+  color: var(--sakuko-primary);
 }
 
 .btn-success {
@@ -735,7 +799,7 @@ body {
 .form-input:focus,
 .input:focus {
   outline: none;
-  border-color: var(--sakura-primary);
+  border-color: var(--sakuko-primary);
   box-shadow: 0 0 0 3px rgba(255, 107, 157, 0.1);
 }
 
@@ -766,7 +830,7 @@ body {
 
 .search-input:focus {
   outline: none;
-  border-color: var(--sakura-primary);
+  border-color: var(--sakuko-primary);
   box-shadow: 0 0 0 3px rgba(255, 107, 157, 0.1);
 }
 
@@ -790,7 +854,7 @@ body {
 
 .textarea:focus {
   outline: none;
-  border-color: var(--sakura-primary);
+  border-color: var(--sakuko-primary);
   box-shadow: 0 0 0 3px rgba(255, 107, 157, 0.1);
 }
 
@@ -825,7 +889,7 @@ body {
 
 .select:focus {
   outline: none;
-  border-color: var(--sakura-primary);
+  border-color: var(--sakuko-primary);
   box-shadow: 0 0 0 3px rgba(255, 107, 157, 0.1);
 }
 
@@ -906,7 +970,7 @@ body {
   width: 20px;
   height: 20px;
   border: 2px solid var(--zen-gray-200);
-  border-top: 2px solid var(--sakura-primary);
+  border-top: 2px solid var(--sakuko-primary);
   border-radius: 50%;
   animation: spin 1s linear infinite;
 }
@@ -1056,7 +1120,7 @@ body {
 
 .form-select:focus {
   outline: none;
-  border-color: var(--sakura-primary);
+  border-color: var(--sakuko-primary);
   box-shadow: 0 0 0 3px rgba(255, 107, 157, 0.1);
 }
 
@@ -1074,7 +1138,7 @@ body {
 
 .form-textarea:focus {
   outline: none;
-  border-color: var(--sakura-primary);
+  border-color: var(--sakuko-primary);
   box-shadow: 0 0 0 3px rgba(255, 107, 157, 0.1);
 }
 
@@ -1085,7 +1149,7 @@ body {
   border-radius: 50%;
   cursor: pointer;
   transition: all 0.2s ease;
-  accent-color: var(--sakura-primary);
+  accent-color: var(--sakuko-primary);
 }
 
 .form-checkbox {
@@ -1095,7 +1159,7 @@ body {
   border-radius: var(--radius-sm);
   cursor: pointer;
   transition: all 0.2s ease;
-  accent-color: var(--sakura-primary);
+  accent-color: var(--sakuko-primary);
 }
 
 .password-strength {
@@ -1171,8 +1235,8 @@ body {
 }
 
 .avatar-preview:hover {
-  border-color: var(--sakura-primary);
-  background: var(--sakura-primary) / 5;
+  border-color: var(--sakuko-primary);
+  background: var(--sakuko-primary) / 5;
 }
 
 .avatar-preview img {
@@ -1220,13 +1284,13 @@ body {
 }
 
 .role-card:hover {
-  border-color: var(--sakura-primary);
-  background: var(--sakura-primary) / 5;
+  border-color: var(--sakuko-primary);
+  background: var(--sakuko-primary) / 5;
 }
 
 .role-card.active {
-  border-color: var(--sakura-primary);
-  background: var(--sakura-primary) / 10;
+  border-color: var(--sakuko-primary);
+  background: var(--sakuko-primary) / 10;
   box-shadow: 0 0 0 3px rgba(255, 107, 157, 0.1);
 }
 
@@ -1342,25 +1406,25 @@ body {
 }
 
 .user-type-switcher:hover {
-  border-color: var(--sakura-primary);
-  background: var(--sakura-primary) / 5;
+  border-color: var(--sakuko-primary);
+  background: var(--sakuko-primary) / 5;
 }
 
-.btn-sakura {
+.btn-sakuko {
   background: linear-gradient(
     135deg,
-    var(--sakura-primary),
-    var(--sakura-accent)
+    var(--sakuko-primary),
+    var(--sakuko-accent)
   );
   color: white;
   border: none;
 }
 
-.btn-sakura:hover:not(:disabled) {
+.btn-sakuko:hover:not(:disabled) {
   background: linear-gradient(
     135deg,
-    var(--sakura-dark),
-    var(--sakura-primary)
+    var(--sakuko-dark),
+    var(--sakuko-primary)
   );
   transform: translateY(-1px);
   box-shadow: var(--shadow-md);
@@ -1452,14 +1516,14 @@ body {
 }
 
 .user-type-card:hover {
-  border-color: var(--sakura-primary);
+  border-color: var(--sakuko-primary);
   box-shadow: var(--shadow-md);
   transform: translateY(-2px);
 }
 
 .user-type-card.selected {
-  border-color: var(--sakura-primary);
-  background: var(--sakura-primary) / 5;
+  border-color: var(--sakuko-primary);
+  background: var(--sakuko-primary) / 5;
   box-shadow: 0 0 0 3px rgba(255, 107, 157, 0.1);
 }
 
@@ -1471,8 +1535,8 @@ body {
 }
 
 .avatar-upload:hover .avatar-preview {
-  border-color: var(--sakura-primary);
-  background: var(--sakura-primary) / 5;
+  border-color: var(--sakuko-primary);
+  background: var(--sakuko-primary) / 5;
 }
 
 /* Password strength indicator improvements */
@@ -1583,12 +1647,12 @@ body {
 .form-input:focus-visible,
 .form-select:focus-visible,
 .form-textarea:focus-visible {
-  outline: 2px solid var(--sakura-primary);
+  outline: 2px solid var(--sakuko-primary);
   outline-offset: 2px;
 }
 
 .btn:focus-visible {
-  outline: 2px solid var(--sakura-primary);
+  outline: 2px solid var(--sakuko-primary);
   outline-offset: 2px;
 }
 
@@ -1652,8 +1716,8 @@ body {
   animation: slideInLeft 0.3s ease-out;
 }
 
-/* Sakura Animation Effect */
-@keyframes sakura-float {
+/* sakuko Animation Effect */
+@keyframes sakuko-float {
   0%,
   100% {
     transform: translateY(0px) rotate(0deg);
@@ -1664,6 +1728,6 @@ body {
   }
 }
 
-.sakura-float {
-  animation: sakura-float 3s ease-in-out infinite;
+.sakuko-float {
+  animation: sakuko-float 3s ease-in-out infinite;
 }

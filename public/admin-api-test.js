@@ -31,7 +31,7 @@ const testEndpoints = async () => {
       method: "POST",
       headers: API_CONFIG.headers,
       body: JSON.stringify({
-        email: "admin@sakurahome.com",
+        email: "admin@sakukohome.com",
         password: "admin123",
         rememberMe: true,
       }),

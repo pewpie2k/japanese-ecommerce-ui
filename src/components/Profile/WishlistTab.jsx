@@ -9,8 +9,10 @@ import {
   List,
   Star,
 } from "lucide-react";
+import { useNotifications } from "../../hooks/useNotifications";
 
 const WishlistTab = () => {
+  const { addNotification } = useNotifications();
   const [wishlistItems, setWishlistItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState("grid"); // grid or list
@@ -108,7 +110,11 @@ const WishlistTab = () => {
     try {
       // Add to cart logic here
       console.log("Adding to cart:", product);
-      alert("Đã thêm vào giỏ hàng!");
+      addNotification(
+        "success",
+        "Đã thêm",
+        "Sản phẩm đã được thêm vào giỏ hàng!"
+      );
     } catch (error) {
       console.error("Error adding to cart:", error);
     }

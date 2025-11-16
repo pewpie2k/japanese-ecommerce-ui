@@ -198,7 +198,7 @@ const Step2OrderConfirmation = ({
               onChange={(e) => setOrderNotes && setOrderNotes(e.target.value)}
               placeholder="Ghi chú cho người giao hàng (tùy chọn)..."
               rows={3}
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-none"
+              className="w-full bg-white px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-none"
               maxLength={500}
             />
             <div className="text-xs text-gray-500 mt-2">
@@ -435,14 +435,14 @@ const Step2OrderConfirmation = ({
             </div>
           </div>
 
-          <div className="mt-3 text-xs text-gray-500">
+          {/* <div className="mt-3 text-xs text-gray-500">
             Các phương thức thanh toán online sẽ có sớm (VNPay, MoMo,
             ZaloPay...)
-          </div>
+          </div> */}
         </div>
 
         {/* Security Notice */}
-        <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+        {/* <div className="bg-green-50 border border-green-200 rounded-lg p-4">
           <div className="text-sm">
             <div className="font-medium text-green-800 mb-1">
               Thanh toán an toàn
@@ -451,7 +451,7 @@ const Step2OrderConfirmation = ({
               Thông tin được bảo vệ bằng mã hóa SSL 256-bit
             </div>
           </div>
-        </div>
+        </div> */}
       </div>
     </div>
   );

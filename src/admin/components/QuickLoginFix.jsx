@@ -6,7 +6,7 @@ const QuickLoginFix = () => {
     try {
       console.log("🔐 Attempting admin login...");
       const result = await authService.login({
-        email: "admin@sakurahome.com",
+        email: "admin@sakukohome.com",
         password: "admin123",
       });
 

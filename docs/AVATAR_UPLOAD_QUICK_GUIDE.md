@@ -120,7 +120,7 @@ import { cloudinaryService } from "../../services/cloudinaryService";
 
 // Upload
 const result = await cloudinaryService.uploadImage(file, {
-  folder: "sakurahome/avatars",
+  folder: "sakukohome/avatars",
   tags: ["user", "avatar"],
 });
 

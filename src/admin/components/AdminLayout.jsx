@@ -21,9 +21,12 @@ import {
 } from "lucide-react";
 import { authService } from "../services/AdminApiService";
 import { adminDashboardService } from "../services/api/AdminDashboardService";
+import NotificationBar from "../../components/Common/NotificationBar";
+import { useNotifications } from "../../hooks/useNotifications";
 import "../styles/admin.css";
 
 const AdminLayout = () => {
+  const { toastNotifications, dismissToast } = useNotifications();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [currentAdmin, setCurrentAdmin] = useState(null);
@@ -241,8 +244,10 @@ const AdminLayout = () => {
       <aside className={`admin-sidebar ${sidebarCollapsed ? "collapsed" : ""}`}>
         {/* Sidebar Header */}
         <div className="sidebar-header">
-          <div className="sidebar-logo">🌸</div>
-          {!sidebarCollapsed && <div className="sidebar-title">SakuraHome</div>}
+          <div className="sidebar-logo">
+            <img src="/assets/sakura-home.svg" alt="Sakuko Logo" />
+          </div>
+          {!sidebarCollapsed && <div className="sidebar-title">sakukoHome</div>}
         </div>
 
         {/* Navigation */}
@@ -401,6 +406,12 @@ const AdminLayout = () => {
           <Outlet />
         </div>
       </main>
+
+      {/* Toast Notifications */}
+      <NotificationBar
+        notifications={toastNotifications}
+        onClose={dismissToast}
+      />
     </div>
   );
 };

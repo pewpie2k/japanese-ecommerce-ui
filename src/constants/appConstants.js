@@ -536,7 +536,7 @@ export const products = [
 
   {
     id: 4,
-    name: "Kimono Truyền Thống Sakura",
+    name: "Kimono Truyền Thống sakuko",
     sku: "KIM-SAK-004",
     description:
       "Kimono truyền thống Nhật Bản với họa tiết hoa anh đào tinh tế. Chất liệu silk cao cấp, may thủ công tỉ mỉ theo phong cách truyền thống.",
@@ -560,10 +560,10 @@ export const products = [
     dimensions: "150cm x 120cm",
 
     // SEO
-    metaTitle: "Kimono Truyền Thống Sakura - Chính Hãng Kyoto",
+    metaTitle: "Kimono Truyền Thống sakuko - Chính Hãng Kyoto",
     metaDescription:
       "Kimono truyền thống Nhật Bản họa tiết hoa anh đào, chất liệu silk cao cấp, may thủ công tại Kyoto.",
-    slug: "kimono-truyen-thong-sakura",
+    slug: "kimono-truyen-thong-sakuko",
 
     // Statistics
     rating: 4.6,
@@ -584,7 +584,7 @@ export const products = [
         productId: 4,
         imageUrl:
           "https://images.unsplash.com/photo-1578662996308-2c9473eaab08?w=500&h=500&fit=crop",
-        altText: "Kimono Sakura - Mặc thử",
+        altText: "Kimono sakuko - Mặc thử",
         displayOrder: 1,
         isMain: true,
       },

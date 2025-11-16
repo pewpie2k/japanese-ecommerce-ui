@@ -1,5 +1,14 @@
 import React, { useState, useEffect } from "react";
-import { X, Plus, Minus, MapPin, AlertCircle } from "lucide-react";
+import {
+  X,
+  Plus,
+  Minus,
+  MapPin,
+  AlertCircle,
+  Loader2,
+  Ticket,
+} from "lucide-react";
+import clsx from "clsx";
 import AddressForm from "../AddressForm";
 import AddressSelectionModal from "../AddressSelectionModal";
 import { formatPrice } from "../../../utils/dataTransform";
@@ -416,51 +425,137 @@ const Step1DeliveryInfo = ({
             <h3 className="font-medium text-gray-800 mb-4">Mã giảm giá</h3>
 
             {appliedCoupon ? (
-              <div className="flex items-center justify-between p-4 bg-green-50 border border-green-200 rounded-lg">
-                <div>
-                  <div className="font-medium text-green-800">
-                    {appliedCoupon.code}
-                  </div>
-                  <div className="text-sm text-green-600">
-                    Giảm {formatPrice(appliedCoupon.discountAmount)}
+              // ----- TRẠNG THÁI ĐÃ ÁP DỤNG (APPLIED VIEW) -----
+              <div
+                className={clsx(
+                  "flex items-center justify-between",
+                  "p-3 rounded-lg border",
+                  "bg-green-50 border-green-200 text-green-800"
+                )}
+              >
+                <div className="flex items-center space-x-2">
+                  <Ticket className="w-5 h-5 flex-shrink-0" />
+                  <div className="flex flex-col">
+                    <span className="text-sm font-semibold">
+                      {appliedCoupon.code}
+                    </span>
+                    <span className="text-xs font-medium">
+                      {/* Sử dụng formatPrice đã có trong component của bạn */}
+                      Giảm {formatPrice(appliedCoupon.discountAmount)}
+                    </span>
                   </div>
                 </div>
                 <button
+                  type="button"
                   onClick={onRemoveCoupon}
-                  className="text-green-600 hover:text-green-800"
+                  disabled={loading.coupon} // Sử dụng state loading từ props
+                  aria-label="Xóa mã giảm giá"
+                  className={clsx(
+                    "p-1 rounded-full",
+                    "text-green-600 hover:text-red-500 hover:bg-red-100",
+                    "disabled:opacity-50 disabled:cursor-not-allowed",
+                    "transition-colors"
+                  )}
                 >
-                  <X className="w-4 h-4" />
+                  {loading.coupon ? ( // Sử dụng state loading từ props
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                  ) : (
+                    <X className="w-5 h-5" />
+                  )}
                 </button>
               </div>
             ) : (
-              <div className="space-y-3">
-                <div className="flex space-x-3">
-                  <input
-                    type="text"
-                    placeholder="Nhập mã giảm giá"
-                    value={couponCode}
-                    onChange={(e) =>
-                      setCouponCode(e.target.value.toUpperCase())
-                    }
-                    className="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                    onKeyPress={(e) => e.key === "Enter" && handleApplyCoupon()}
-                  />
+              // ----- TRẠNG THÁI FORM NHẬP LIỆU (FORM VIEW) -----
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleApplyCoupon(); // Sử dụng handler đã có của component
+                }}
+                className="space-y-2"
+              >
+                <label htmlFor="coupon-input" className="sr-only">
+                  Nhập mã giảm giá
+                </label>
+                <div className="flex space-x-2">
+                  <div className="relative flex-1">
+                    <input
+                      id="coupon-input"
+                      type="text"
+                      placeholder="Nhập mã giảm giá"
+                      value={couponCode} // Sử dụng state từ props
+                      onChange={
+                        (e) => setCouponCode(e.target.value.toUpperCase()) // Sử dụng state từ props
+                      }
+                      onKeyPress={(e) =>
+                        e.key === "Enter" && handleApplyCoupon()
+                      }
+                      disabled={loading.coupon} // Sử dụng state loading từ props
+                      maxLength={20}
+                      autoComplete="off"
+                      aria-invalid={!!validationErrors.coupon} // Sử dụng state error từ state
+                      aria-describedby={
+                        validationErrors.coupon
+                          ? "coupon-error-message"
+                          : undefined
+                      }
+                      className={clsx(
+                        "w-full px-4 py-3 text-sm font-medium",
+                        "border rounded-lg shadow-sm",
+                        "bg-white placeholder-gray-400 text-gray-900",
+                        "transition-all duration-200 ease-in-out",
+                        "focus:outline-none focus:ring-2",
+                        {
+                          // Tự động đổi màu viền khi có lỗi
+                          "border-red-500 focus:ring-red-500 focus:border-red-500":
+                            !!validationErrors.coupon,
+                          "border-gray-300 focus:ring-blue-500 focus:border-blue-500":
+                            !validationErrors.coupon,
+                          "bg-gray-50 cursor-not-allowed opacity-70":
+                            loading.coupon,
+                        }
+                      )}
+                    />
+                  </div>
                   <button
-                    onClick={handleApplyCoupon}
+                    type="submit"
                     disabled={!couponCode.trim() || loading.coupon}
-                    className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                    className={clsx(
+                      "flex-shrink-0 px-5 py-3 text-sm font-semibold",
+                      "rounded-lg shadow-sm",
+                      "flex items-center justify-center space-x-2",
+                      "transition-all duration-200 ease-in-out",
+                      "bg-blue-600 hover:bg-blue-700",
+                      "focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2",
+                      "disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-blue-500"
+                    )}
                   >
-                    {loading.coupon ? "Đang kiểm tra..." : "Áp dụng"}
+                    {loading.coupon && (
+                      <Loader2
+                        className="w-5 h-5 animate-spin"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span>
+                      {loading.coupon ? "Đang kiểm tra..." : "Áp dụng"}
+                    </span>
                   </button>
                 </div>
 
+                {/* Hiển thị Lỗi Nội tuyến (Inline Error) */}
                 {validationErrors.coupon && (
-                  <div className="flex items-center space-x-2 text-red-600 text-sm">
-                    <AlertCircle className="w-4 h-4" />
+                  <div
+                    id="coupon-error-message"
+                    role="alert"
+                    className="flex items-center space-x-1.5 text-sm font-medium text-red-600"
+                  >
+                    <AlertCircle
+                      className="h-4 w-4 flex-shrink-0"
+                      aria-hidden="true"
+                    />
                     <span>{validationErrors.coupon}</span>
                   </div>
                 )}
-              </div>
+              </form>
             )}
           </div>
 

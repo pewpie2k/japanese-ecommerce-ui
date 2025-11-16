@@ -36,7 +36,7 @@ const AdminTokenManager = () => {
     try {
       setLoading(true);
       const response = await authService.login({
-        email: "admin@sakurahome.com",
+        email: "admin@sakukohome.com",
         password: "admin123",
       });
       console.log("🔐 Login response:", response);

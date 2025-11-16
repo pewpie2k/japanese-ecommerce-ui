@@ -1,5 +1,7 @@
 import React from "react";
-import { Heart, ShoppingCart, User } from "lucide-react";
+import { Heart, ShoppingCart, User, Bell } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { useNotifications } from "../../hooks/useNotifications";
 
 const ActionButtons = ({
   isScrolled = false,
@@ -10,8 +12,27 @@ const ActionButtons = ({
   setIsUserMenuOpen = () => {},
   isUserMenuOpen = false,
 }) => {
+  const navigate = useNavigate();
+  const { unreadCount } = useNotifications();
+
   return (
     <div className={`actions-section${isScrolled ? " scrolled" : ""}`}>
+      {/* Notifications */}
+      <div className={`action-button-wrapper${isScrolled ? " scrolled" : ""}`}>
+        <button
+          onClick={() => navigate("/profile?tab=notifications")}
+          className="action-button"
+          title="Thông báo"
+        >
+          <Bell size={22} className="action-icon" />
+          {unreadCount > 0 && (
+            <span className="badge notification-badge">
+              {unreadCount > 99 ? "99+" : unreadCount}
+            </span>
+          )}
+        </button>
+      </div>
+
       {/* Wishlist */}
       <div className={`action-button-wrapper${isScrolled ? " scrolled" : ""}`}>
         <button onClick={() => setShowWishlist(true)} className="action-button">
@@ -94,6 +115,19 @@ const ActionButtons = ({
           background: linear-gradient(135deg, #ef4444, #dc2626);
           color: white;
           box-shadow: 0 2px 6px rgba(239, 68, 68, 0.3);
+        }
+        .notification-badge {
+          background: linear-gradient(135deg, #3b82f6, #2563eb);
+          box-shadow: 0 2px 6px rgba(59, 130, 246, 0.3);
+          animation: pulse-notification 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        @keyframes pulse-notification {
+          0%, 100% {
+            opacity: 1;
+          }
+          50% {
+            opacity: 0.8;
+          }
         }
         @media (max-width: 768px) {
           .actions-section {

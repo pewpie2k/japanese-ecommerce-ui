@@ -11,7 +11,7 @@ const AdminApiTesterBasic = () => {
 
     try {
       const result = await authService.login({
-        email: "admin@sakurahome.com",
+        email: "admin@sakukohome.com",
         password: "Admin123!",
       });
 
@@ -34,7 +34,7 @@ const AdminApiTesterBasic = () => {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          email: "admin@sakurahome.com",
+          email: "admin@sakukohome.com",
           password: "Admin123!",
         }),
       });

@@ -290,7 +290,7 @@ const UserEditModal = ({ user, onClose, onSave }) => {
         const uploadResult = await cloudinaryService.uploadImage(
           selectedAvatarFile,
           {
-            folder: "sakurahome/avatars",
+            folder: "sakukohome/avatars",
             tags: ["user", "avatar"],
           }
         );

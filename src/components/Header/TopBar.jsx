@@ -13,7 +13,7 @@ const TopBar = ({ isVisible = true }) => {
             </div>
             <div className="hidden md:flex items-center space-x-2 hover:text-red-200 transition-colors">
               <Mail size={14} />
-              <span>info@sakurahome.vn</span>
+              <span>info@sakukohome.vn</span>
             </div>
           </div>
           <div className="flex items-center space-x-3">

@@ -78,7 +78,7 @@
 │  👤 Avatar (Chọn ảnh hoặc nhập URL)                │
 │  ┌──────────────┬────────────────────────────┐    │
 │  │              │ https://res.cloudinary.com │    │
-│  │  📤 Chọn ảnh  │ /sakurahome/avatars/...    │    │
+│  │  📤 Chọn ảnh  │ /sakukohome/avatars/...    │    │
 │  │              │                            │    │
 │  └──────────────┴────────────────────────────┘    │
 │                                                    │
@@ -88,7 +88,7 @@
 │  │  ┌────────┐  🖼️ Avatar Preview           │     │
 │  │  │        │                              │     │
 │  │  │   👤   │  https://res.cloudinary.com  │     │
-│  │  │        │  /sakurahome/avatars/...     │     │
+│  │  │        │  /sakukohome/avatars/...     │     │
 │  │  └────────┘                              │     │
 │  │             ❌ Xóa ảnh                    │     │
 │  └──────────────────────────────────────────┘     │

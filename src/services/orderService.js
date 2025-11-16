@@ -161,7 +161,7 @@ export const orderService = {
         JSON.stringify(cleanPayload, null, 2)
       );
 
-      const response = await apiClient.post("/order", cleanPayload);
+      const response = await apiClient.post("/orders", cleanPayload);
 
       console.log("Order created successfully:", response);
       return response;
@@ -333,7 +333,7 @@ export const orderService = {
     }
   },
 
-  // Hủy đơn hàng
+  // Hủy đơn hàng (CHỈ KHI STATUS = PENDING)
   cancelOrder: async (orderId, reason = "") => {
     try {
       console.log("Cancelling order:", orderId, reason);
@@ -348,10 +348,10 @@ export const orderService = {
       }
 
       const payload = {
-        reason: String(reason || "Khách hàng hủy đơn"),
+        Reason: String(reason || "Khách hàng hủy đơn"),
       };
 
-      const response = await apiClient.delete(`/order/${sanitizedOrderId}`, {
+      const response = await apiClient.delete(`/orders/${sanitizedOrderId}`, {
         data: payload,
       });
       return response;
@@ -360,7 +360,8 @@ export const orderService = {
 
       if (error.message.includes("400") || error.response?.status === 400) {
         throw new Error(
-          "Không thể hủy đơn hàng này. Đơn hàng có thể đã được xử lý."
+          error.response?.data?.message ||
+            "Không thể hủy đơn hàng này. Đơn hàng có thể đã được xác nhận."
         );
       }
 
@@ -372,6 +373,375 @@ export const orderService = {
         throw new Error("Bạn không có quyền hủy đơn hàng này");
       }
 
+      throw error;
+    }
+  },
+
+  // ==========================================
+  // ORDER WORKFLOW ENDPOINTS (ADMIN/STAFF)
+  // ==========================================
+
+  /**
+   * STEP 2: Staff xác nhận đơn hàng (Pending → Confirmed)
+   * PATCH /api/orders/{id}/confirm
+   */
+  confirmOrder: async (orderId) => {
+    try {
+      console.log("✅ Confirming order:", orderId);
+
+      if (!orderId) {
+        throw new Error("Order ID is required");
+      }
+
+      const response = await apiClient.patch(`/orders/${orderId}/confirm`);
+      console.log("✅ Order confirmed:", response);
+      return response;
+    } catch (error) {
+      console.error("❌ Confirm order error:", error);
+
+      if (error.response?.status === 400) {
+        throw new Error(
+          error.response?.data?.message ||
+            "Không thể xác nhận đơn hàng. Kiểm tra trạng thái đơn hàng."
+        );
+      }
+
+      throw error;
+    }
+  },
+
+  /**
+   * STEP 3: Staff bắt đầu xử lý đơn hàng (Confirmed → Processing)
+   * PATCH /api/orders/{id}/process
+   */
+  processOrder: async (orderId, processingNotes = "") => {
+    try {
+      console.log("🏭 Processing order:", orderId);
+
+      if (!orderId) {
+        throw new Error("Order ID is required");
+      }
+
+      const payload = {
+        ProcessingNotes: String(processingNotes || ""),
+      };
+
+      const response = await apiClient.patch(
+        `/orders/${orderId}/process`,
+        payload
+      );
+      console.log("✅ Order processing started:", response);
+      return response;
+    } catch (error) {
+      console.error("❌ Process order error:", error);
+
+      if (error.response?.status === 400) {
+        throw new Error(
+          error.response?.data?.message ||
+            "Không thể xử lý đơn hàng. Đơn hàng phải ở trạng thái 'Đã xác nhận'."
+        );
+      }
+
+      throw error;
+    }
+  },
+
+  /**
+   * STEP 4: Staff đóng gói đơn hàng (Processing → Packed)
+   * PATCH /api/orders/{id}/pack
+   */
+  packOrder: async (orderId, notes = "") => {
+    try {
+      console.log("📦 Packing order:", orderId);
+
+      if (!orderId) {
+        throw new Error("Order ID is required");
+      }
+
+      const payload = {
+        Notes: String(notes || ""),
+      };
+
+      const response = await apiClient.patch(
+        `/orders/${orderId}/pack`,
+        payload
+      );
+      console.log("✅ Order packed:", response);
+      return response;
+    } catch (error) {
+      console.error("❌ Pack order error:", error);
+
+      if (error.response?.status === 400) {
+        throw new Error(
+          error.response?.data?.message ||
+            "Không thể đóng gói đơn hàng. Đơn hàng phải ở trạng thái 'Đang xử lý'."
+        );
+      }
+
+      throw error;
+    }
+  },
+
+  /**
+   * STEP 5: Staff giao cho vận chuyển (Packed → Shipped)
+   * PATCH /api/orders/{id}/ship
+   */
+  shipOrder: async (orderId, shippingData) => {
+    try {
+      console.log("🚚 Shipping order:", orderId, shippingData);
+
+      if (!orderId) {
+        throw new Error("Order ID is required");
+      }
+
+      const {
+        trackingNumber,
+        shippingCarrier,
+        estimatedDeliveryDate,
+        shippingNotes,
+      } = shippingData;
+
+      const payload = {
+        TrackingNumber: String(trackingNumber || ""),
+        ShippingCarrier: String(shippingCarrier || ""),
+        EstimatedDeliveryDate: estimatedDeliveryDate || null,
+        ShippingNotes: String(shippingNotes || ""),
+      };
+
+      const response = await apiClient.patch(
+        `/orders/${orderId}/ship`,
+        payload
+      );
+      console.log("✅ Order shipped:", response);
+      return response;
+    } catch (error) {
+      console.error("❌ Ship order error:", error);
+
+      if (error.response?.status === 400) {
+        throw new Error(
+          error.response?.data?.message ||
+            "Không thể giao cho vận chuyển. Đơn hàng phải ở trạng thái 'Đã đóng gói'."
+        );
+      }
+
+      throw error;
+    }
+  },
+
+  /**
+   * STEP 6: Shipper bắt đầu giao hàng (Shipped → OutForDelivery)
+   * PATCH /api/orders/{id}/out-for-delivery
+   */
+  outForDelivery: async (orderId, notes = "") => {
+    try {
+      console.log("🚗 Order out for delivery:", orderId);
+
+      if (!orderId) {
+        throw new Error("Order ID is required");
+      }
+
+      const payload = {
+        Notes: String(notes || ""),
+      };
+
+      const response = await apiClient.patch(
+        `/orders/${orderId}/out-for-delivery`,
+        payload
+      );
+      console.log("✅ Order out for delivery:", response);
+      return response;
+    } catch (error) {
+      console.error("❌ Out for delivery error:", error);
+
+      if (error.response?.status === 400) {
+        throw new Error(
+          error.response?.data?.message ||
+            "Không thể cập nhật trạng thái. Đơn hàng phải ở trạng thái 'Đã giao vận chuyển'."
+        );
+      }
+
+      throw error;
+    }
+  },
+
+  /**
+   * STEP 7: Shipper giao hàng thành công (OutForDelivery → Delivered)
+   * PATCH /api/orders/{id}/deliver
+   */
+  deliverOrder: async (orderId) => {
+    try {
+      console.log("✅ Delivering order:", orderId);
+
+      if (!orderId) {
+        throw new Error("Order ID is required");
+      }
+
+      const response = await apiClient.patch(`/orders/${orderId}/deliver`);
+      console.log("✅ Order delivered:", response);
+      return response;
+    } catch (error) {
+      console.error("❌ Deliver order error:", error);
+
+      if (error.response?.status === 400) {
+        throw new Error(
+          error.response?.data?.message ||
+            "Không thể cập nhật trạng thái. Đơn hàng phải ở trạng thái 'Đang giao hàng'."
+        );
+      }
+
+      throw error;
+    }
+  },
+
+  /**
+   * STEP 8: Khách hàng xác nhận đã nhận hàng (hoặc báo chưa nhận được)
+   * POST /api/orders/{id}/confirm-delivery
+   */
+  confirmDelivery: async (orderId, confirmData) => {
+    try {
+      console.log("📦 Customer confirming delivery:", orderId, confirmData);
+
+      if (!orderId) {
+        throw new Error("Order ID is required");
+      }
+
+      const { isReceived, notes } = confirmData;
+
+      const payload = {
+        IsReceived: Boolean(isReceived),
+        Notes: String(notes || ""),
+      };
+
+      const response = await apiClient.post(
+        `/orders/${orderId}/confirm-delivery`,
+        payload
+      );
+      console.log("✅ Delivery confirmation sent:", response);
+      return response;
+    } catch (error) {
+      console.error("❌ Confirm delivery error:", error);
+
+      if (error.response?.status === 400) {
+        throw new Error(
+          error.response?.data?.message ||
+            "Không thể xác nhận. Đơn hàng phải ở trạng thái 'Đã giao hàng'."
+        );
+      }
+
+      throw error;
+    }
+  },
+
+  /**
+   * WORKFLOW: Giao hàng thất bại (Inventory được restore)
+   * PATCH /api/orders/{id}/delivery-failed
+   */
+  deliveryFailed: async (orderId, reason = "") => {
+    try {
+      console.log("❌ Marking delivery as failed:", orderId);
+
+      if (!orderId) {
+        throw new Error("Order ID is required");
+      }
+
+      const payload = {
+        Reason: String(reason || "Giao hàng thất bại"),
+      };
+
+      const response = await apiClient.patch(
+        `/orders/${orderId}/delivery-failed`,
+        payload
+      );
+      console.log("✅ Delivery marked as failed:", response);
+      return response;
+    } catch (error) {
+      console.error("❌ Delivery failed error:", error);
+      throw error;
+    }
+  },
+
+  // ==========================================
+  // ORDER INFORMATION ENDPOINTS
+  // ==========================================
+
+  /**
+   * Lấy lịch sử thay đổi trạng thái đơn hàng
+   * GET /api/orders/{id}/status-history
+   */
+  getOrderStatusHistory: async (orderId) => {
+    try {
+      console.log("📋 Fetching order status history:", orderId);
+
+      if (!orderId) {
+        throw new Error("Order ID is required");
+      }
+
+      const response = await apiClient.get(`/orders/${orderId}/status-history`);
+      console.log("✅ Status history fetched:", response);
+      return response;
+    } catch (error) {
+      console.error("❌ Get status history error:", error);
+      throw error;
+    }
+  },
+
+  /**
+   * Lấy danh sách notes của đơn hàng
+   * GET /api/orders/{id}/notes
+   */
+  getOrderNotes: async (orderId) => {
+    try {
+      console.log("📝 Fetching order notes:", orderId);
+
+      if (!orderId) {
+        throw new Error("Order ID is required");
+      }
+
+      const response = await apiClient.get(`/orders/${orderId}/notes`);
+      console.log("✅ Order notes fetched:", response);
+      return response;
+    } catch (error) {
+      console.error("❌ Get order notes error:", error);
+      throw error;
+    }
+  },
+
+  /**
+   * Lấy thống kê đơn hàng (ADMIN)
+   * GET /api/orders/stats
+   */
+  getOrderStats: async (params = {}) => {
+    try {
+      const { fromDate, toDate } = params;
+
+      let endpoint = "/orders/stats";
+      const queryParams = [];
+
+      if (fromDate) queryParams.push(`fromDate=${fromDate}`);
+      if (toDate) queryParams.push(`toDate=${toDate}`);
+
+      if (queryParams.length > 0) {
+        endpoint += `?${queryParams.join("&")}`;
+      }
+
+      const response = await apiClient.get(endpoint);
+      return response;
+    } catch (error) {
+      console.error("Get order stats error:", error);
+      throw error;
+    }
+  },
+
+  /**
+   * Lấy đơn hàng gần đây (ADMIN)
+   * GET /api/orders/recent
+   */
+  getRecentOrders: async (count = 20) => {
+    try {
+      const response = await apiClient.get(`/orders/recent?count=${count}`);
+      return response;
+    } catch (error) {
+      console.error("Get recent orders error:", error);
       throw error;
     }
   },

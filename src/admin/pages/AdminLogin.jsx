@@ -42,7 +42,7 @@ const AdminLogin = () => {
 
     if (result.success) {
       if (authService.checkAdminRole()) {
-        navigate("/admin/dashboard");
+        navigate("/admin");
       } else {
         setError("Bạn không có quyền truy cập trang quản trị.");
         await authService.logout();
@@ -61,7 +61,7 @@ const AdminLogin = () => {
   return (
     <div className="min-h-screen bg-gradient-to-br from-pink-50 via-white to-rose-50 flex items-center justify-center p-4 relative overflow-hidden">
       <style jsx>{`
-        @keyframes sakura-float {
+        @keyframes sakuko-float {
           0%,
           100% {
             transform: translateY(0px) rotate(0deg);
@@ -109,12 +109,12 @@ const AdminLogin = () => {
           }
         }
 
-        .sakura-logo-container {
+        .sakuko-logo-container {
           position: relative;
           overflow: visible;
         }
 
-        .sakura-logo-wrapper {
+        .sakuko-logo-wrapper {
           position: relative;
           display: inline-flex;
           align-items: center;
@@ -129,7 +129,7 @@ const AdminLogin = () => {
           );
           background-size: 200% 200%;
           border-radius: 20px;
-          animation: sakura-float 3s ease-in-out infinite,
+          animation: sakuko-float 3s ease-in-out infinite,
             logo-glow 2s ease-in-out infinite, gradient-shift 4s ease infinite;
           cursor: pointer;
           transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -137,18 +137,18 @@ const AdminLogin = () => {
           backdrop-filter: blur(10px);
         }
 
-        .sakura-logo-wrapper:hover {
+        .sakuko-logo-wrapper:hover {
           transform: scale(1.1) rotate(5deg);
           animation-play-state: paused;
           box-shadow: 0 0 40px rgba(236, 72, 153, 0.6),
             0 0 60px rgba(244, 63, 94, 0.4);
         }
 
-        .sakura-logo-wrapper:active {
+        .sakuko-logo-wrapper:active {
           transform: scale(0.95) rotate(-3deg);
         }
 
-        .sakura-logo-svg {
+        .sakuko-logo-svg {
           width: 50px;
           height: 50px;
           filter: drop-shadow(0 2px 4px rgba(255, 255, 255, 0.3));
@@ -156,7 +156,7 @@ const AdminLogin = () => {
           object-fit: contain;
         }
 
-        .sakura-logo-wrapper:hover .sakura-logo-svg {
+        .sakuko-logo-wrapper:hover .sakuko-logo-svg {
           filter: drop-shadow(0 4px 8px rgba(255, 255, 255, 0.5));
         }
 
@@ -166,7 +166,7 @@ const AdminLogin = () => {
           text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
         }
 
-        .sakura-title {
+        .sakuko-title {
           background: linear-gradient(
             45deg,
             #ec4899,
@@ -184,7 +184,7 @@ const AdminLogin = () => {
           cursor: pointer;
         }
 
-        .sakura-title:hover {
+        .sakuko-title:hover {
           transform: translateY(-2px);
           filter: drop-shadow(0 4px 8px rgba(236, 72, 153, 0.3));
         }
@@ -246,7 +246,7 @@ const AdminLogin = () => {
           border-radius: 1px;
         }
 
-        .sakura-logo-container:hover .admin-subtitle::after {
+        .sakuko-logo-container:hover .admin-subtitle::after {
           width: 60px;
         }
 
@@ -361,7 +361,7 @@ const AdminLogin = () => {
       <div className="relative w-full max-w-md">
         <div className="bg-white/70 backdrop-blur-xl border border-white/20 rounded-3xl shadow-2xl p-8">
           {/* Enhanced Header with SVG Logo */}
-          <div className="sakura-logo-container text-center mb-8">
+          <div className="sakuko-logo-container text-center mb-8">
             {/* Floating Petals Background */}
             <div className="floating-petals">
               <div className="petal">🌸</div>
@@ -373,14 +373,14 @@ const AdminLogin = () => {
 
             {/* Logo Container */}
             <div
-              className="sakura-logo-wrapper mb-6"
+              className="sakuko-logo-wrapper mb-6"
               onClick={() => console.log("Logo clicked!")}
             >
               {!logoError ? (
                 <img
                   src="/assets/sakura-home.svg"
-                  alt="SakuraHome Logo"
-                  className="sakura-logo-svg"
+                  alt="sakukoHome Logo"
+                  className="sakuko-logo-svg"
                   onError={handleLogoError}
                 />
               ) : (
@@ -390,7 +390,7 @@ const AdminLogin = () => {
             </div>
 
             {/* Title */}
-            <h1 className="sakura-title text-4xl font-bold mb-2">SakuraHome</h1>
+            <h1 className="sakuko-title text-4xl font-bold mb-2">sakukoHome</h1>
 
             {/* Subtitle */}
             <p className="admin-subtitle text-gray-600 text-lg font-medium">
@@ -435,7 +435,7 @@ const AdminLogin = () => {
                   onChange={handleChange}
                   className="form-input w-full h-12"
                   style={{ paddingLeft: "3rem" }}
-                  placeholder="admin@sakurahome.com"
+                  placeholder="admin@sakukohome.com"
                   required
                   disabled={loading}
                 />
@@ -498,7 +498,7 @@ const AdminLogin = () => {
           {/* Footer */}
           <div className="mt-8 pt-6 border-t border-gray-200 text-center">
             <p className="text-sm text-gray-500">
-              © 2025 SakuraHome. All rights reserved.
+              © 2025 sakukoHome. All rights reserved.
             </p>
           </div>
         </div>
@@ -508,7 +508,7 @@ const AdminLogin = () => {
           <h3 className="font-semibold text-blue-800 mb-2">🔑 Demo Login</h3>
           <div className="text-sm text-blue-700 space-y-1">
             <p>
-              <strong>Email:</strong> admin@sakurahome.com
+              <strong>Email:</strong> admin@sakukohome.com
             </p>
             <p>
               <strong>Password:</strong> Admin123!
