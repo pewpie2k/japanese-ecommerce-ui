@@ -103,7 +103,7 @@ const OrderSummary = ({
             </div>
             <div className="flex items-center space-x-2">
               <Mail className="w-3 h-3" />
-              <span>support@sakurahome.vn</span>
+              <span>support@sakukohome.vn</span>
             </div>
           </div>
         </div>

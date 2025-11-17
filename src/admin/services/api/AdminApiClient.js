@@ -41,12 +41,12 @@ class AdminApiClient {
           config.headers.Authorization = `Bearer ${token}`;
         }
 
-        console.log("📡 [ADMIN API] Request:", {
-          method: config.method?.toUpperCase(),
-          url: config.url,
-          data: config.data,
-          params: config.params,
-        });
+        // console.log("📡 [ADMIN API] Request:", {
+        //   method: config.method?.toUpperCase(),
+        //   url: config.url,
+        //   data: config.data,
+        //   params: config.params,
+        // });
 
         return config;
       },
@@ -59,12 +59,12 @@ class AdminApiClient {
     // Response interceptor - Handle admin-specific responses
     this.client.interceptors.response.use(
       (response) => {
-        console.log("📨 [ADMIN API] Response SUCCESS:", {
-          url: response.config.url,
-          method: response.config.method,
-          status: response.status,
-          data: response.data,
-        });
+        // console.log("📨 [ADMIN API] Response SUCCESS:", {
+        //   url: response.config.url,
+        //   method: response.config.method,
+        //   status: response.status,
+        //   data: response.data,
+        // });
 
         // Return standardized response format
         return response.data;
@@ -97,11 +97,14 @@ class AdminApiClient {
    * 🔐 Token Management
    */
   getAdminToken() {
-    return localStorage.getItem("adminToken");
+    return (
+      localStorage.getItem("adminAccessToken") ||
+      sessionStorage.getItem("adminAccessToken")
+    );
   }
 
   setAdminToken(token) {
-    localStorage.setItem("adminToken", token);
+    localStorage.setItem("adminAccessToken", token);
   }
 
   getRefreshToken() {
@@ -113,7 +116,7 @@ class AdminApiClient {
   }
 
   clearTokens() {
-    localStorage.removeItem("adminToken");
+    localStorage.removeItem("adminAccessToken");
     localStorage.removeItem("adminRefreshToken");
     localStorage.removeItem("adminInfo");
   }

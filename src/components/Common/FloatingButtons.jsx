@@ -2,12 +2,14 @@
 import React, { useState, useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import { ChevronUp, MessageCircle, Share2 } from "lucide-react";
+import { useNotifications } from "../../hooks/useNotifications";
 
 const FloatingButtons = ({
   showQuickActions = false,
   onMessageClick = null,
   onShareClick = null,
 }) => {
+  const { addNotification } = useNotifications();
   const [isScrollVisible, setIsScrollVisible] = useState(false);
   const location = useLocation(); // Thêm hook này để theo dõi route changes
 
@@ -49,7 +51,11 @@ const FloatingButtons = ({
       } else {
         // Fallback: copy to clipboard
         await navigator.clipboard.writeText(window.location.href);
-        alert("Đã copy link vào clipboard!");
+        addNotification(
+          "success",
+          "Đã copy",
+          "Link đã được copy vào clipboard!"
+        );
       }
     } catch (error) {
       // User cancelled share or clipboard failed

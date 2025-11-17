@@ -12,12 +12,12 @@ const Logo = ({ isScrolled = false }) => {
       <div className="logo-image">
         <img
           src="/assets/sakura-home.svg"
-          alt="Sakura Home"
+          alt="sakuko Home"
           style={{ width: "64px", height: "64px" }}
         />
       </div>
       <div className="logo-text">
-        <h1 className="logo-title">Sakura Home</h1>
+        <h1 className="logo-title">sakuko Home</h1>
         <p className="logo-subtitle">Đồ Nhật Chính Hãng</p>
       </div>
 

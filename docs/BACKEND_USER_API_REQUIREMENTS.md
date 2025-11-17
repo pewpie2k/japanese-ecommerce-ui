@@ -9,8 +9,8 @@ API hiện tại chỉ trả về **14 fields** cơ bản, thiếu các thông t
 ```json
 {
   "id": "3bee8db8-b210-40b7-abfc-7ab8ea360433",
-  "userName": "test.customer@sakurahome.com",
-  "email": "test.customer@sakurahome.com",
+  "userName": "test.customer@sakukohome.com",
+  "email": "test.customer@sakukohome.com",
   "firstName": "Test Updated",
   "lastName": "Customer Updated",
   "fullName": "Test Updated Customer Updated",

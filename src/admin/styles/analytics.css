@@ -1,4 +1,4 @@
-/* 🌸 SakuraHome Analytics Dashboard - Modern & Beautiful Design */
+/* 🌸 sakukoHome Analytics Dashboard - Modern & Beautiful Design */
 /* Namespace all styles under .analytics-dashboard to avoid conflicts */
 
 .analytics-dashboard {
@@ -34,7 +34,7 @@
 }
 
 .analytics-dashboard .title-icon {
-  color: var(--sakura-primary);
+  color: var(--sakuko-primary);
 }
 
 .analytics-dashboard .page-subtitle {
@@ -108,7 +108,7 @@
 }
 
 .analytics-dashboard .period-btn.active {
-  background: var(--sakura-primary);
+  background: var(--sakuko-primary);
   color: white;
   box-shadow: 0 2px 4px rgba(255, 107, 157, 0.3);
 }
@@ -119,7 +119,7 @@
   align-items: center;
   gap: 0.5rem;
   padding: 0.75rem 1.5rem;
-  background: var(--sakura-primary);
+  background: var(--sakuko-primary);
   color: white;
   border: none;
   border-radius: 12px;
@@ -131,7 +131,7 @@
 }
 
 .analytics-dashboard .export-btn:hover {
-  background: var(--sakura-dark);
+  background: var(--sakuko-dark);
   transform: translateY(-1px);
   box-shadow: 0 6px 16px rgba(255, 107, 157, 0.4);
 }
@@ -161,8 +161,8 @@
   padding: 10px;
   background: linear-gradient(
     135deg,
-    var(--sakura-primary),
-    var(--sakura-accent)
+    var(--sakuko-primary),
+    var(--sakuko-accent)
   );
   color: white;
   border-radius: 12px;
@@ -221,8 +221,8 @@
   height: 4px;
   background: linear-gradient(
     90deg,
-    var(--sakura-primary),
-    var(--sakura-accent)
+    var(--sakuko-primary),
+    var(--sakuko-accent)
   );
 }
 
@@ -243,8 +243,8 @@
   height: 48px;
   background: linear-gradient(
     135deg,
-    var(--sakura-primary),
-    var(--sakura-accent)
+    var(--sakuko-primary),
+    var(--sakuko-accent)
   );
   color: white;
   border-radius: 16px;
@@ -404,7 +404,7 @@
 }
 
 .analytics-dashboard .chart-type-btn.active {
-  background: var(--sakura-primary);
+  background: var(--sakuko-primary);
   color: white;
 }
 
@@ -443,7 +443,7 @@
 }
 
 .analytics-dashboard .section-icon {
-  color: var(--sakura-primary);
+  color: var(--sakuko-primary);
 }
 
 /* ===== PRODUCT ANALYTICS ===== */
@@ -480,7 +480,7 @@
 .analytics-dashboard .product-rank {
   width: 32px;
   height: 32px;
-  background: var(--sakura-primary);
+  background: var(--sakuko-primary);
   color: white;
   border-radius: 50%;
   display: flex;
@@ -508,7 +508,7 @@
 }
 
 .analytics-dashboard .product-stats .revenue {
-  color: var(--sakura-primary);
+  color: var(--sakuko-primary);
   font-weight: 600;
 }
 
@@ -614,7 +614,7 @@
 .analytics-dashboard .segment-percentage {
   font-size: 1.25rem;
   font-weight: 700;
-  color: var(--sakura-primary);
+  color: var(--sakuko-primary);
 }
 
 .analytics-dashboard .segment-stats {
@@ -712,7 +712,7 @@
 }
 
 .analytics-dashboard .loading-spinner {
-  color: var(--sakura-primary);
+  color: var(--sakuko-primary);
 }
 
 .analytics-loading p {

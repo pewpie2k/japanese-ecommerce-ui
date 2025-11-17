@@ -143,7 +143,7 @@ const ProductSearchExamples = () => {
   return (
     <div className="p-6 max-w-4xl mx-auto">
       <h1 className="text-3xl font-bold mb-6">
-        SakuraHome API v2.1.0 - Examples
+        sakukoHome API v2.1.0 - Examples
       </h1>
 
       <div className="grid grid-cols-2 gap-4 mb-8">

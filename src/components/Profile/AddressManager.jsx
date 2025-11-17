@@ -9,7 +9,7 @@ import {
   Check,
   X,
 } from "lucide-react";
-import { addressService } from "../../services";
+import { addressService, locationService } from "../../services";
 
 const AddressManager = () => {
   const [addresses, setAddresses] = useState([]);
@@ -17,23 +17,69 @@ const AddressManager = () => {
   const [error, setError] = useState(null);
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingAddress, setEditingAddress] = useState(null);
+
+  // Location data
+  const [provinces, setProvinces] = useState([]);
+  const [wards, setWards] = useState([]);
+  const [loadingLocations, setLoadingLocations] = useState(false);
+
   const [addressForm, setAddressForm] = useState({
     name: "",
-    phoneNumber: "",
+    phone: "",
     addressLine1: "",
     addressLine2: "",
-    city: "",
-    state: "",
+    provinceId: "",
+    wardId: "",
     postalCode: "",
-    country: "Việt Nam",
+    country: "Vietnam",
     isDefault: false,
-    type: "home", // home, work, other
+    type: 2, // Both (0=Billing, 1=Shipping, 2=Both)
+    notes: "",
   });
   const [notifications, setNotifications] = useState([]);
 
   useEffect(() => {
     fetchAddresses();
+    fetchProvinces();
   }, []);
+
+  // Fetch provinces when component mounts
+  const fetchProvinces = async () => {
+    try {
+      setLoadingLocations(true);
+      const response = await locationService.getProvinces();
+      if (response.success) {
+        setProvinces(response.data || []);
+      }
+    } catch (error) {
+      console.error("Error fetching provinces:", error);
+    } finally {
+      setLoadingLocations(false);
+    }
+  };
+
+  // Fetch wards when province is selected
+  const fetchWardsByProvince = async (provinceId) => {
+    if (!provinceId) {
+      setWards([]);
+      return;
+    }
+
+    try {
+      setLoadingLocations(true);
+      const response = await locationService.getWardsByProvince(provinceId);
+      if (response.success) {
+        setWards(response.data || []);
+      } else {
+        setWards([]);
+      }
+    } catch (error) {
+      console.error("Error fetching wards:", error);
+      setWards([]);
+    } finally {
+      setLoadingLocations(false);
+    }
+  };
 
   const addNotification = (type, message) => {
     const notification = {
@@ -54,7 +100,7 @@ const AddressManager = () => {
       const response = await addressService.getAddresses();
 
       if (response.success) {
-        setAddresses(response.addresses || []);
+        setAddresses(response.data || []);
       } else {
         setError(response.message || "Không thể tải địa chỉ");
       }
@@ -157,32 +203,64 @@ const AddressManager = () => {
   const resetForm = () => {
     setAddressForm({
       name: "",
-      phoneNumber: "",
+      phone: "",
       addressLine1: "",
       addressLine2: "",
-      city: "",
-      state: "",
+      provinceId: "",
+      wardId: "",
       postalCode: "",
-      country: "Việt Nam",
+      country: "Vietnam",
       isDefault: false,
-      type: "home",
+      type: 2,
+      notes: "",
     });
     setEditingAddress(null);
     setShowAddForm(false);
+    setWards([]);
   };
 
   const handleEditAddress = (address) => {
-    setAddressForm(address);
+    setAddressForm({
+      name: address.name,
+      phone: address.phone,
+      addressLine1: address.addressLine1,
+      addressLine2: address.addressLine2 || "",
+      provinceId: address.provinceId,
+      wardId: address.wardId,
+      postalCode: address.postalCode || "",
+      country: address.country || "Vietnam",
+      isDefault: address.isDefault,
+      type: address.type || 2,
+      notes: address.notes || "",
+    });
     setEditingAddress(address);
     setShowAddForm(true);
+
+    // Fetch wards for the selected province
+    if (address.provinceId) {
+      fetchWardsByProvince(address.provinceId);
+    }
+  };
+
+  const handleProvinceChange = (provinceId) => {
+    setAddressForm({
+      ...addressForm,
+      provinceId: parseInt(provinceId),
+      wardId: "", // Reset ward when province changes
+    });
+    fetchWardsByProvince(provinceId);
   };
 
   const getAddressTypeIcon = (type) => {
     switch (type) {
-      case "home":
-        return <Home className="w-4 h-4" />;
-      case "work":
+      case 0:
+      case "Billing":
         return <Building2 className="w-4 h-4" />;
+      case 1:
+      case "Shipping":
+        return <Home className="w-4 h-4" />;
+      case 2:
+      case "Both":
       default:
         return <MapPin className="w-4 h-4" />;
     }
@@ -190,12 +268,16 @@ const AddressManager = () => {
 
   const getAddressTypeLabel = (type) => {
     switch (type) {
-      case "home":
-        return "Nhà riêng";
-      case "work":
-        return "Văn phòng";
+      case 0:
+      case "Billing":
+        return "Thanh toán";
+      case 1:
+      case "Shipping":
+        return "Giao hàng";
+      case 2:
+      case "Both":
       default:
-        return "Khác";
+        return "Cả hai";
     }
   };
 
@@ -293,16 +375,22 @@ const AddressManager = () => {
 
                     <div className="space-y-1 text-gray-600">
                       <div className="font-medium text-gray-900">
-                        {address.name} | {address.phoneNumber}
+                        {address.name} | {address.phone}
                       </div>
                       <div>{address.addressLine1}</div>
                       {address.addressLine2 && (
                         <div>{address.addressLine2}</div>
                       )}
                       <div>
-                        {address.city}, {address.state} {address.postalCode}
+                        {address.wardName && `${address.wardName}, `}
+                        {address.provinceName}
+                        {address.postalCode && ` ${address.postalCode}`}
                       </div>
-                      <div>{address.country}</div>
+                      {address.notes && (
+                        <div className="text-sm italic">
+                          Ghi chú: {address.notes}
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -370,6 +458,7 @@ const AddressManager = () => {
                     className="w-full px-3 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 focus:bg-white placeholder-gray-500"
                     placeholder="Nhập họ và tên"
                     required
+                    maxLength={100}
                   />
                 </div>
 
@@ -380,23 +469,76 @@ const AddressManager = () => {
                   </label>
                   <input
                     type="tel"
-                    value={addressForm.phoneNumber}
+                    value={addressForm.phone}
                     onChange={(e) =>
                       setAddressForm({
                         ...addressForm,
-                        phoneNumber: e.target.value,
+                        phone: e.target.value,
                       })
                     }
                     className="w-full px-3 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 focus:bg-white placeholder-gray-500"
-                    placeholder="Nhập số điện thoại"
+                    placeholder="+84123456789"
                     required
+                    maxLength={20}
                   />
+                </div>
+
+                {/* Province */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Tỉnh/Thành phố <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    value={addressForm.provinceId}
+                    onChange={(e) => handleProvinceChange(e.target.value)}
+                    className="w-full px-3 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500"
+                    required
+                    disabled={loadingLocations}
+                  >
+                    <option value="">-- Chọn tỉnh/thành phố --</option>
+                    {provinces.map((province) => (
+                      <option key={province.id} value={province.id}>
+                        {province.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Ward */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Phường/Xã <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    value={addressForm.wardId}
+                    onChange={(e) =>
+                      setAddressForm({
+                        ...addressForm,
+                        wardId: parseInt(e.target.value),
+                      })
+                    }
+                    className="w-full px-3 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500"
+                    required
+                    disabled={!addressForm.provinceId || loadingLocations}
+                  >
+                    <option value="">-- Chọn phường/xã --</option>
+                    {wards.map((ward) => (
+                      <option key={ward.id} value={ward.id}>
+                        {ward.name}
+                      </option>
+                    ))}
+                  </select>
+                  {loadingLocations && addressForm.provinceId && (
+                    <p className="text-sm text-gray-500 mt-1">
+                      Đang tải danh sách phường/xã...
+                    </p>
+                  )}
                 </div>
 
                 {/* Address Line 1 */}
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Địa chỉ <span className="text-red-500">*</span>
+                    Địa chỉ chi tiết <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="text"
@@ -410,13 +552,14 @@ const AddressManager = () => {
                     className="w-full px-3 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 focus:bg-white placeholder-gray-500"
                     placeholder="Số nhà, tên đường"
                     required
+                    maxLength={255}
                   />
                 </div>
 
                 {/* Address Line 2 */}
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Địa chỉ chi tiết
+                    Thông tin bổ sung
                   </label>
                   <input
                     type="text"
@@ -428,85 +571,49 @@ const AddressManager = () => {
                       })
                     }
                     className="w-full px-3 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 focus:bg-white placeholder-gray-500"
-                    placeholder="Phường/Xã, Quận/Huyện"
+                    placeholder="Tòa nhà, căn hộ, tầng"
+                    maxLength={255}
                   />
                 </div>
 
-                {/* City and State */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Thành phố <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={addressForm.city}
-                      onChange={(e) =>
-                        setAddressForm({ ...addressForm, city: e.target.value })
-                      }
-                      className="w-full px-3 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 focus:bg-white placeholder-gray-500"
-                      placeholder="Thành phố"
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Tỉnh/Thành phố <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={addressForm.state}
-                      onChange={(e) =>
-                        setAddressForm({
-                          ...addressForm,
-                          state: e.target.value,
-                        })
-                      }
-                      className="w-full px-3 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 focus:bg-white placeholder-gray-500"
-                      placeholder="Tỉnh/Thành phố"
-                      required
-                    />
-                  </div>
+                {/* Postal Code */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Mã bưu điện
+                  </label>
+                  <input
+                    type="text"
+                    value={addressForm.postalCode}
+                    onChange={(e) =>
+                      setAddressForm({
+                        ...addressForm,
+                        postalCode: e.target.value,
+                      })
+                    }
+                    className="w-full px-3 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 focus:bg-white placeholder-gray-500"
+                    placeholder="70000"
+                    maxLength={20}
+                  />
                 </div>
 
-                {/* Postal Code and Country */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Mã bưu điện
-                    </label>
-                    <input
-                      type="text"
-                      value={addressForm.postalCode}
-                      onChange={(e) =>
-                        setAddressForm({
-                          ...addressForm,
-                          postalCode: e.target.value,
-                        })
-                      }
-                      className="w-full px-3 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 focus:bg-white placeholder-gray-500"
-                      placeholder="Mã bưu điện"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Quốc gia
-                    </label>
-                    <select
-                      value={addressForm.country}
-                      onChange={(e) =>
-                        setAddressForm({
-                          ...addressForm,
-                          country: e.target.value,
-                        })
-                      }
-                      className="w-full px-3 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 focus:bg-white"
-                    >
-                      <option value="Việt Nam">Việt Nam</option>
-                      <option value="USA">USA</option>
-                      <option value="Japan">Japan</option>
-                    </select>
-                  </div>
+                {/* Notes */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Ghi chú cho shipper
+                  </label>
+                  <textarea
+                    value={addressForm.notes}
+                    onChange={(e) =>
+                      setAddressForm({
+                        ...addressForm,
+                        notes: e.target.value,
+                      })
+                    }
+                    className="w-full px-3 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 focus:bg-white placeholder-gray-500"
+                    placeholder="Gọi trước khi giao hàng"
+                    rows={3}
+                    maxLength={500}
+                  />
                 </div>
 
                 {/* Address Type */}
@@ -517,13 +624,16 @@ const AddressManager = () => {
                   <select
                     value={addressForm.type}
                     onChange={(e) =>
-                      setAddressForm({ ...addressForm, type: e.target.value })
+                      setAddressForm({
+                        ...addressForm,
+                        type: parseInt(e.target.value),
+                      })
                     }
                     className="w-full px-3 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 focus:bg-white"
                   >
-                    <option value="home">Nhà riêng</option>
-                    <option value="work">Văn phòng</option>
-                    <option value="other">Khác</option>
+                    <option value={0}>Chỉ thanh toán</option>
+                    <option value={1}>Chỉ giao hàng</option>
+                    <option value={2}>Cả thanh toán và giao hàng</option>
                   </select>
                 </div>
 

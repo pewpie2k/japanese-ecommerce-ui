@@ -105,19 +105,27 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     const checkStoredUser = () => {
       try {
-        if (userService.isLoggedIn()) {
+        console.log("🔍 AuthContext: Checking stored user...");
+        const isLoggedIn = userService.isLoggedIn();
+        console.log("🔍 AuthContext: isLoggedIn =", isLoggedIn);
+
+        if (isLoggedIn) {
           const storedUser = userService.getStoredUser();
+          console.log("🔍 AuthContext: storedUser =", storedUser);
+
           if (storedUser) {
             const transformedUser = transformUserData(storedUser);
+            console.log("✅ AuthContext: Setting user =", transformedUser);
             setUser(transformedUser);
           }
         }
       } catch (error) {
-        console.error("Error checking stored user:", error);
+        console.error("❌ AuthContext: Error checking stored user:", error);
         // Clear invalid stored data
         userService.logout();
       } finally {
         setIsInitialized(true);
+        console.log("✅ AuthContext: Initialized");
       }
     };
 
@@ -326,6 +334,7 @@ export const AuthProvider = ({ children }) => {
     isAuthLoading,
     isInitialized,
     isLoggedIn: !!user,
+    isAuthenticated: !!user, // Add this for NotificationContext compatibility
 
     // Auth actions
     login,
@@ -362,6 +371,15 @@ export const AuthProvider = ({ children }) => {
         Platinum: "💎 Bạch Kim",
       };
       return tierNames[user?.tier] || "🥉 Đồng";
+    },
+
+    // Get access token for SignalR/API calls
+    getAccessToken: () => {
+      // 🔧 FIX: Use "accessToken" key to match userService storage
+      return (
+        localStorage.getItem("accessToken") ||
+        sessionStorage.getItem("accessToken")
+      );
     },
 
     // Constants for components

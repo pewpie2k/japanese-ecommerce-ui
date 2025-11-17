@@ -27,7 +27,7 @@ const FeatureSection = () => {
       <div className="container mx-auto px-4 relative">
         <div className="text-center mb-16">
           <h2 className="text-4xl font-bold text-gray-800 mb-4">
-            Tại Sao Chọn Sakura Home?
+            Tại Sao Chọn sakuko Home?
           </h2>
           <p className="text-gray-600 text-lg max-w-2xl mx-auto">
             Chúng tôi cam kết mang đến trải nghiệm mua sắm tuyệt vời nhất

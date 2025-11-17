@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { X, AlertCircle } from "lucide-react";
+import { locationService } from "../../services";
 
 const AddressForm = ({
   isOpen,
@@ -10,38 +11,93 @@ const AddressForm = ({
   user,
 }) => {
   const [formData, setFormData] = useState({
-    fullName: "",
-    phoneNumber: "",
+    name: "",
+    phone: "",
     addressLine1: "",
     addressLine2: "",
-    ward: "",
-    district: "",
-    city: "",
+    provinceId: "",
+    wardId: "",
     postalCode: "",
     country: "Vietnam",
     isDefault: false,
+    type: 2, // Both
+    notes: "",
   });
 
   const [errors, setErrors] = useState({});
+  const [provinces, setProvinces] = useState([]);
+  const [wards, setWards] = useState([]);
+  const [loadingLocations, setLoadingLocations] = useState(false);
+
+  const fetchProvinces = async () => {
+    try {
+      setLoadingLocations(true);
+      const response = await locationService.getProvinces();
+      if (response.success) {
+        setProvinces(response.data || []);
+      }
+    } catch (error) {
+      console.error("Error fetching provinces:", error);
+    } finally {
+      setLoadingLocations(false);
+    }
+  };
+
+  const fetchWardsByProvince = async (provinceId) => {
+    if (!provinceId) {
+      setWards([]);
+      return;
+    }
+
+    try {
+      setLoadingLocations(true);
+      const response = await locationService.getWardsByProvince(provinceId);
+      if (response.success) {
+        setWards(response.data || []);
+      } else {
+        setWards([]);
+      }
+    } catch (error) {
+      console.error("Error fetching wards:", error);
+      setWards([]);
+    } finally {
+      setLoadingLocations(false);
+    }
+  };
+
+  // Fetch provinces once when modal opens
+  useEffect(() => {
+    if (isOpen && provinces.length === 0) {
+      fetchProvinces();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
 
   // Initialize form data
   useEffect(() => {
     if (isOpen) {
       setFormData({
-        fullName: initialData.fullName || user?.name || "",
-        phoneNumber: initialData.phoneNumber || user?.phone || "",
+        name: initialData.name || user?.fullName || "",
+        phone: initialData.phone || user?.phoneNumber || "",
         addressLine1: initialData.addressLine1 || "",
         addressLine2: initialData.addressLine2 || "",
-        ward: initialData.ward || "",
-        district: initialData.district || "",
-        city: initialData.city || "",
+        provinceId: initialData.provinceId || "",
+        wardId: initialData.wardId || "",
         postalCode: initialData.postalCode || "",
         country: initialData.country || "Vietnam",
         isDefault: initialData.isDefault || false,
+        type: initialData.type || 2,
+        notes: initialData.notes || "",
       });
       setErrors({});
+
+      // Fetch wards if province is already selected
+      if (initialData.provinceId) {
+        fetchWardsByProvince(initialData.provinceId);
+      }
     }
-  }, [isOpen, initialData, user]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
 
   const handleChange = (field, value) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -52,36 +108,44 @@ const AddressForm = ({
     }
   };
 
+  const handleProvinceChange = (provinceId) => {
+    setFormData((prev) => ({
+      ...prev,
+      provinceId: parseInt(provinceId),
+      wardId: "", // Reset ward when province changes
+    }));
+    fetchWardsByProvince(provinceId);
+  };
+
   const validateForm = () => {
     const newErrors = {};
 
     // Required field validation
     const requiredFields = {
-      fullName: "Vui lòng nhập họ và tên",
-      phoneNumber: "Vui lòng nhập số điện thoại",
+      name: "Vui lòng nhập họ và tên",
+      phone: "Vui lòng nhập số điện thoại",
       addressLine1: "Vui lòng nhập địa chỉ chi tiết",
-      ward: "Vui lòng nhập phường/xã",
-      district: "Vui lòng nhập quận/huyện",
-      city: "Vui lòng nhập tỉnh/thành phố",
+      provinceId: "Vui lòng chọn tỉnh/thành phố",
+      wardId: "Vui lòng chọn phường/xã",
     };
 
     Object.entries(requiredFields).forEach(([field, message]) => {
-      if (!formData[field]?.trim()) {
+      if (!formData[field]) {
         newErrors[field] = message;
       }
     });
 
     // Phone number validation
     if (
-      formData.phoneNumber &&
-      !/^[0-9+\-\s()]{10,15}$/.test(formData.phoneNumber.replace(/\s/g, ""))
+      formData.phone &&
+      !/^[0-9+\-\s()]{10,15}$/.test(formData.phone.replace(/\s/g, ""))
     ) {
-      newErrors.phoneNumber = "Số điện thoại không hợp lệ";
+      newErrors.phone = "Số điện thoại không hợp lệ";
     }
 
     // Name validation
-    if (formData.fullName && formData.fullName.trim().length < 2) {
-      newErrors.fullName = "Họ tên phải có ít nhất 2 ký tự";
+    if (formData.name && formData.name.trim().length < 2) {
+      newErrors.name = "Họ tên phải có ít nhất 2 ký tự";
     }
 
     setErrors(newErrors);
@@ -154,18 +218,17 @@ const AddressForm = ({
                 </label>
                 <input
                   type="text"
-                  value={formData.fullName}
-                  onChange={(e) => handleChange("fullName", e.target.value)}
+                  value={formData.name}
+                  onChange={(e) => handleChange("name", e.target.value)}
                   className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors ${
-                    errors.fullName
-                      ? "border-red-300 bg-red-50"
-                      : "border-gray-300"
+                    errors.name ? "border-red-300 bg-red-50" : "border-gray-300"
                   }`}
                   placeholder="Nhập họ và tên"
                   disabled={loading}
+                  maxLength={100}
                 />
-                {errors.fullName && (
-                  <p className="mt-1 text-xs text-red-600">{errors.fullName}</p>
+                {errors.name && (
+                  <p className="mt-1 text-xs text-red-600">{errors.name}</p>
                 )}
               </div>
 
@@ -175,19 +238,80 @@ const AddressForm = ({
                 </label>
                 <input
                   type="tel"
-                  value={formData.phoneNumber}
-                  onChange={(e) => handleChange("phoneNumber", e.target.value)}
+                  value={formData.phone}
+                  onChange={(e) => handleChange("phone", e.target.value)}
                   className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors ${
-                    errors.phoneNumber
+                    errors.phone
                       ? "border-red-300 bg-red-50"
                       : "border-gray-300"
                   }`}
-                  placeholder="0901234567"
+                  placeholder="+84123456789"
                   disabled={loading}
+                  maxLength={20}
                 />
-                {errors.phoneNumber && (
+                {errors.phone && (
+                  <p className="mt-1 text-xs text-red-600">{errors.phone}</p>
+                )}
+              </div>
+            </div>
+
+            {/* Province and Ward */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Tỉnh/Thành phố *
+                </label>
+                <select
+                  value={formData.provinceId}
+                  onChange={(e) => handleProvinceChange(e.target.value)}
+                  className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors ${
+                    errors.provinceId
+                      ? "border-red-300 bg-red-50"
+                      : "border-gray-300"
+                  }`}
+                  disabled={loading || loadingLocations}
+                >
+                  <option value="">-- Chọn tỉnh/thành phố --</option>
+                  {provinces.map((province) => (
+                    <option key={province.id} value={province.id}>
+                      {province.name}
+                    </option>
+                  ))}
+                </select>
+                {errors.provinceId && (
                   <p className="mt-1 text-xs text-red-600">
-                    {errors.phoneNumber}
+                    {errors.provinceId}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Phường/Xã *
+                </label>
+                <select
+                  value={formData.wardId}
+                  onChange={(e) => handleChange("wardId", e.target.value)}
+                  className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors ${
+                    errors.wardId
+                      ? "border-red-300 bg-red-50"
+                      : "border-gray-300"
+                  }`}
+                  disabled={!formData.provinceId || loading || loadingLocations}
+                >
+                  <option value="">-- Chọn phường/xã --</option>
+                  {wards.map((ward) => (
+                    <option key={ward.id} value={ward.id}>
+                      {ward.name}
+                    </option>
+                  ))}
+                </select>
+                {errors.wardId && (
+                  <p className="mt-1 text-xs text-red-600">{errors.wardId}</p>
+                )}
+                {loadingLocations && formData.provinceId && (
+                  <p className="mt-1 text-xs text-gray-500">
+                    Đang tải danh sách phường/xã...
                   </p>
                 )}
               </div>
@@ -209,6 +333,7 @@ const AddressForm = ({
                 }`}
                 placeholder="Số nhà, tên đường"
                 disabled={loading}
+                maxLength={255}
               />
               {errors.addressLine1 && (
                 <p className="mt-1 text-xs text-red-600">
@@ -228,69 +353,8 @@ const AddressForm = ({
                 className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
                 placeholder="Tòa nhà, tầng, căn hộ..."
                 disabled={loading}
+                maxLength={255}
               />
-            </div>
-
-            {/* Location Fields */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Phường/Xã *
-                </label>
-                <input
-                  type="text"
-                  value={formData.ward}
-                  onChange={(e) => handleChange("ward", e.target.value)}
-                  className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors ${
-                    errors.ward ? "border-red-300 bg-red-50" : "border-gray-300"
-                  }`}
-                  placeholder="Phường 1"
-                  disabled={loading}
-                />
-                {errors.ward && (
-                  <p className="mt-1 text-xs text-red-600">{errors.ward}</p>
-                )}
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Quận/Huyện *
-                </label>
-                <input
-                  type="text"
-                  value={formData.district}
-                  onChange={(e) => handleChange("district", e.target.value)}
-                  className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors ${
-                    errors.district
-                      ? "border-red-300 bg-red-50"
-                      : "border-gray-300"
-                  }`}
-                  placeholder="Quận 1"
-                  disabled={loading}
-                />
-                {errors.district && (
-                  <p className="mt-1 text-xs text-red-600">{errors.district}</p>
-                )}
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Tỉnh/Thành phố *
-                </label>
-                <input
-                  type="text"
-                  value={formData.city}
-                  onChange={(e) => handleChange("city", e.target.value)}
-                  className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors ${
-                    errors.city ? "border-red-300 bg-red-50" : "border-gray-300"
-                  }`}
-                  placeholder="TP.HCM"
-                  disabled={loading}
-                />
-                {errors.city && (
-                  <p className="mt-1 text-xs text-red-600">{errors.city}</p>
-                )}
-              </div>
             </div>
 
             {/* Postal Code */}
@@ -305,6 +369,23 @@ const AddressForm = ({
                 className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
                 placeholder="70000"
                 disabled={loading}
+                maxLength={20}
+              />
+            </div>
+
+            {/* Notes */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Ghi chú cho shipper (tùy chọn)
+              </label>
+              <textarea
+                value={formData.notes}
+                onChange={(e) => handleChange("notes", e.target.value)}
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
+                placeholder="Gọi trước khi giao hàng"
+                disabled={loading}
+                rows={3}
+                maxLength={500}
               />
             </div>
 

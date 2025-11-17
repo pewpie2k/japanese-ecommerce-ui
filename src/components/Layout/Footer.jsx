@@ -11,7 +11,7 @@ const Footer = () => (
             <div className="w-10 h-10 bg-gradient-to-r from-red-600 to-pink-600 rounded-xl flex items-center justify-center">
               <span className="text-white font-bold text-lg">S</span>
             </div>
-            <span className="text-xl font-bold">Sakura Home</span>
+            <span className="text-xl font-bold">sakuko Home</span>
           </div>
           <p className="text-gray-400 leading-relaxed">
             Địa chỉ tin cậy hàng đầu về đồ gia dụng Nhật Bản chính hãng tại Việt
@@ -96,7 +96,7 @@ const Footer = () => (
             </div>
             <div className="flex items-center space-x-3">
               <Mail className="w-5 h-5 text-red-400 flex-shrink-0" />
-              <span className="text-gray-400">info@sakurahome.vn</span>
+              <span className="text-gray-400">info@sakukohome.vn</span>
             </div>
           </div>
 
@@ -116,7 +116,7 @@ const Footer = () => (
       <div className="border-t border-gray-800 pt-8">
         <div className="flex flex-col md:flex-row justify-between items-center space-y-4 md:space-y-0">
           <div className="text-gray-400 text-sm">
-            © 2025 Sakura Home. Tất cả quyền được bảo lưu.
+            © 2025 sakuko Home. Tất cả quyền được bảo lưu.
           </div>
           <div className="flex items-center space-x-6 text-sm text-gray-400">
             <a

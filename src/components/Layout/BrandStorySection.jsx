@@ -64,12 +64,12 @@ const BrandStorySection = () => {
           {/* Left Content */}
           <div>
             <h2 className="text-4xl font-bold text-gray-800 mb-6">
-              Câu Chuyện Của <span className="text-red-500">Sakura Home</span>
+              Câu Chuyện Của <span className="text-red-500">sakuko Home</span>
             </h2>
             <div className="space-y-6 text-gray-600 text-lg leading-relaxed">
               <p>
                 Bắt đầu từ tình yêu dành cho văn hóa và sản phẩm Nhật Bản,
-                Sakura Home được thành lập với sứ mệnh mang đến những sản phẩm
+                sakuko Home được thành lập với sứ mệnh mang đến những sản phẩm
                 chất lượng cao từ đất nước mặt trời mọc.
               </p>
               <p>
@@ -106,7 +106,7 @@ const BrandStorySection = () => {
                 // Local image
                 <img
                   src={localImagePath}
-                  alt="Sakura Home Brand Story Video"
+                  alt="sakuko Home Brand Story Video"
                   className="w-full h-96 object-cover transition-transform duration-300 group-hover:scale-105"
                   loading="eager"
                   onError={handleImageError}
@@ -116,7 +116,7 @@ const BrandStorySection = () => {
                 <img
                   key={currentThumbnail}
                   src={currentThumbnail}
-                  alt="Sakura Home Brand Story Video"
+                  alt="sakuko Home Brand Story Video"
                   className="w-full h-96 object-cover transition-transform duration-300 group-hover:scale-105"
                   loading="eager"
                   onError={handleImageError}
@@ -136,7 +136,7 @@ const BrandStorySection = () => {
                   <div className="text-center text-white z-10">
                     <div className="text-7xl mb-4 animate-bounce">🌸</div>
                     <h3 className="text-3xl font-bold mb-2 tracking-wide drop-shadow-lg">
-                      Sakura Home
+                      sakuko Home
                     </h3>
                     <p className="text-xl opacity-90 font-light">
                       Brand Story Video
@@ -164,7 +164,7 @@ const BrandStorySection = () => {
               <div className="absolute bottom-6 left-6 right-6">
                 <div className="bg-white bg-opacity-90 backdrop-blur-sm rounded-lg p-4">
                   <h3 className="font-semibold text-gray-800 mb-1">
-                    Khám Phá Câu Chuyện Sakura Home
+                    Khám Phá Câu Chuyện sakuko Home
                   </h3>
                   <p className="text-sm text-gray-600">
                     Hành trình mang văn hóa Nhật Bản đến Việt Nam
@@ -197,7 +197,7 @@ const BrandStorySection = () => {
                   <iframe
                     className="w-full h-96 md:h-[500px] lg:h-[600px]"
                     src={youtubeEmbedUrl}
-                    title="Sakura Home Brand Story - Video Giới Thiệu"
+                    title="sakuko Home Brand Story - Video Giới Thiệu"
                     frameBorder="0"
                     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                     allowFullScreen
@@ -207,7 +207,7 @@ const BrandStorySection = () => {
                   {/* Video info */}
                   <div className="bg-white p-6">
                     <h3 className="text-xl font-bold text-gray-800 mb-2">
-                      Sakura Home - Câu Chuyện Thương Hiệu
+                      sakuko Home - Câu Chuyện Thương Hiệu
                     </h3>
                     <p className="text-gray-600">
                       Khám phá hành trình 5 năm xây dựng và phát triển thương
@@ -225,7 +225,7 @@ const BrandStorySection = () => {
         <div className="mt-20 text-center">
           <div className="max-w-3xl mx-auto">
             <h3 className="text-2xl font-bold text-gray-800 mb-4">
-              Tại Sao Chọn Sakura Home?
+              Tại Sao Chọn sakuko Home?
             </h3>
             <p className="text-gray-600 text-lg">
               Với đam mê và cam kết mang đến những sản phẩm chất lượng nhất từ

@@ -7,7 +7,7 @@ export default {
         otsutome: ["Otsutome", "serif"],
       },
       colors: {
-        sakura: {
+        sakuko: {
           50: "#fdf2f8",
           100: "#fce7f3",
           200: "#fbcfe8",

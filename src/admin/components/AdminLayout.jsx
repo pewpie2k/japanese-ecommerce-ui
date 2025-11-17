@@ -21,11 +21,16 @@ import {
 } from "lucide-react";
 import { authService } from "../services/AdminApiService";
 import { adminDashboardService } from "../services/api/AdminDashboardService";
+import NotificationBar from "../../components/Common/NotificationBar";
+import AdminNotificationModal from "./NotificationModal";
+import { useNotifications } from "../../hooks/useNotifications";
 import "../styles/admin.css";
 
 const AdminLayout = () => {
+  const { toastNotifications, dismissToast, unreadCount } = useNotifications();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [notificationModalOpen, setNotificationModalOpen] = useState(false);
   const [currentAdmin, setCurrentAdmin] = useState(null);
   const [loading, setLoading] = useState(true);
   const [badges, setBadges] = useState({
@@ -241,8 +246,10 @@ const AdminLayout = () => {
       <aside className={`admin-sidebar ${sidebarCollapsed ? "collapsed" : ""}`}>
         {/* Sidebar Header */}
         <div className="sidebar-header">
-          <div className="sidebar-logo">🌸</div>
-          {!sidebarCollapsed && <div className="sidebar-title">SakuraHome</div>}
+          <div className="sidebar-logo">
+            <img src="/assets/sakura-home.svg" alt="Sakuko Logo" />
+          </div>
+          {!sidebarCollapsed && <div className="sidebar-title">sakukoHome</div>}
         </div>
 
         {/* Navigation */}
@@ -324,12 +331,14 @@ const AdminLayout = () => {
 
             {/* Actions */}
             <div className="header-actions">
-              <button className="action-button" title="Thông báo">
+              <button
+                className="action-button"
+                title="Thông báo"
+                onClick={() => setNotificationModalOpen(true)}
+              >
                 <Bell size={20} />
-                {badges.unreadNotifications > 0 && (
-                  <div className="notification-badge">
-                    {badges.unreadNotifications}
-                  </div>
+                {unreadCount > 0 && (
+                  <div className="notification-badge">{unreadCount}</div>
                 )}
               </button>
 
@@ -401,6 +410,18 @@ const AdminLayout = () => {
           <Outlet />
         </div>
       </main>
+
+      {/* Toast Notifications */}
+      <NotificationBar
+        notifications={toastNotifications}
+        onClose={dismissToast}
+      />
+
+      {/* Notification Modal */}
+      <AdminNotificationModal
+        isOpen={notificationModalOpen}
+        onClose={() => setNotificationModalOpen(false)}
+      />
     </div>
   );
 };

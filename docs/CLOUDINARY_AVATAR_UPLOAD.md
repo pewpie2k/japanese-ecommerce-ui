@@ -83,7 +83,7 @@ const handleAvatarUpload = async (event) => {
   // Upload
   setUploadingAvatar(true);
   const result = await cloudinaryService.uploadImage(file, {
-    folder: "sakurahome/avatars",
+    folder: "sakukohome/avatars",
     tags: ["user", "avatar"],
   });
 
@@ -101,7 +101,7 @@ const handleAvatarUpload = async (event) => {
 ```javascript
 // Upload options
 {
-  folder: "sakurahome/avatars",  // Organize by folder
+  folder: "sakukohome/avatars",  // Organize by folder
   tags: ["user", "avatar"],       // Add tags for management
 }
 
@@ -335,7 +335,7 @@ VITE_CLOUDINARY_UPLOAD_PRESET=your_upload_preset
 // User model
 {
   avatar: "https://res.cloudinary.com/...",
-  avatarPublicId: "sakurahome/avatars/user123", // For deletion
+  avatarPublicId: "sakukohome/avatars/user123", // For deletion
 }
 ```
 
@@ -430,7 +430,7 @@ const handleAvatarUpload = async (event) => {
   // Upload
   setUploadingAvatar(true);
   const result = await cloudinaryService.uploadImage(file, {
-    folder: "sakurahome/avatars",
+    folder: "sakukohome/avatars",
     tags: ["user", "avatar"],
   });
 
@@ -468,7 +468,7 @@ const migrateAvatars = async (users) => {
 
       // Upload to Cloudinary
       const result = await cloudinaryService.uploadImage(blob, {
-        folder: "sakurahome/avatars",
+        folder: "sakukohome/avatars",
         public_id: `user_${user.id}`,
       });
 

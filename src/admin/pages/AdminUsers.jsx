@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import UserDetailModal from "../components/UserDetailModal";
 import UserEditModal from "../components/UserEditModal"; // Import UserEditModal
+import UserAddressManager from "../components/UserAddressManager"; // Import UserAddressManager
 import {
   Search,
   Plus,
@@ -13,6 +14,7 @@ import {
   ChevronDown,
   UserPlus,
   Briefcase,
+  MapPin,
 } from "lucide-react";
 import { userService, formatDate } from "../services/AdminApiService";
 
@@ -21,6 +23,7 @@ const AdminUsers = () => {
   const [users, setUsers] = useState([]);
   const [selectedUser, setSelectedUser] = useState(null);
   const [editingUser, setEditingUser] = useState(null); // State để quản lý user đang edit
+  const [managingAddressUser, setManagingAddressUser] = useState(null); // State để quản lý địa chỉ
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [showAddUserDropdown, setShowAddUserDropdown] = useState(false);
@@ -221,7 +224,7 @@ const AdminUsers = () => {
                       }}
                       className="flex items-center w-full px-4 py-2 text-left text-sm text-zen-gray-700 hover:bg-zen-gray-50 transition-colors"
                     >
-                      <UserPlus className="h-4 w-4 mr-3 text-sakura-primary" />
+                      <UserPlus className="h-4 w-4 mr-3 text-sakuko-primary" />
                       <div>
                         <div className="font-medium">Thêm khách hàng</div>
                         <div className="text-xs text-zen-gray-500">
@@ -281,6 +284,7 @@ const AdminUsers = () => {
                 />
                 <input
                   type="text"
+                  style={{ paddingLeft: "30px" }}
                   value={filters.search}
                   onChange={(e) =>
                     setFilters({ ...filters, search: e.target.value })
@@ -551,6 +555,13 @@ const AdminUsers = () => {
                             <Edit size={16} />
                           </button>
                           <button
+                            className="action-button"
+                            title="Quản lý địa chỉ"
+                            onClick={() => setManagingAddressUser(user)}
+                          >
+                            <MapPin size={16} />
+                          </button>
+                          <button
                             className="action-button hover:bg-red-50 hover:text-red-600"
                             title="Xóa người dùng"
                             onClick={() =>
@@ -631,6 +642,14 @@ const AdminUsers = () => {
           user={editingUser}
           onClose={() => setEditingUser(null)}
           onSave={handleSaveUser}
+        />
+      )}
+
+      {/* User Address Manager Modal */}
+      {managingAddressUser && (
+        <UserAddressManager
+          userId={managingAddressUser.id}
+          onClose={() => setManagingAddressUser(null)}
         />
       )}
     </div>

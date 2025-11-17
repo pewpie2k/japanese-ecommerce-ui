@@ -1,6 +1,17 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { X, CheckCircle, AlertCircle, Info, AlertTriangle } from "lucide-react";
+import {
+  X,
+  CheckCircle,
+  AlertCircle,
+  Info,
+  AlertTriangle,
+  Bell,
+} from "lucide-react";
 
+/**
+ * NotificationBar - Toast notifications display
+ * Supports both local notifications and global NotificationContext
+ */
 const NotificationBar = ({ notifications, onClose }) => {
   const [visibleNotifications, setVisibleNotifications] = useState([]);
 
@@ -36,7 +47,12 @@ const NotificationBar = ({ notifications, onClose }) => {
     }
   }, []);
 
-  const getStyles = useCallback((type) => {
+  const getStyles = useCallback((type, isUrgent = false) => {
+    // URGENT notifications always red/warning style
+    if (isUrgent) {
+      return "bg-red-50 text-red-900 border-red-300 shadow-red-200";
+    }
+
     switch (type) {
       case "success":
         return "bg-green-50 text-green-800 border-green-200";
@@ -57,28 +73,61 @@ const NotificationBar = ({ notifications, onClose }) => {
 
   return (
     <div className="fixed top-20 right-4 z-[100] space-y-3 max-w-sm">
-      {displayedNotifications.map((notification) => (
-        <div
-          key={notification.id}
-          className={`flex items-start space-x-3 p-4 rounded-lg border shadow-xl backdrop-blur-sm transition-all duration-300 transform animate-slide-in ${getStyles(
-            notification.type
-          )}`}
-        >
-          <div className="flex-shrink-0">{getIcon(notification.type)}</div>
-          <div className="flex-1">
-            {notification.title && (
-              <h4 className="font-semibold mb-1">{notification.title}</h4>
-            )}
-            <p className="text-sm">{notification.message}</p>
-          </div>
-          <button
-            onClick={() => handleClose(notification.id)}
-            className="flex-shrink-0 hover:opacity-70 transition-opacity"
+      {displayedNotifications.map((notification) => {
+        const isUrgent =
+          notification.isUrgent || notification.title?.includes("🚨");
+
+        return (
+          <div
+            key={notification.id}
+            className={`flex items-start space-x-3 p-4 rounded-lg border shadow-xl backdrop-blur-sm transition-all duration-300 transform animate-slide-in ${getStyles(
+              notification.type,
+              isUrgent
+            )}`}
+            role="alert"
+            aria-live={isUrgent ? "assertive" : "polite"}
           >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      ))}
+            {/* Icon */}
+            <div className="flex-shrink-0">
+              {isUrgent ? (
+                <Bell className="w-5 h-5 animate-pulse" />
+              ) : (
+                getIcon(notification.type)
+              )}
+            </div>
+
+            {/* Content */}
+            <div className="flex-1">
+              {notification.title && (
+                <h4
+                  className={`font-semibold mb-1 ${
+                    isUrgent ? "text-red-900" : ""
+                  }`}
+                >
+                  {notification.title}
+                </h4>
+              )}
+              <p className="text-sm">{notification.message}</p>
+
+              {/* Timestamp (if available) */}
+              {notification.timestamp && (
+                <p className="text-xs mt-1 opacity-70">
+                  {new Date(notification.timestamp).toLocaleTimeString("vi-VN")}
+                </p>
+              )}
+            </div>
+
+            {/* Close button */}
+            <button
+              onClick={() => handleClose(notification.id)}
+              className="flex-shrink-0 hover:opacity-70 transition-opacity"
+              aria-label="Đóng thông báo"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        );
+      })}
     </div>
   );
 };

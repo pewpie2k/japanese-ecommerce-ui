@@ -7,9 +7,9 @@ const UserTypeSelector = ({ userType, onTypeChange }) => {
       value: "customer",
       label: "Khách hàng",
       icon: User,
-      color: "sakura",
-      bgColor: "bg-sakura-100",
-      textColor: "text-sakura-600",
+      color: "sakuko",
+      bgColor: "bg-sakuko-100",
+      textColor: "text-sakuko-600",
       description: "Tạo tài khoản khách hàng mới cho việc mua sắm",
       features: [
         "Quản lý đơn hàng cá nhân",
@@ -58,7 +58,7 @@ const UserTypeSelector = ({ userType, onTypeChange }) => {
                 relative p-6 border-2 rounded-xl cursor-pointer transition-all duration-200
                 ${
                   isSelected
-                    ? "border-sakura-primary bg-sakura-50 shadow-md"
+                    ? "border-sakuko-primary bg-sakuko-50 shadow-md"
                     : "border-zen-gray-200 hover:border-zen-gray-300 hover:shadow-sm"
                 }
               `}
@@ -71,7 +71,7 @@ const UserTypeSelector = ({ userType, onTypeChange }) => {
                   w-5 h-5 rounded-full border-2 transition-all duration-200
                   ${
                     isSelected
-                      ? "border-sakura-primary bg-sakura-primary"
+                      ? "border-sakuko-primary bg-sakuko-primary"
                       : "border-zen-gray-300"
                   }
                 `}
@@ -123,7 +123,7 @@ const UserTypeSelector = ({ userType, onTypeChange }) => {
                       <div
                         className={`
                         w-1.5 h-1.5 rounded-full mr-2
-                        ${isSelected ? "bg-sakura-primary" : "bg-zen-gray-400"}
+                        ${isSelected ? "bg-sakuko-primary" : "bg-zen-gray-400"}
                       `}
                       />
                       {feature}
@@ -134,7 +134,7 @@ const UserTypeSelector = ({ userType, onTypeChange }) => {
 
               {/* Selected Badge */}
               {isSelected && (
-                <div className="absolute -top-2 -left-2 bg-sakura-primary text-white px-3 py-1 rounded-full text-xs font-medium">
+                <div className="absolute -top-2 -left-2 bg-sakuko-primary text-white px-3 py-1 rounded-full text-xs font-medium">
                   Đã chọn
                 </div>
               )}

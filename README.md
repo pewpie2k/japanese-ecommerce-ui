@@ -69,7 +69,7 @@ Cập nhật các giá trị trong `.env`:
 ```env
 VITE_API_BASE_URL=https://localhost:8080/api
 VITE_API_TIMEOUT=10000
-VITE_APP_NAME=Sakura Home
+VITE_APP_NAME=sakuko Home
 ```
 
 ### 4. Chạy development server
@@ -264,4 +264,4 @@ Xem thêm tài liệu kỹ thuật chi tiết tại [`docs/`](./docs/) folder:
 
 ---
 
-**Built with ❤️ for Sakura Home**
+**Built with ❤️ for sakuko Home**

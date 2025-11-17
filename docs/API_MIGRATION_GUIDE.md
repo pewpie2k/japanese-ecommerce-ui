@@ -1,8 +1,8 @@
-# 🔍 SakuraHome API v2.1.0 - Frontend Integration Guide
+# 🔍 sakukoHome API v2.1.0 - Frontend Integration Guide
 
 ## 📋 Tóm tắt thay đổi
 
-Đã cập nhật `productService.js` và các component liên quan để tuân thủ theo **SakuraHome API Documentation v2.1.0**. Các thay đổi chính:
+Đã cập nhật `productService.js` và các component liên quan để tuân thủ theo **sakukoHome API Documentation v2.1.0**. Các thay đổi chính:
 
 ### 🚀 **Những cải tiến mới:**
 

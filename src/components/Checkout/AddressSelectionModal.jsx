@@ -97,7 +97,15 @@ const AddressSelectionModal = ({
                             <div>{address.addressLine2}</div>
                           )}
                           <div className="text-gray-500">
-                            {address.ward}, {address.district}, {address.city}
+                            {address.wardName && `${address.wardName}, `}
+                            {address.provinceName}
+                            {!address.wardName && !address.provinceName && (
+                              <>
+                                {address.ward && `${address.ward}, `}
+                                {address.district && `${address.district}, `}
+                                {address.city}
+                              </>
+                            )}
                           </div>
                         </div>
                       </div>

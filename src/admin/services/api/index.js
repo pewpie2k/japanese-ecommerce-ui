@@ -54,8 +54,11 @@ export const getStatusColor = (status) => {
     Pending: "#f59e0b",
     Confirmed: "#3b82f6",
     Processing: "#06b6d4",
-    Shipped: "#8b5cf6",
+    Packed: "#8b5cf6",
+    Shipped: "#06b6d4",
+    OutForDelivery: "#f97316",
     Delivered: "#10b981",
+    Completed: "#14b8a6", // Teal color for completed
     Cancelled: "#ef4444",
     Returned: "#6b7280",
     Refunded: "#eab308",

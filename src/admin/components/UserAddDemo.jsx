@@ -20,7 +20,7 @@ const UserAddDemo = () => {
       content: (
         <div className="space-y-6">
           <div className="text-center">
-            <div className="inline-flex items-center justify-center w-20 h-20 bg-sakura-100 text-sakura-600 rounded-full mb-4">
+            <div className="inline-flex items-center justify-center w-20 h-20 bg-sakuko-100 text-sakuko-600 rounded-full mb-4">
               <UserPlus className="h-10 w-10" />
             </div>
             <h3 className="text-2xl font-bold text-zen-gray-900 mb-2">
@@ -34,7 +34,7 @@ const UserAddDemo = () => {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="text-center p-6 bg-white rounded-xl border border-zen-gray-200">
-              <div className="w-12 h-12 bg-sakura-100 text-sakura-600 rounded-lg flex items-center justify-center mx-auto mb-3">
+              <div className="w-12 h-12 bg-sakuko-100 text-sakuko-600 rounded-lg flex items-center justify-center mx-auto mb-3">
                 <UserPlus className="h-6 w-6" />
               </div>
               <h4 className="font-semibold text-zen-gray-800 mb-2">
@@ -102,7 +102,7 @@ const UserAddDemo = () => {
               </h3>
               <ul className="space-y-3">
                 {[
-                  "Sakura theme design",
+                  "sakuko theme design",
                   "Responsive cho mọi thiết bị",
                   "Drag & drop avatar upload",
                   "Multi-step wizard",
@@ -116,9 +116,9 @@ const UserAddDemo = () => {
             </div>
           </div>
 
-          <div className="bg-gradient-to-br from-sakura-50 to-pink-50 rounded-xl p-6 border border-sakura-200">
+          <div className="bg-gradient-to-br from-sakuko-50 to-pink-50 rounded-xl p-6 border border-sakuko-200">
             <div className="flex items-center space-x-3 mb-4">
-              <Sparkles className="h-6 w-6 text-sakura-600" />
+              <Sparkles className="h-6 w-6 text-sakuko-600" />
               <h3 className="text-lg font-semibold text-zen-gray-900">
                 Trải nghiệm Premium
               </h3>
@@ -127,7 +127,7 @@ const UserAddDemo = () => {
               Được thiết kế theo chuẩn UI/UX Nhật Bản với sự chú ý đến từng chi
               tiết, mang lại trải nghiệm mượt mà và chuyên nghiệp.
             </p>
-            <div className="flex items-center text-sm text-sakura-600 font-medium">
+            <div className="flex items-center text-sm text-sakuko-600 font-medium">
               <span>Khám phá ngay</span>
               <ArrowRight className="h-4 w-4 ml-1" />
             </div>
@@ -161,7 +161,7 @@ const UserAddDemo = () => {
                   title: "Chọn loại người dùng",
                   description:
                     "Khách hàng hoặc Nhân viên với preview tính năng",
-                  color: "bg-sakura-500",
+                  color: "bg-sakuko-500",
                 },
                 {
                   step: 2,
@@ -221,7 +221,7 @@ const UserAddDemo = () => {
             🌸 Tính năng thêm người dùng
           </h1>
           <p className="text-xl text-zen-gray-600">
-            SakuraHome E-commerce Admin Panel
+            sakukoHome E-commerce Admin Panel
           </p>
         </div>
 
@@ -240,7 +240,7 @@ const UserAddDemo = () => {
                     flex items-center space-x-2 px-4 py-2 rounded-md font-medium transition-all duration-200
                     ${
                       isActive
-                        ? "bg-sakura-primary text-white shadow-md"
+                        ? "bg-sakuko-primary text-white shadow-md"
                         : "text-zen-gray-600 hover:text-zen-gray-800 hover:bg-zen-gray-50"
                     }
                   `}
@@ -260,12 +260,12 @@ const UserAddDemo = () => {
 
         {/* CTA */}
         <div className="text-center mt-8">
-          <div className="bg-gradient-to-r from-sakura-primary to-sakura-accent rounded-xl p-6 text-white">
+          <div className="bg-gradient-to-r from-sakuko-primary to-sakuko-accent rounded-xl p-6 text-white">
             <h3 className="text-xl font-semibold mb-2">Sẵn sàng khám phá?</h3>
             <p className="mb-4 opacity-90">
               Truy cập Admin Panel để trải nghiệm tính năng thêm người dùng mới
             </p>
-            <button className="bg-white text-sakura-primary px-6 py-2 rounded-lg font-medium hover:bg-zen-gray-50 transition-colors">
+            <button className="bg-white text-sakuko-primary px-6 py-2 rounded-lg font-medium hover:bg-zen-gray-50 transition-colors">
               Vào Admin Panel
             </button>
           </div>

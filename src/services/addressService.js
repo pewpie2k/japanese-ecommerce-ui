@@ -53,7 +53,7 @@ export const addressService = {
   setDefaultAddress: async (addressId) => {
     try {
       const response = await apiClient.patch(
-        `/user/addresses/${addressId}/default`
+        `/user/addresses/${addressId}/set-default`
       );
       return response;
     } catch (error) {

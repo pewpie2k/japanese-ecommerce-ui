@@ -14,9 +14,27 @@ import {
   Star,
   Settings,
 } from "lucide-react";
+import { useNotifications } from "../../hooks/useNotifications";
+import {
+  NotificationType,
+  NotificationTypeConfig,
+} from "../../constants/orderEnums";
 
+/**
+ * NotificationsTab - Real API integration
+ * Uses NotificationContext for centralized notification management
+ */
 const NotificationsTab = ({ user }) => {
-  const [notifications, setNotifications] = useState([]);
+  const {
+    notifications: contextNotifications,
+    unreadCount,
+    loading,
+    markAsRead,
+    markAllAsRead,
+    deleteNotification,
+    fetchNotifications,
+  } = useNotifications();
+
   const [settings, setSettings] = useState({
     emailNotifications: true,
     smsNotifications: false,
@@ -29,114 +47,28 @@ const NotificationsTab = ({ user }) => {
       system: true,
     },
   });
-  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const fetchData = async () => {
-      await fetchNotifications();
-      await fetchNotificationSettings();
-    };
-    fetchData();
-  }, [user]); // Only depend on user since settings depend on user data
-
-  const fetchNotifications = async () => {
-    try {
-      // Mock data - replace with actual API call
-      const mockNotifications = [
-        {
-          id: 1,
-          type: "order",
-          title: "Đơn hàng đã được giao thành công",
-          message:
-            "Đơn hàng SKR-2024-001 đã được giao đến địa chỉ của bạn lúc 16:45 ngày 18/01/2024.",
-          timestamp: new Date("2024-01-18T16:45:00"),
-          read: false,
-          icon: Package,
-          color: "text-green-600 bg-green-50",
+    // Fetch notification settings from user preferences
+    if (user) {
+      setSettings({
+        emailNotifications: user.emailNotifications ?? true,
+        smsNotifications: user.smsNotifications ?? false,
+        pushNotifications: user.pushNotifications ?? true,
+        categories: {
+          orders: true,
+          promotions: true,
+          products: false,
+          account: true,
+          system: true,
         },
-        {
-          id: 2,
-          type: "promotion",
-          title: "Khuyến mãi đặc biệt - Giảm 20%",
-          message:
-            "Ưu đãi đặc biệt cho thành viên VIP! Giảm giá 20% toàn bộ sản phẩm gốm sứ. Áp dụng đến 31/01/2024.",
-          timestamp: new Date("2024-01-17T10:00:00"),
-          read: true,
-          icon: Gift,
-          color: "text-purple-600 bg-purple-50",
-        },
-        {
-          id: 3,
-          type: "payment",
-          title: "Thanh toán thành công",
-          message:
-            "Đã thanh toán thành công 2.850.000₫ cho đơn hàng SKR-2024-001.",
-          timestamp: new Date("2024-01-15T11:30:00"),
-          read: true,
-          icon: CreditCard,
-          color: "text-blue-600 bg-blue-50",
-        },
-        {
-          id: 4,
-          type: "product",
-          title: "Sản phẩm yêu thích có hàng trở lại",
-          message:
-            "Bình hoa gốm Satsuma đã có hàng trở lại. Đặt hàng ngay để không bỏ lỡ!",
-          timestamp: new Date("2024-01-14T14:20:00"),
-          read: false,
-          icon: Bell,
-          color: "text-orange-600 bg-orange-50",
-        },
-        {
-          id: 5,
-          type: "account",
-          title: "Cập nhật thông tin tài khoản",
-          message: "Bạn đã cập nhật thông tin cá nhân thành công.",
-          timestamp: new Date("2024-01-10T09:15:00"),
-          read: true,
-          icon: Settings,
-          color: "text-gray-600 bg-gray-50",
-        },
-      ];
-
-      setNotifications(mockNotifications);
-    } catch (error) {
-      console.error("Error fetching notifications:", error);
-    } finally {
-      setLoading(false);
+      });
     }
-  };
-
-  const fetchNotificationSettings = async () => {
-    try {
-      // In real app, this would fetch from API
-      if (user) {
-        setSettings({
-          emailNotifications: user.emailNotifications ?? true,
-          smsNotifications: user.smsNotifications ?? false,
-          pushNotifications: user.pushNotifications ?? true,
-          categories: {
-            orders: true,
-            promotions: true,
-            products: false,
-            account: true,
-            system: true,
-          },
-        });
-      }
-    } catch (error) {
-      console.error("Error fetching notification settings:", error);
-    }
-  };
+  }, [user]);
 
   const handleMarkAsRead = async (notificationId) => {
     try {
-      setNotifications((prev) =>
-        prev.map((notif) =>
-          notif.id === notificationId ? { ...notif, read: true } : notif
-        )
-      );
-      // API call would go here
+      await markAsRead(notificationId);
     } catch (error) {
       console.error("Error marking notification as read:", error);
     }
@@ -144,10 +76,7 @@ const NotificationsTab = ({ user }) => {
 
   const handleMarkAllAsRead = async () => {
     try {
-      setNotifications((prev) =>
-        prev.map((notif) => ({ ...notif, read: true }))
-      );
-      // API call would go here
+      await markAllAsRead();
     } catch (error) {
       console.error("Error marking all notifications as read:", error);
     }
@@ -156,10 +85,7 @@ const NotificationsTab = ({ user }) => {
   const handleDeleteNotification = async (notificationId) => {
     if (window.confirm("Bạn có chắc muốn xóa thông báo này?")) {
       try {
-        setNotifications((prev) =>
-          prev.filter((notif) => notif.id !== notificationId)
-        );
-        // API call would go here
+        await deleteNotification(notificationId);
       } catch (error) {
         console.error("Error deleting notification:", error);
       }
@@ -169,16 +95,37 @@ const NotificationsTab = ({ user }) => {
   const handleUpdateSettings = async (newSettings) => {
     try {
       setSettings(newSettings);
-      // API call would go here
+      // TODO: API call to save settings
       console.log("Updated notification settings:", newSettings);
     } catch (error) {
       console.error("Error updating notification settings:", error);
     }
   };
 
+  const getNotificationIcon = (type) => {
+    const iconName = NotificationTypeConfig[type]?.icon || "Bell";
+    const icons = {
+      Package,
+      Settings,
+      Gift,
+      User: Star,
+      Bell,
+    };
+    const IconComponent = icons[iconName] || Bell;
+    return <IconComponent className="w-5 h-5" />;
+  };
+
+  const getNotificationColor = (type, isUrgent = false) => {
+    if (isUrgent) {
+      return "text-red-600 bg-red-50";
+    }
+    return NotificationTypeConfig[type]?.color || "text-gray-600 bg-gray-50";
+  };
+
   const formatTimestamp = (timestamp) => {
     const now = new Date();
-    const diff = now - timestamp;
+    const notifDate = new Date(timestamp);
+    const diff = now - notifDate;
     const days = Math.floor(diff / (1000 * 60 * 60 * 24));
     const hours = Math.floor(diff / (1000 * 60 * 60));
     const minutes = Math.floor(diff / (1000 * 60));
@@ -194,9 +141,7 @@ const NotificationsTab = ({ user }) => {
     }
   };
 
-  const unreadCount = notifications.filter((n) => !n.read).length;
-
-  if (loading) {
+  if (loading && contextNotifications.length === 0) {
     return (
       <div className="flex justify-center items-center py-8">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-red-600"></div>
@@ -382,23 +327,30 @@ const NotificationsTab = ({ user }) => {
           )}
         </div>
 
-        {notifications.length > 0 ? (
+        {contextNotifications.length > 0 ? (
           <div className="space-y-4">
-            {notifications.map((notification) => {
-              const IconComponent = notification.icon;
+            {contextNotifications.map((notification) => {
+              const isUrgent =
+                notification.isUrgent || notification.title?.includes("🚨");
+
               return (
                 <div
                   key={notification.id}
                   className={`p-4 rounded-lg border transition-colors ${
-                    notification.read
+                    notification.isRead
                       ? "border-gray-200 bg-white"
                       : "border-red-200 bg-red-50"
-                  }`}
+                  } ${isUrgent ? "ring-2 ring-red-300" : ""}`}
                 >
                   <div className="flex items-start space-x-4">
                     {/* Icon */}
-                    <div className={`p-2 rounded-full ${notification.color}`}>
-                      <IconComponent className="w-5 h-5" />
+                    <div
+                      className={`p-2 rounded-full ${getNotificationColor(
+                        notification.type,
+                        isUrgent
+                      )}`}
+                    >
+                      {getNotificationIcon(notification.type)}
                     </div>
 
                     {/* Content */}
@@ -406,15 +358,15 @@ const NotificationsTab = ({ user }) => {
                       <div className="flex items-center justify-between mb-1">
                         <h3
                           className={`font-medium ${
-                            notification.read
+                            notification.isRead
                               ? "text-gray-900"
                               : "text-gray-900 font-semibold"
-                          }`}
+                          } ${isUrgent ? "text-red-700" : ""}`}
                         >
                           {notification.title}
                         </h3>
                         <span className="text-sm text-gray-500">
-                          {formatTimestamp(notification.timestamp)}
+                          {formatTimestamp(notification.createdAt)}
                         </span>
                       </div>
                       <p className="text-gray-600 text-sm mb-3">
@@ -423,7 +375,7 @@ const NotificationsTab = ({ user }) => {
 
                       {/* Actions */}
                       <div className="flex items-center space-x-3">
-                        {!notification.read && (
+                        {!notification.isRead && (
                           <button
                             onClick={() => handleMarkAsRead(notification.id)}
                             className="flex items-center space-x-1 text-red-600 hover:text-red-700 text-sm font-medium"

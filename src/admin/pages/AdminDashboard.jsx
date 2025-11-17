@@ -143,7 +143,7 @@ const AdminDashboard = () => {
           <div>
             <h1 className="page-title">Dashboard</h1>
             <p className="page-subtitle">
-              Tổng quan hoạt động kinh doanh SakuraHome
+              Tổng quan hoạt động kinh doanh sakukoHome
             </p>
           </div>
 

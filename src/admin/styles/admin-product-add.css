@@ -170,8 +170,8 @@
 .nav-section-item.active {
   background: linear-gradient(
     135deg,
-    var(--sakura-primary),
-    var(--sakura-accent)
+    var(--sakuko-primary),
+    var(--sakuko-accent)
   );
   color: white;
   box-shadow: var(--shadow-md);
@@ -180,8 +180,8 @@
 .nav-section-item.active:hover {
   background: linear-gradient(
     135deg,
-    var(--sakura-dark),
-    var(--sakura-primary)
+    var(--sakuko-dark),
+    var(--sakuko-primary)
   );
 }
 
@@ -212,8 +212,8 @@
   height: 100%;
   background: linear-gradient(
     90deg,
-    var(--sakura-primary),
-    var(--sakura-accent)
+    var(--sakuko-primary),
+    var(--sakuko-accent)
   );
   border-radius: 3px;
   transition: width 0.3s ease;
@@ -262,8 +262,8 @@
   height: 48px;
   background: linear-gradient(
     135deg,
-    var(--sakura-primary),
-    var(--sakura-accent)
+    var(--sakuko-primary),
+    var(--sakuko-accent)
   );
   border-radius: 12px;
   display: flex;
@@ -377,7 +377,7 @@
 .form-select:focus,
 .form-textarea:focus {
   outline: none;
-  border-color: var(--sakura-primary);
+  border-color: var(--sakuko-primary);
   box-shadow: 0 0 0 3px rgba(255, 107, 157, 0.1);
 }
 
@@ -405,7 +405,7 @@
   border: 2px solid var(--zen-gray-300);
   border-radius: 4px;
   margin-right: 8px;
-  accent-color: var(--sakura-primary);
+  accent-color: var(--sakuko-primary);
 }
 
 /* Input Groups */
@@ -505,7 +505,7 @@
 }
 
 .image-upload-main:hover {
-  border-color: var(--sakura-primary);
+  border-color: var(--sakuko-primary);
   background: rgba(255, 107, 157, 0.02);
 }
 
@@ -536,8 +536,8 @@
 }
 
 .upload-zone.additional:hover {
-  border-color: var(--sakura-primary);
-  color: var(--sakura-primary);
+  border-color: var(--sakuko-primary);
+  color: var(--sakuko-primary);
   background: rgba(255, 107, 157, 0.05);
 }
 
@@ -645,7 +645,7 @@
 }
 
 .quill-editor:focus-within {
-  border-color: var(--sakura-primary);
+  border-color: var(--sakuko-primary);
   box-shadow: 0 0 0 3px rgba(255, 107, 157, 0.1);
 }
 
@@ -775,7 +775,7 @@
 .current-price {
   font-size: 20px;
   font-weight: 700;
-  color: var(--sakura-primary);
+  color: var(--sakuko-primary);
   margin-right: 8px;
 }
 
@@ -818,7 +818,7 @@
 }
 
 .badge.featured {
-  background: var(--sakura-primary);
+  background: var(--sakuko-primary);
   color: white;
 }
 
@@ -919,8 +919,8 @@
 .btn-primary {
   background: linear-gradient(
     135deg,
-    var(--sakura-primary),
-    var(--sakura-accent)
+    var(--sakuko-primary),
+    var(--sakuko-accent)
   );
   color: white;
   padding: 12px 24px;
@@ -931,8 +931,8 @@
 .btn-primary:hover:not(:disabled) {
   background: linear-gradient(
     135deg,
-    var(--sakura-dark),
-    var(--sakura-primary)
+    var(--sakuko-dark),
+    var(--sakuko-primary)
   );
   box-shadow: var(--shadow-md);
   transform: translateY(-1px);
@@ -988,13 +988,13 @@
   width: 32px;
   height: 32px;
   padding: 0;
-  background: var(--sakura-primary);
+  background: var(--sakuko-primary);
   color: white;
   border: none;
 }
 
 .btn-icon-sm:hover:not(:disabled) {
-  background: var(--sakura-dark);
+  background: var(--sakuko-dark);
   transform: scale(1.05);
 }
 
@@ -1162,9 +1162,9 @@
   height: 4px;
   background: linear-gradient(
     90deg,
-    var(--sakura-primary),
-    var(--sakura-secondary),
-    var(--sakura-accent)
+    var(--sakuko-primary),
+    var(--sakuko-secondary),
+    var(--sakuko-accent)
   );
   border-radius: 16px 16px 0 0;
 }
@@ -1180,15 +1180,15 @@
   border-radius: 14px;
   background: linear-gradient(
     45deg,
-    var(--sakura-primary),
-    var(--sakura-secondary)
+    var(--sakuko-primary),
+    var(--sakuko-secondary)
   );
   z-index: -1;
   opacity: 0.1;
 }
 
-/* Sakura petal animation (subtle) */
-@keyframes sakuraPetal {
+/* sakuko petal animation (subtle) */
+@keyframes sakukoPetal {
   0% {
     transform: translateY(-10px) rotate(0deg);
     opacity: 0;
@@ -1208,6 +1208,6 @@
   top: 20px;
   right: 20px;
   font-size: 20px;
-  animation: sakuraPetal 3s ease-in-out;
+  animation: sakukoPetal 3s ease-in-out;
   pointer-events: none;
 }

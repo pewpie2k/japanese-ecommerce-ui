@@ -16,7 +16,7 @@ const AdminUserSelectType = () => {
       <div className="w-full max-w-4xl">
         {/* Header */}
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-sakura-100 text-sakura-600 rounded-full mb-4">
+          <div className="inline-flex items-center justify-center w-16 h-16 bg-sakuko-100 text-sakuko-600 rounded-full mb-4">
             <Users className="h-8 w-8" />
           </div>
           <h1 className="text-3xl font-bold text-zen-gray-900 mb-2">
@@ -47,7 +47,7 @@ const AdminUserSelectType = () => {
 
             <button
               onClick={handleContinue}
-              className="btn btn-sakura px-6 py-3"
+              className="btn btn-sakuko px-6 py-3"
             >
               <span>Tiếp tục</span>
               <ArrowRight className="h-4 w-4" />

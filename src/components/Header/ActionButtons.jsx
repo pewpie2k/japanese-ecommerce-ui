@@ -1,5 +1,7 @@
-import React from "react";
-import { Heart, ShoppingCart, User } from "lucide-react";
+import React, { useState } from "react";
+import { Heart, ShoppingCart, User, Bell } from "lucide-react";
+import { useNotifications } from "../../hooks/useNotifications";
+import NotificationModal from "../Common/NotificationModal";
 
 const ActionButtons = ({
   isScrolled = false,
@@ -10,36 +12,68 @@ const ActionButtons = ({
   setIsUserMenuOpen = () => {},
   isUserMenuOpen = false,
 }) => {
+  const { unreadCount } = useNotifications();
+  const [isNotificationModalOpen, setIsNotificationModalOpen] = useState(false);
+
   return (
-    <div className={`actions-section${isScrolled ? " scrolled" : ""}`}>
-      {/* Wishlist */}
-      <div className={`action-button-wrapper${isScrolled ? " scrolled" : ""}`}>
-        <button onClick={() => setShowWishlist(true)} className="action-button">
-          <Heart size={22} className="action-icon" />
-          {wishlistCount > 0 && <span className="badge">{wishlistCount}</span>}
-        </button>
-      </div>
-
-      {/* Cart */}
-      <button
-        className={`action-button${isScrolled ? " scrolled" : ""}`}
-        onClick={openCart}
-      >
-        <ShoppingCart size={22} className="action-icon" />
-        {cartItems.length > 0 && (
-          <span className="badge">{cartItems.length}</span>
-        )}
-      </button>
-
-      {/* User Menu */}
-      <div className={`action-button-wrapper${isScrolled ? " scrolled" : ""}`}>
-        <button
-          onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
-          className="action-button"
-          id="user-menu-trigger"
+    <>
+      <div className={`actions-section${isScrolled ? " scrolled" : ""}`}>
+        {/* Notifications */}
+        <div
+          className={`action-button-wrapper${isScrolled ? " scrolled" : ""}`}
         >
-          <User size={22} className="action-icon user-icon" />
+          <button
+            onClick={() => setIsNotificationModalOpen(true)}
+            className="action-button"
+            title="Thông báo"
+          >
+            <Bell size={22} className="action-icon" />
+            {unreadCount > 0 && (
+              <span className="badge notification-badge">
+                {unreadCount > 99 ? "99+" : unreadCount}
+              </span>
+            )}
+          </button>
+        </div>
+
+        {/* Wishlist */}
+        <div
+          className={`action-button-wrapper${isScrolled ? " scrolled" : ""}`}
+        >
+          <button
+            onClick={() => setShowWishlist(true)}
+            className="action-button"
+          >
+            <Heart size={22} className="action-icon" />
+            {wishlistCount > 0 && (
+              <span className="badge">{wishlistCount}</span>
+            )}
+          </button>
+        </div>
+
+        {/* Cart */}
+        <button
+          className={`action-button${isScrolled ? " scrolled" : ""}`}
+          onClick={openCart}
+        >
+          <ShoppingCart size={22} className="action-icon" />
+          {cartItems.length > 0 && (
+            <span className="badge">{cartItems.length}</span>
+          )}
         </button>
+
+        {/* User Menu */}
+        <div
+          className={`action-button-wrapper${isScrolled ? " scrolled" : ""}`}
+        >
+          <button
+            onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
+            className="action-button"
+            id="user-menu-trigger"
+          >
+            <User size={22} className="action-icon user-icon" />
+          </button>
+        </div>
       </div>
 
       <style>{`
@@ -95,6 +129,19 @@ const ActionButtons = ({
           color: white;
           box-shadow: 0 2px 6px rgba(239, 68, 68, 0.3);
         }
+        .notification-badge {
+          background: linear-gradient(135deg, #3b82f6, #2563eb);
+          box-shadow: 0 2px 6px rgba(59, 130, 246, 0.3);
+          animation: pulse-notification 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        @keyframes pulse-notification {
+          0%, 100% {
+            opacity: 1;
+          }
+          50% {
+            opacity: 0.8;
+          }
+        }
         @media (max-width: 768px) {
           .actions-section {
             gap: 0.3rem;
@@ -120,7 +167,13 @@ const ActionButtons = ({
           }
         }
       `}</style>
-    </div>
+
+      {/* Notification Modal */}
+      <NotificationModal
+        isOpen={isNotificationModalOpen}
+        onClose={() => setIsNotificationModalOpen(false)}
+      />
+    </>
   );
 };
 

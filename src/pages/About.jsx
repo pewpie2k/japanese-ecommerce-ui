@@ -119,7 +119,7 @@ const About = () => {
       year: "2018",
       title: "Khởi Đầu Hành Trình",
       description:
-        "Sakura Home được thành lập với sứ mệnh mang đến những sản phẩm Nhật Bản chính hãng.",
+        "sakuko Home được thành lập với sứ mệnh mang đến những sản phẩm Nhật Bản chính hãng.",
       icon: Sparkles,
       color: "from-pink-500 to-rose-500",
     },
@@ -240,7 +240,7 @@ const About = () => {
 
           <h1 className="text-6xl lg:text-8xl font-bold mb-8">
             <span className="bg-gradient-to-r from-white via-red-200 to-white bg-clip-text text-transparent">
-              Sakura
+              sakuko
             </span>
             <br />
             <span className="bg-gradient-to-r from-red-400 via-pink-400 to-red-400 bg-clip-text text-transparent animate-pulse">
@@ -338,7 +338,7 @@ const About = () => {
               <div className="space-y-6 text-lg text-gray-600 leading-relaxed">
                 <p className="relative pl-6">
                   <span className="absolute left-0 top-0 w-1 h-full bg-gradient-to-b from-red-400 to-pink-400 rounded-full" />
-                  Sakura Home được ra đời từ niềm đam mê với văn hóa và sản phẩm
+                  sakuko Home được ra đời từ niềm đam mê với văn hóa và sản phẩm
                   Nhật Bản tinh tế. Chúng tôi tin rằng mỗi món đồ gia dụng không
                   chỉ là vật dụng, mà là nghệ thuật sống.
                 </p>
@@ -350,7 +350,7 @@ const About = () => {
                 </p>
                 <p className="relative pl-6">
                   <span className="absolute left-0 top-0 w-1 h-full bg-gradient-to-b from-red-400 to-pink-400 rounded-full" />
-                  Hôm nay, Sakura Home tự hào là cầu nối tin cậy, mang tinh hoa
+                  Hôm nay, sakuko Home tự hào là cầu nối tin cậy, mang tinh hoa
                   Nhật Bản đến từng gia đình Việt Nam.
                 </p>
               </div>
@@ -373,7 +373,7 @@ const About = () => {
                 <div className="relative overflow-hidden rounded-3xl">
                   <img
                     src="https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=600&h=400&fit=crop"
-                    alt="Sakura Home Story"
+                    alt="sakuko Home Story"
                     className="w-full h-96 object-cover transform group-hover:scale-105 transition-transform duration-700"
                   />
                   {/* Gradient overlay */}
@@ -416,7 +416,7 @@ const About = () => {
             <h2 className="text-4xl lg:text-5xl font-bold text-white mb-6">
               Tại Sao Chọn{" "}
               <span className="bg-gradient-to-r from-red-400 to-pink-400 bg-clip-text text-transparent">
-                Sakura Home
+                sakuko Home
               </span>
             </h2>
             <p className="text-xl text-gray-300 max-w-3xl mx-auto">
@@ -564,7 +564,7 @@ const About = () => {
               Kiến Tạo
             </h2>
             <p className="text-xl text-gray-600">
-              Những tài năng đằng sau thành công của Sakura Home
+              Những tài năng đằng sau thành công của sakuko Home
             </p>
           </div>
 
@@ -667,7 +667,7 @@ const About = () => {
             </h2>
             <p className="text-xl text-red-100 mb-12 max-w-3xl mx-auto leading-relaxed">
               Khám phá bộ sưu tập đồ gia dụng Nhật Bản chính hãng tuyệt vời
-              nhất. Hãy để Sakura Home biến ngôi nhà của bạn thành thiên đường!
+              nhất. Hãy để sakuko Home biến ngôi nhà của bạn thành thiên đường!
             </p>
           </div>
 
@@ -707,7 +707,7 @@ const About = () => {
                 <Mail className="w-8 h-8 text-white mx-auto mb-4" />
                 <h3 className="font-semibold text-white mb-2">Email Hỗ Trợ</h3>
                 <p className="text-red-100 text-sm">
-                  info@sakurahome.vn
+                  info@sakukohome.vn
                   <br />
                   Phản hồi trong 2 giờ
                 </p>

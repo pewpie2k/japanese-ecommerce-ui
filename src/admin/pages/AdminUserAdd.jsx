@@ -321,7 +321,7 @@ const AdminUserAdd = () => {
     customer: {
       title: "Thêm khách hàng mới",
       icon: User,
-      color: "sakura",
+      color: "sakuko",
       description: "Tạo tài khoản khách hàng mới cho hệ thống",
     },
     staff: {
@@ -389,7 +389,7 @@ const AdminUserAdd = () => {
           <div className="card">
             <div className="card-header">
               <div className="flex items-center space-x-2">
-                <User className="h-5 w-5 text-sakura-primary" />
+                <User className="h-5 w-5 text-sakuko-primary" />
                 <h3 className="card-title">Thông tin cơ bản</h3>
               </div>
             </div>
@@ -763,7 +763,7 @@ const AdminUserAdd = () => {
           </div>
 
           {/* Summary */}
-          <div className="card bg-gradient-to-br from-sakura-50 to-pink-50 border-sakura-200">
+          <div className="card bg-gradient-to-br from-sakuko-50 to-pink-50 border-sakuko-200">
             <div className="card-content space-y-3">
               <h4 className="font-semibold text-zen-gray-800">
                 📝 Tóm tắt thông tin

@@ -11,18 +11,18 @@ import {
   Truck,
   ChevronLeft,
   ChevronRight,
-  Calendar,
-  User,
-  DollarSign,
   RefreshCw,
+  RotateCcw,
 } from "lucide-react";
 import {
   adminOrderService,
   formatCurrency,
   formatDate,
 } from "../services/AdminApiService.js";
+import OrderWorkflowActions from "../components/OrderWorkflowActions.jsx";
+import { useNotifications } from "../../hooks/useNotifications";
 
-// Debounce hook
+// Debounce hook (giữ nguyên logic)
 const useDebounce = (value, delay) => {
   const [debouncedValue, setDebouncedValue] = useState(value);
 
@@ -40,6 +40,9 @@ const useDebounce = (value, delay) => {
 };
 
 const AdminOrders = () => {
+  const { addNotification } = useNotifications();
+
+  // --- STATE & LOGIC (GIỮ NGUYÊN) ---
   const [orders, setOrders] = useState([]);
   const [selectedOrders, setSelectedOrders] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -60,54 +63,90 @@ const AdminOrders = () => {
     maxAmount: "",
     sortBy: "newest",
   });
-  const [showFilters, setShowFilters] = useState(false);
+  const [showFilters, setShowFilters] = useState(false); // Mặc định ẩn bộ lọc chi tiết để gọn gàng
 
-  // Debounce search
   const debouncedSearch = useDebounce(filters.search, 500);
 
-  // Order status options
   const orderStatuses = [
-    { value: "", label: "Tất cả trạng thái", icon: null },
-    { value: "pending", label: "Chờ xử lý", icon: Clock, color: "yellow" },
+    {
+      value: "",
+      label: "Tất cả trạng thái",
+      icon: null,
+      badgeClass: "badge-gray",
+    },
+    {
+      value: "pending",
+      label: "Chờ xử lý",
+      icon: Clock,
+      badgeClass: "badge-warning",
+    },
     {
       value: "confirmed",
       label: "Đã xác nhận",
       icon: CheckCircle,
-      color: "blue",
+      badgeClass: "badge-info",
     },
     {
       value: "processing",
       label: "Đang xử lý",
       icon: Package,
-      color: "purple",
+      badgeClass: "badge-info",
     },
-    { value: "shipped", label: "Đã giao hàng", icon: Truck, color: "orange" },
+    {
+      value: "packed",
+      label: "Đã đóng gói",
+      icon: Package,
+      badgeClass: "badge-primary",
+    },
+    {
+      value: "shipped",
+      label: "Đang vận chuyển",
+      icon: Truck,
+      badgeClass: "badge-primary",
+    },
+    {
+      value: "outfordelivery",
+      label: "Đang giao hàng",
+      icon: Truck,
+      badgeClass: "badge-primary",
+    },
     {
       value: "delivered",
-      label: "Đã nhận hàng",
+      label: "Đã giao thành công",
       icon: CheckCircle,
-      color: "green",
+      badgeClass: "badge-success",
     },
-    { value: "cancelled", label: "Đã hủy", icon: XCircle, color: "red" },
-    { value: "returned", label: "Đã trả hàng", icon: XCircle, color: "gray" },
+    {
+      value: "completed",
+      label: "Hoàn tất",
+      icon: CheckCircle,
+      badgeClass: "badge-success",
+    },
+    {
+      value: "cancelled",
+      label: "Đã hủy",
+      icon: XCircle,
+      badgeClass: "badge-error",
+    },
+    {
+      value: "returned",
+      label: "Đã trả hàng",
+      icon: RotateCcw,
+      badgeClass: "badge-gray",
+    },
+    {
+      value: "refunded",
+      label: "Đã hoàn tiền",
+      icon: RotateCcw,
+      badgeClass: "badge-gray",
+    },
   ];
 
-  // Payment status options
-  const paymentStatuses = [
-    { value: "", label: "Tất cả trạng thái thanh toán" },
-    { value: "pending", label: "Chờ thanh toán", color: "yellow" },
-    { value: "paid", label: "Đã thanh toán", color: "green" },
-    { value: "failed", label: "Thanh toán thất bại", color: "red" },
-    { value: "refunded", label: "Đã hoàn tiền", color: "blue" },
-  ];
-
-  // Sort options
   const sortOptions = [
     { value: "newest", label: "Mới nhất" },
     { value: "oldest", label: "Cũ nhất" },
     { value: "amount_desc", label: "Giá trị cao nhất" },
     { value: "amount_asc", label: "Giá trị thấp nhất" },
-    { value: "status", label: "Theo trạng thái" },
   ];
 
   // Fetch orders
@@ -115,7 +154,6 @@ const AdminOrders = () => {
     try {
       setLoading(true);
       setError("");
-
       const params = {
         page: pagination.page,
         pageSize: pagination.pageSize,
@@ -127,19 +165,20 @@ const AdminOrders = () => {
         maxAmount: filters.maxAmount,
         sortBy: filters.sortBy,
       };
-
-      // Remove empty params
+      // Clean empty params
       Object.keys(params).forEach((key) => {
-        if (params[key] === "" || params[key] === null) {
-          delete params[key];
-        }
+        if (params[key] === "" || params[key] === null) delete params[key];
       });
 
       const response = await adminOrderService.getOrders(params);
 
       if (response.success) {
-        const ordersData = response.data.orders || [];
-        setOrders(ordersData);
+        setOrders(response.data.orders || []);
+        console.log(
+          "📦 [DEBUG] First order status:",
+          response.data.orders?.[0]?.status,
+          typeof response.data.orders?.[0]?.status
+        );
         setPagination((prev) => ({
           ...prev,
           totalItems:
@@ -166,116 +205,32 @@ const AdminOrders = () => {
     fetchOrders();
   }, [fetchOrders]);
 
-  // Handle filter changes
+  // Handlers
   const handleFilterChange = (key, value) => {
     setFilters((prev) => ({ ...prev, [key]: value }));
     setPagination((prev) => ({ ...prev, page: 1 }));
   };
 
-  // Handle pagination
   const handlePageChange = (newPage) => {
     setPagination((prev) => ({ ...prev, page: newPage }));
   };
 
-  const handlePageSizeChange = (newPageSize) => {
-    setPagination((prev) => ({
-      ...prev,
-      pageSize: parseInt(newPageSize),
-      page: 1,
-    }));
-  };
-
-  // Handle order selection
   const handleOrderSelection = (orderId) => {
-    setSelectedOrders((prev) => {
-      if (prev.includes(orderId)) {
-        return prev.filter((id) => id !== orderId);
-      } else {
-        return [...prev, orderId];
-      }
-    });
-  };
-
-  const handleSelectAll = () => {
-    if (selectedOrders.length === orders.length) {
-      setSelectedOrders([]);
-    } else {
-      setSelectedOrders(orders.map((order) => order.id));
-    }
-  };
-
-  // Handle order status update
-  const handleStatusUpdate = async (orderId, newStatus) => {
-    try {
-      const response = await adminOrderService.updateOrderStatus(
-        orderId,
-        newStatus
-      );
-      if (response.success) {
-        fetchOrders(); // Refresh orders
-      } else {
-        alert(response.message || "Không thể cập nhật trạng thái đơn hàng");
-      }
-    } catch (error) {
-      console.error("Error updating order status:", error);
-      alert("Có lỗi xảy ra khi cập nhật trạng thái đơn hàng");
-    }
-  };
-
-  // Get order status info
-  const getOrderStatusInfo = (status) => {
-    return orderStatuses.find((s) => s.value === status) || orderStatuses[0];
-  };
-
-  // Get status color classes (not dynamic to work with Tailwind)
-  const getStatusColorClasses = (color) => {
-    const colorMap = {
-      yellow: {
-        text: "text-yellow-800",
-        bg: "bg-yellow-100",
-        icon: "text-yellow-500",
-      },
-      blue: {
-        text: "text-blue-800",
-        bg: "bg-blue-100",
-        icon: "text-blue-500",
-      },
-      purple: {
-        text: "text-purple-800",
-        bg: "bg-purple-100",
-        icon: "text-purple-500",
-      },
-      orange: {
-        text: "text-orange-800",
-        bg: "bg-orange-100",
-        icon: "text-orange-500",
-      },
-      green: {
-        text: "text-green-800",
-        bg: "bg-green-100",
-        icon: "text-green-500",
-      },
-      red: {
-        text: "text-red-800",
-        bg: "bg-red-100",
-        icon: "text-red-500",
-      },
-      gray: {
-        text: "text-gray-800",
-        bg: "bg-gray-100",
-        icon: "text-gray-500",
-      },
-    };
-    return (
-      colorMap[color] || {
-        text: "text-gray-800",
-        bg: "bg-gray-100",
-        icon: "text-gray-500",
-      }
+    setSelectedOrders((prev) =>
+      prev.includes(orderId)
+        ? prev.filter((id) => id !== orderId)
+        : [...prev, orderId]
     );
   };
 
-  // Clear filters
+  const handleSelectAll = () => {
+    setSelectedOrders(
+      selectedOrders.length === orders.length
+        ? []
+        : orders.map((order) => order.id)
+    );
+  };
+
   const clearFilters = () => {
     setFilters({
       search: "",
@@ -289,38 +244,136 @@ const AdminOrders = () => {
     setPagination((prev) => ({ ...prev, page: 1 }));
   };
 
-  // Export orders
   const handleExport = async () => {
     try {
-      const params = {
-        search: debouncedSearch,
-        status: filters.status,
-        startDate: filters.startDate,
-        endDate: filters.endDate,
-        minAmount: filters.minAmount,
-        maxAmount: filters.maxAmount,
-        sortBy: filters.sortBy,
-      };
-
-      await adminOrderService.exportOrders(params);
+      await adminOrderService.exportOrders(filters);
     } catch (error) {
       console.error("Error exporting orders:", error);
-      alert("Có lỗi xảy ra khi xuất danh sách đơn hàng");
+      addNotification(
+        "error",
+        "Lỗi xuất file",
+        "Có lỗi xảy ra khi xuất danh sách đơn hàng"
+      );
     }
   };
 
+  // Map Vietnamese status from backend to status info
+  const getOrderStatusInfo = (status) => {
+    // Handle numeric status codes first
+    if (typeof status === "number") {
+      const numericStatusMap = {
+        1: "pending",
+        2: "confirmed",
+        3: "processing",
+        4: "packed",
+        5: "shipped",
+        6: "outfordelivery",
+        7: "delivered",
+        8: "cancelled",
+        9: "returned",
+        10: "refunded",
+        11: "completed",
+      };
+
+      const mappedValue = numericStatusMap[status];
+      if (mappedValue) {
+        const result = orderStatuses.find((s) => s.value === mappedValue);
+        if (result) return result;
+      }
+    }
+
+    // Vietnamese status mapping - comprehensive
+    const vietnameseStatusMap = {
+      // Pending
+      "đang chờ xử lý": "pending",
+      "chờ xử lý": "pending",
+      pending: "pending",
+
+      // Confirmed
+      "đã xác nhận": "confirmed",
+      "xác nhận": "confirmed",
+      confirmed: "confirmed",
+
+      // Processing
+      "đang xử lý": "processing",
+      processing: "processing",
+
+      // Packed
+      "đã đóng gói": "packed",
+      "đóng gói": "packed",
+      packed: "packed",
+
+      // Shipped
+      "đang vận chuyển": "shipped",
+      "vận chuyển": "shipped",
+      "đã giao cho vận chuyển": "shipped",
+      shipped: "shipped",
+
+      // Out for delivery
+      "đang giao hàng": "outfordelivery",
+      "giao hàng": "outfordelivery",
+      outfordelivery: "outfordelivery",
+      "out for delivery": "outfordelivery",
+
+      // Delivered
+      "đã giao hàng": "delivered",
+      delivered: "delivered",
+
+      // Completed - NHIỀU BIẾN THỂ
+      "hoàn tất": "completed",
+      "đã hoàn tất": "completed",
+      "đã hoàn thành": "completed",
+      "hoàn thành": "completed",
+      completed: "completed",
+
+      // Cancelled
+      "đã hủy": "cancelled",
+      hủy: "cancelled",
+      cancelled: "cancelled",
+
+      // Returned
+      "đã trả hàng": "returned",
+      "trả hàng": "returned",
+      returned: "returned",
+
+      // Refunded
+      "đã hoàn tiền": "refunded",
+      "hoàn tiền": "refunded",
+      refunded: "refunded",
+    };
+
+    // Normalize status and try to map
+    const normalizedStatus = status?.toString().toLowerCase().trim();
+    const mappedStatus =
+      vietnameseStatusMap[normalizedStatus] ||
+      status?.toLowerCase().replace(/\s+/g, "");
+
+    const result =
+      orderStatuses.find((s) => s.value === mappedStatus) || orderStatuses[0];
+
+    // Debug log for troubleshooting
+    if (result === orderStatuses[0]) {
+      console.log("⚠️ [STATUS MAPPING] Failed to map status:", {
+        original: status,
+        normalized: normalizedStatus,
+        mapped: mappedStatus,
+        result: result.label,
+      });
+    }
+
+    return result;
+  };
+
+  // --- UI RENDER (ĐÃ ĐỒNG BỘ) ---
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 fade-in">
       {/* Page Header */}
       <div className="page-header">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="page-title flex items-center gap-2">
-              <Package className="w-6 h-6 text-primary" />
-              Quản lý đơn hàng
-            </h1>
+            <h1 className="page-title">Quản lý đơn hàng</h1>
             <p className="page-subtitle">
-              Quản lý và xử lý đơn hàng của khách hàng
+              Theo dõi và xử lý tất cả các đơn đặt hàng từ khách hàng
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -330,408 +383,378 @@ const AdminOrders = () => {
               disabled={loading}
             >
               <RefreshCw
-                className={`w-4 h-4 ${loading ? "animate-spin" : ""}`}
+                className={`w-4 h-4 mr-2 ${loading ? "animate-spin" : ""}`}
               />
               Làm mới
             </button>
-            <button onClick={handleExport} className="btn btn-outline">
-              <Download className="w-4 h-4" />
-              Xuất Excel
+            <button onClick={handleExport} className="btn btn-primary">
+              <Download className="w-4 h-4 mr-2" />
+              Xuất báo cáo
             </button>
           </div>
         </div>
       </div>
 
-      {/* Filters */}
+      {/* Filters Card */}
       <div className="card">
-        <div className="card-header">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <h3 className="text-sm font-medium text-gray-700">Bộ lọc</h3>
+        <div className="card-header flex justify-between items-center py-3">
+          <h3 className="card-title flex items-center gap-2">
+            <Filter size={18} /> Bộ lọc tìm kiếm
+          </h3>
+          <div className="flex items-center gap-3">
+            {(filters.status ||
+              filters.startDate ||
+              filters.endDate ||
+              filters.minAmount ||
+              filters.maxAmount) && (
               <button
-                onClick={() => setShowFilters(!showFilters)}
-                className="btn btn-sm btn-outline"
+                onClick={clearFilters}
+                className="text-sm text-red-600 hover:text-red-700 font-medium"
               >
-                <Filter className="w-4 h-4" />
-                {showFilters ? "Ẩn bộ lọc" : "Hiện bộ lọc"}
+                Xóa bộ lọc
               </button>
-              {(filters.search ||
-                filters.status ||
-                filters.startDate ||
-                filters.endDate ||
-                filters.minAmount ||
-                filters.maxAmount) && (
-                <button
-                  onClick={clearFilters}
-                  className="text-sm text-red-600 hover:text-red-700"
-                >
-                  Xóa bộ lọc
-                </button>
-              )}
-            </div>
+            )}
+            <button
+              onClick={() => setShowFilters(!showFilters)}
+              className="btn btn-outline btn-sm"
+            >
+              {showFilters ? "Thu gọn" : "Mở rộng"}
+            </button>
           </div>
         </div>
-
-        {showFilters && (
-          <div className="card-content border-t border-gray-200">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              {/* Search */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Tìm kiếm
-                </label>
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
-                  <input
-                    type="text"
-                    placeholder="Mã đơn hàng, tên khách hàng..."
-                    value={filters.search}
-                    onChange={(e) =>
-                      handleFilterChange("search", e.target.value)
-                    }
-                    className="input pl-10"
-                  />
-                </div>
+        <div className="card-content">
+          {/* Basic Search Row */}
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 mb-4">
+            <div className="form-group md:col-span-5">
+              <label className="form-label">Tìm kiếm</label>
+              <div className="relative">
+                <Search
+                  className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"
+                  size={16}
+                />
+                <input
+                  type="text"
+                  style={{ paddingLeft: "30px" }}
+                  className="form-input pl-10"
+                  placeholder="Mã đơn hàng, tên khách hàng..."
+                  value={filters.search}
+                  onChange={(e) => handleFilterChange("search", e.target.value)}
+                />
               </div>
+            </div>
+            <div className="form-group md:col-span-3">
+              <label className="form-label">Trạng thái</label>
+              <select
+                className="form-input"
+                value={filters.status}
+                onChange={(e) => handleFilterChange("status", e.target.value)}
+              >
+                {orderStatuses.map((status) => (
+                  <option key={status.value} value={status.value}>
+                    {status.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="form-group md:col-span-4">
+              <label className="form-label">Sắp xếp theo</label>
+              <select
+                className="form-input"
+                value={filters.sortBy}
+                onChange={(e) => handleFilterChange("sortBy", e.target.value)}
+              >
+                {sortOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
 
-              {/* Status */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Trạng thái
-                </label>
-                <select
-                  value={filters.status}
-                  onChange={(e) => handleFilterChange("status", e.target.value)}
-                  className="select"
-                >
-                  {orderStatuses.map((status) => (
-                    <option key={status.value} value={status.value}>
-                      {status.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Date Range */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Từ ngày
-                </label>
+          {/* Extended Filters */}
+          {showFilters && (
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 pt-4 border-t border-gray-100 animate-in slide-in-from-top-2">
+              <div className="form-group">
+                <label className="form-label">Từ ngày</label>
                 <input
                   type="date"
+                  className="form-input"
                   value={filters.startDate}
                   onChange={(e) =>
                     handleFilterChange("startDate", e.target.value)
                   }
-                  className="input"
                 />
               </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Đến ngày
-                </label>
+              <div className="form-group">
+                <label className="form-label">Đến ngày</label>
                 <input
                   type="date"
+                  className="form-input"
                   value={filters.endDate}
                   onChange={(e) =>
                     handleFilterChange("endDate", e.target.value)
                   }
-                  className="input"
                 />
               </div>
-
-              {/* Amount Range */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Giá trị từ (VND)
-                </label>
+              <div className="form-group">
+                <label className="form-label">Giá trị từ (₫)</label>
                 <input
                   type="number"
+                  className="form-input"
                   placeholder="0"
                   value={filters.minAmount}
                   onChange={(e) =>
                     handleFilterChange("minAmount", e.target.value)
                   }
-                  className="input"
                 />
               </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Giá trị đến (VND)
-                </label>
+              <div className="form-group">
+                <label className="form-label">Giá trị đến (₫)</label>
                 <input
                   type="number"
-                  placeholder="1000000"
+                  className="form-input"
+                  placeholder="10,000,000"
                   value={filters.maxAmount}
                   onChange={(e) =>
                     handleFilterChange("maxAmount", e.target.value)
                   }
-                  className="input"
                 />
               </div>
-
-              {/* Sort */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Sắp xếp theo
-                </label>
-                <select
-                  value={filters.sortBy}
-                  onChange={(e) => handleFilterChange("sortBy", e.target.value)}
-                  className="select"
-                >
-                  {sortOptions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
-      {/* Orders Table */}
+      {/* Orders Table Card */}
       <div className="card">
-        <div className="card-header">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <h3 className="text-lg font-semibold text-gray-900">
-                Danh sách đơn hàng
-              </h3>
-              {selectedOrders.length > 0 && (
-                <span className="text-sm text-gray-600">
-                  Đã chọn {selectedOrders.length} đơn hàng
-                </span>
-              )}
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-gray-600">Hiển thị</span>
-              <select
-                value={pagination.pageSize}
-                onChange={(e) => handlePageSizeChange(e.target.value)}
-                className="input w-20 text-sm"
-              >
-                <option value="10">10</option>
-                <option value="20">20</option>
-                <option value="50">50</option>
-                <option value="100">100</option>
-              </select>
-              <span className="text-sm text-gray-600">kết quả</span>
+        <div className="card-header flex justify-between items-center">
+          <div>
+            <h3 className="card-title">Danh sách đơn hàng</h3>
+            <div className="text-sm text-gray-500">
+              {pagination.totalItems} đơn hàng
             </div>
           </div>
+          {selectedOrders.length > 0 && (
+            <div className="bg-blue-50 text-blue-700 px-3 py-1 rounded-md text-sm font-medium">
+              Đã chọn {selectedOrders.length} đơn hàng
+            </div>
+          )}
         </div>
 
         <div className="card-content p-0">
           {loading ? (
-            <div className="flex items-center justify-center py-12">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+            <div className="p-8 text-center">
+              <div className="spinner mx-auto mb-4"></div>
+              <p className="text-gray-600">Đang tải dữ liệu...</p>
             </div>
           ) : error ? (
-            <div className="text-center py-12">
-              <p className="text-red-600">{error}</p>
+            <div className="p-8 text-center">
+              <div className="text-red-500 text-lg mb-2">
+                ❌ Lỗi tải dữ liệu
+              </div>
+              <p className="text-gray-600 mb-4">{error}</p>
+              <button onClick={fetchOrders} className="btn btn-primary">
+                Thử lại
+              </button>
             </div>
           ) : orders.length === 0 ? (
-            <div className="text-center py-12">
-              <Package className="mx-auto h-12 w-12 text-gray-400" />
-              <h3 className="mt-2 text-sm font-medium text-gray-900">
-                Không có đơn hàng
-              </h3>
-              <p className="mt-1 text-sm text-gray-500">
-                Không tìm thấy đơn hàng nào phù hợp với bộ lọc.
-              </p>
+            <div className="p-8 text-center text-gray-500">
+              <Package size={48} className="mx-auto mb-4 text-gray-300" />
+              <p>Không tìm thấy đơn hàng nào phù hợp</p>
             </div>
           ) : (
-            <>
-              <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-gray-200">
-                  <thead className="bg-gray-50">
-                    <tr>
-                      <th className="px-6 py-3 text-left">
-                        <input
-                          type="checkbox"
-                          checked={
-                            selectedOrders.length === orders.length &&
-                            orders.length > 0
-                          }
-                          onChange={handleSelectAll}
-                          className="rounded border-gray-300 text-primary focus:ring-primary"
-                        />
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Mã đơn hàng
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Khách hàng
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Trạng thái
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Tổng tiền
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Ngày đặt
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Thao tác
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="bg-white divide-y divide-gray-200">
-                    {orders.map((order) => {
-                      const statusInfo = getOrderStatusInfo(order.status);
-                      const StatusIcon = statusInfo.icon;
-                      const colorClasses = getStatusColorClasses(
-                        statusInfo.color
-                      );
+            <div className="table-container">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th className="w-10 text-center">
+                      <input
+                        type="checkbox"
+                        className="rounded border-gray-300 text-primary focus:ring-primary"
+                        checked={
+                          selectedOrders.length === orders.length &&
+                          orders.length > 0
+                        }
+                        onChange={handleSelectAll}
+                      />
+                    </th>
+                    <th>Mã đơn hàng</th>
+                    <th>Khách hàng</th>
+                    <th>Trạng thái</th>
+                    <th>Tổng tiền</th>
+                    <th>Ngày đặt</th>
+                    <th className="text-right">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {orders.map((order) => {
+                    const statusInfo = getOrderStatusInfo(order.status);
+                    const StatusIcon = statusInfo.icon;
 
-                      return (
-                        <tr key={order.id} className="hover:bg-gray-50">
-                          <td className="px-6 py-4 whitespace-nowrap">
-                            <input
-                              type="checkbox"
-                              checked={selectedOrders.includes(order.id)}
-                              onChange={() => handleOrderSelection(order.id)}
-                              className="rounded border-gray-300 text-primary focus:ring-primary"
-                            />
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap">
-                            <div className="text-sm font-medium text-gray-900">
-                              #{order.orderNumber || order.id}
-                            </div>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap">
-                            <div className="flex items-center">
-                              <div className="flex-shrink-0 h-8 w-8">
-                                <div className="h-8 w-8 rounded-full bg-gray-200 flex items-center justify-center">
-                                  <User className="h-4 w-4 text-gray-500" />
-                                </div>
-                              </div>
-                              <div className="ml-3">
-                                <div className="text-sm font-medium text-gray-900">
-                                  {order.customerName ||
-                                    order.customer?.name ||
-                                    "N/A"}
-                                </div>
-                                <div className="text-sm text-gray-500">
-                                  {order.customerEmail ||
-                                    order.customer?.email ||
-                                    "N/A"}
-                                </div>
-                              </div>
-                            </div>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap">
-                            <div className="flex items-center gap-2">
-                              {StatusIcon && (
-                                <StatusIcon
-                                  className={`w-4 h-4 ${colorClasses.icon}`}
-                                />
-                              )}
-                              <select
-                                value={order.status}
-                                onChange={(e) =>
-                                  handleStatusUpdate(order.id, e.target.value)
+                    return (
+                      <tr
+                        key={order.id}
+                        className={
+                          selectedOrders.includes(order.id)
+                            ? "bg-blue-50/30"
+                            : ""
+                        }
+                      >
+                        <td className="text-center">
+                          <input
+                            type="checkbox"
+                            className="rounded border-gray-300 text-primary focus:ring-primary"
+                            checked={selectedOrders.includes(order.id)}
+                            onChange={() => handleOrderSelection(order.id)}
+                          />
+                        </td>
+                        <td className="font-mono font-medium text-primary">
+                          #
+                          {order.orderNumber ||
+                            order.id.slice(0, 8).toUpperCase()}
+                        </td>
+                        <td>
+                          <div className="font-medium text-gray-900">
+                            {order.customerName || "Khách lẻ"}
+                          </div>
+                          <div className="text-xs text-gray-500">
+                            {order.customerEmail || ""}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3">
+                          {/* Status Badge (Read-only) */}
+                          <div className="flex items-center gap-2">
+                            {StatusIcon && (
+                              <StatusIcon
+                                className={`w-4 h-4 ${
+                                  statusInfo.badgeClass === "badge-warning"
+                                    ? "text-amber-600"
+                                    : statusInfo.badgeClass === "badge-info"
+                                    ? "text-sky-600"
+                                    : statusInfo.badgeClass === "badge-primary"
+                                    ? "text-indigo-600"
+                                    : statusInfo.badgeClass === "badge-success"
+                                    ? "text-emerald-600"
+                                    : statusInfo.badgeClass === "badge-error"
+                                    ? "text-rose-600"
+                                    : "text-gray-600"
+                                }`}
+                              />
+                            )}
+                            <span
+                              className={`
+                                px-3 py-1.5 
+                                rounded-full 
+                                text-xs font-bold 
+                                ${
+                                  statusInfo.badgeClass === "badge-warning"
+                                    ? "bg-amber-100 text-amber-800"
+                                    : statusInfo.badgeClass === "badge-info"
+                                    ? "bg-sky-100 text-sky-800"
+                                    : statusInfo.badgeClass === "badge-primary"
+                                    ? "bg-indigo-100 text-indigo-800"
+                                    : statusInfo.badgeClass === "badge-success"
+                                    ? "bg-emerald-100 text-emerald-800"
+                                    : statusInfo.badgeClass === "badge-error"
+                                    ? "bg-rose-100 text-rose-800"
+                                    : "bg-gray-100 text-gray-800"
                                 }
-                                className={`text-sm rounded-full px-3 py-1 border-0 ${colorClasses.text} ${colorClasses.bg}`}
-                              >
-                                {orderStatuses.slice(1).map((status) => (
-                                  <option
-                                    key={status.value}
-                                    value={status.value}
-                                  >
-                                    {status.label}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap">
-                            <div className="text-sm font-medium text-gray-900">
-                              {formatCurrency(order.totalAmount || 0)}
-                            </div>
-                            <div className="text-sm text-gray-500">
-                              {order.itemCount || 0} sản phẩm
-                            </div>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap">
-                            <div className="text-sm text-gray-900">
-                              {formatDate(order.createdAt)}
-                            </div>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                            <div className="flex items-center gap-2">
-                              <button
-                                onClick={() => {
-                                  /* Handle view order detail */
-                                }}
-                                className="text-primary hover:text-primary-dark"
-                                title="Xem chi tiết"
-                              >
-                                <Eye className="w-4 h-4" />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                              `}
+                            >
+                              {statusInfo.label}
+                            </span>
+                          </div>
+                        </td>
+                        <td>
+                          <div className="font-medium text-gray-900">
+                            {formatCurrency(order.totalAmount || 0)}
+                          </div>
+                          <div className="text-xs text-gray-500">
+                            {order.itemCount || 0} sản phẩm
+                          </div>
+                        </td>
+                        <td className="text-sm text-gray-600">
+                          {formatDate(order.createdAt)}
+                        </td>
+                        <td className="text-right">
+                          <div className="flex items-center justify-end gap-2">
+                            {/* Workflow Actions */}
+                            <OrderWorkflowActions
+                              order={order}
+                              onActionComplete={fetchOrders}
+                            />
 
-              {/* Pagination */}
-              {pagination.totalPages > 1 && (
-                <div className="px-6 py-4 border-t border-gray-200">
-                  <div className="flex items-center justify-between">
-                    <div className="text-sm text-gray-700">
-                      Hiển thị{" "}
-                      <span className="font-medium">
-                        {(pagination.page - 1) * pagination.pageSize + 1}
-                      </span>{" "}
-                      đến{" "}
-                      <span className="font-medium">
-                        {Math.min(
-                          pagination.page * pagination.pageSize,
-                          pagination.totalItems
-                        )}
-                      </span>{" "}
-                      trong tổng số{" "}
-                      <span className="font-medium">
-                        {pagination.totalItems}
-                      </span>{" "}
-                      kết quả
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => handlePageChange(pagination.page - 1)}
-                        disabled={pagination.page === 1}
-                        className="btn btn-outline btn-sm disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        <ChevronLeft className="w-4 h-4" />
-                        Trước
-                      </button>
-                      <span className="text-sm text-gray-700">
-                        Trang {pagination.page} / {pagination.totalPages}
-                      </span>
-                      <button
-                        onClick={() => handlePageChange(pagination.page + 1)}
-                        disabled={pagination.page >= pagination.totalPages}
-                        className="btn btn-outline btn-sm disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        Sau
-                        <ChevronRight className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </>
+                            {/* View Details Button */}
+                            <button
+                              className="action-button text-primary hover:bg-primary/10"
+                              title="Xem chi tiết"
+                              onClick={() => {
+                                /* Navigate to detail */
+                              }}
+                            >
+                              <Eye size={18} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
+
+        {/* Pagination Footer */}
+        {pagination.totalPages > 1 && (
+          <div className="card-footer">
+            <div className="flex items-center justify-between">
+              <div className="text-sm text-gray-600">
+                Hiển thị {(pagination.page - 1) * pagination.pageSize + 1} -{" "}
+                {Math.min(
+                  pagination.page * pagination.pageSize,
+                  pagination.totalItems
+                )}{" "}
+                của {pagination.totalItems} kết quả
+              </div>
+              <div className="flex items-center gap-2">
+                <select
+                  value={pagination.pageSize}
+                  onChange={(e) =>
+                    setPagination((prev) => ({
+                      ...prev,
+                      pageSize: Number(e.target.value),
+                      page: 1,
+                    }))
+                  }
+                  className="form-input py-1 pl-2 pr-8 text-sm w-auto"
+                >
+                  <option value="10">10 / trang</option>
+                  <option value="20">20 / trang</option>
+                  <option value="50">50 / trang</option>
+                </select>
+                <button
+                  onClick={() => handlePageChange(pagination.page - 1)}
+                  disabled={pagination.page <= 1}
+                  className="btn btn-outline btn-sm"
+                >
+                  <ChevronLeft size={16} />
+                </button>
+                <span className="text-sm font-medium px-2">
+                  Trang {pagination.page} / {pagination.totalPages}
+                </span>
+                <button
+                  onClick={() => handlePageChange(pagination.page + 1)}
+                  disabled={pagination.page >= pagination.totalPages}
+                  className="btn btn-outline btn-sm"
+                >
+                  <ChevronRight size={16} />
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

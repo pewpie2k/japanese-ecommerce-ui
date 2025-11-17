@@ -156,11 +156,13 @@ export const adminDashboardService = {
     try {
       console.log("🛒 [DASHBOARD] Getting order statistics...");
 
-      const response = await adminApiClient.get("/admin/orders/stats");
+      // Use AdminOrderService instead of direct API call
+      const { adminOrderService } = await import("./AdminOrderService.js");
+      const result = await adminOrderService.getOrderStats();
 
-      if (response.success && response.data) {
+      if (result.success && result.data) {
         console.log("✅ [DASHBOARD] Order statistics retrieved");
-        return response.data;
+        return result.data;
       }
 
       // Return mock data if API endpoint doesn't exist
