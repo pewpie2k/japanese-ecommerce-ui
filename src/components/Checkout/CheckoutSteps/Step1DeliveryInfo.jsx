@@ -693,31 +693,48 @@ const Step1DeliveryInfo = ({
               Đang tải địa chỉ...
             </div>
           ) : selectedAddress ? (
-            <div className="space-y-3 text-sm">
-              <div>
-                <div className="font-medium text-gray-800 flex items-center space-x-2">
-                  <span>{selectedAddress.fullName}</span>
-                  {selectedAddress.isDefault && (
-                    <span className="px-2 py-0.5 bg-green-100 text-green-700 text-xs rounded">
-                      Mặc định
+            <>
+              {console.log("🏠 Selected Address:", selectedAddress)}
+              <div className="space-y-3 text-sm">
+                <div>
+                  <div className="font-medium text-gray-800 flex items-center space-x-2">
+                    <span>
+                      {selectedAddress.name || selectedAddress.fullName}
                     </span>
-                  )}
+                    {selectedAddress.isDefault && (
+                      <span className="px-2 py-0.5 bg-green-100 text-green-700 text-xs rounded">
+                        Mặc định
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-gray-600">
+                    {selectedAddress.phone || selectedAddress.phoneNumber}
+                  </div>
                 </div>
                 <div className="text-gray-600">
-                  {selectedAddress.phoneNumber}
+                  <div>{selectedAddress.addressLine1}</div>
+                  {selectedAddress.addressLine2 && (
+                    <div>{selectedAddress.addressLine2}</div>
+                  )}
+                  <div>
+                    {selectedAddress.wardName &&
+                    selectedAddress.provinceName ? (
+                      <>
+                        {selectedAddress.wardName},{" "}
+                        {selectedAddress.provinceName}
+                      </>
+                    ) : (
+                      <>
+                        {selectedAddress.ward && `${selectedAddress.ward}, `}
+                        {selectedAddress.district &&
+                          `${selectedAddress.district}, `}
+                        {selectedAddress.city}
+                      </>
+                    )}
+                  </div>
                 </div>
               </div>
-              <div className="text-gray-600">
-                <div>{selectedAddress.addressLine1}</div>
-                {selectedAddress.addressLine2 && (
-                  <div>{selectedAddress.addressLine2}</div>
-                )}
-                <div>
-                  {selectedAddress.ward}, {selectedAddress.district},{" "}
-                  {selectedAddress.city}
-                </div>
-              </div>
-            </div>
+            </>
           ) : (
             <div className="text-center py-6">
               <div className="text-gray-400 mb-2">

@@ -40,6 +40,7 @@ import {
   useAuth as useAuthContext,
 } from "./contexts/AuthContext";
 import { NotificationProvider } from "./contexts/NotificationContext";
+import { SignalRProvider } from "./contexts/SignalRContext";
 import { useCart } from "./hooks/useCart";
 import { useWishlist } from "./hooks/useWishlist";
 import { useNotifications } from "./hooks/useNotifications";
@@ -157,21 +158,37 @@ const LoadingFallback = () => (
 const App = () => {
   return (
     <AuthProvider>
-      <NotificationProvider>
-        <CartProvider>
-          <Router>
-            <Suspense fallback={<LoadingFallback />}>
-              <Routes>
-                {/* Admin Routes - Lazy loaded */}
-                <Route path="/admin/*" element={<AdminRouter />} />
+      <CartProvider>
+        <Router>
+          <Suspense fallback={<LoadingFallback />}>
+            <Routes>
+              {/* Admin Routes - Separate providers with admin token */}
+              <Route
+                path="/admin/*"
+                element={
+                  <SignalRProvider userType="admin">
+                    <NotificationProvider userType="admin">
+                      <AdminRouter />
+                    </NotificationProvider>
+                  </SignalRProvider>
+                }
+              />
 
-                {/* Customer Routes */}
-                <Route path="/*" element={<AppContent />} />
-              </Routes>
-            </Suspense>
-          </Router>
-        </CartProvider>
-      </NotificationProvider>
+              {/* Customer Routes - Separate providers with customer token */}
+              <Route
+                path="/*"
+                element={
+                  <SignalRProvider userType="customer">
+                    <NotificationProvider userType="customer">
+                      <AppContent />
+                    </NotificationProvider>
+                  </SignalRProvider>
+                }
+              />
+            </Routes>
+          </Suspense>
+        </Router>
+      </CartProvider>
     </AuthProvider>
   );
 };

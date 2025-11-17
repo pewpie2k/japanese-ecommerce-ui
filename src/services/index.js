@@ -11,6 +11,7 @@ import { categoryService } from "./categoryService.js";
 import { brandService } from "./brandService.js";
 import { orderService } from "./orderService.js";
 import { addressService } from "./addressService.js";
+import { locationService } from "./locationService.js";
 import { couponService } from "./couponService.js";
 import { shippingService } from "./shippingService.js";
 import { analyticsService } from "./analyticsService.js";
@@ -26,6 +27,7 @@ export {
   wishlistService,
   orderService,
   addressService,
+  locationService,
   couponService,
   shippingService,
   analyticsService,
@@ -43,6 +45,7 @@ export default {
   wishlistService,
   orderService,
   addressService,
+  locationService,
   couponService,
   shippingService,
   analyticsService,
@@ -67,6 +70,7 @@ export const ecommerceServices = {
 
 export const locationServices = {
   addressService,
+  locationService,
   shippingService,
 };
 

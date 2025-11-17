@@ -19,7 +19,7 @@ const axiosInstance = axios.create({
 // Request interceptor
 axiosInstance.interceptors.request.use(
   (config) => {
-    // ENHANCED: Try multiple token sources for better compatibility
+    // Try customer token sources
     const token =
       localStorage.getItem("accessToken") ||
       localStorage.getItem("auth_token") ||

@@ -5,13 +5,20 @@ import apiClient from "./api";
  * USER NOTIFICATION SERVICE
  * ==========================================
  * Service để quản lý thông báo người dùng
- * Endpoints: /api/user-notifications
+ * Endpoints: /api/Notification
+ *
+ * 🔥 Can use custom API client for different user types
  */
 
-export const userNotificationService = {
+/**
+ * Create notification service with custom API client
+ * @param {Object} customApiClient - Optional custom axios instance
+ * @returns {Object} Notification service methods
+ */
+export const createNotificationService = (customApiClient = apiClient) => ({
   /**
    * Lấy danh sách thông báo của user
-   * GET /api/user-notifications
+   * GET /api/Notification
    * @param {Object} params - Query parameters
    * @param {number} params.page - Trang hiện tại (default: 1)
    * @param {number} params.pageSize - Số lượng items mỗi trang (default: 20)
@@ -30,7 +37,7 @@ export const userNotificationService = {
 
       console.log("📨 Fetching user notifications:", params);
 
-      let endpoint = `/user-notifications?page=${page}&pageSize=${pageSize}`;
+      let endpoint = `/Notification?page=${page}&pageSize=${pageSize}`;
 
       if (unreadOnly) {
         endpoint += `&unreadOnly=true`;
@@ -40,7 +47,7 @@ export const userNotificationService = {
         endpoint += `&type=${type}`;
       }
 
-      const response = await apiClient.get(endpoint);
+      const response = await customApiClient.get(endpoint);
 
       console.log("✅ Notifications fetched:", response);
       return response;
@@ -52,14 +59,14 @@ export const userNotificationService = {
 
   /**
    * Lấy số lượng thông báo chưa đọc
-   * GET /api/user-notifications/unread-count
+   * GET /api/Notification/unread-count
    * @returns {Promise<number>} Số lượng thông báo chưa đọc
    */
   getUnreadCount: async () => {
     try {
       console.log("📊 Fetching unread notification count");
 
-      const response = await apiClient.get("/user-notifications/unread-count");
+      const response = await customApiClient.get("/Notification/unread-count");
 
       console.log("✅ Unread count:", response);
       return response.data || response.count || 0;
@@ -72,7 +79,7 @@ export const userNotificationService = {
 
   /**
    * Đánh dấu một thông báo là đã đọc
-   * PUT /api/user-notifications/{id}/read
+   * PATCH /api/Notification/{id}/read
    * @param {string|number} notificationId - ID của thông báo
    * @returns {Promise} Response
    */
@@ -84,8 +91,8 @@ export const userNotificationService = {
 
       console.log("✅ Marking notification as read:", notificationId);
 
-      const response = await apiClient.put(
-        `/user-notifications/${notificationId}/read`
+      const response = await customApiClient.patch(
+        `/Notification/${notificationId}/read`
       );
 
       console.log("✅ Notification marked as read:", response);
@@ -103,14 +110,16 @@ export const userNotificationService = {
 
   /**
    * Đánh dấu tất cả thông báo là đã đọc
-   * PUT /api/user-notifications/read-all
+   * PATCH /api/Notification/mark-all-read
    * @returns {Promise} Response
    */
   markAllAsRead: async () => {
     try {
       console.log("✅ Marking all notifications as read");
 
-      const response = await apiClient.put("/user-notifications/read-all");
+      const response = await customApiClient.patch(
+        "/Notification/mark-all-read"
+      );
 
       console.log("✅ All notifications marked as read:", response);
       return response;
@@ -122,7 +131,7 @@ export const userNotificationService = {
 
   /**
    * Xóa một thông báo
-   * DELETE /api/user-notifications/{id}
+   * DELETE /api/Notification/{id}
    * @param {string|number} notificationId - ID của thông báo
    * @returns {Promise} Response
    */
@@ -134,8 +143,8 @@ export const userNotificationService = {
 
       console.log("🗑️ Deleting notification:", notificationId);
 
-      const response = await apiClient.delete(
-        `/user-notifications/${notificationId}`
+      const response = await customApiClient.delete(
+        `/Notification/${notificationId}`
       );
 
       console.log("✅ Notification deleted:", response);
@@ -153,14 +162,14 @@ export const userNotificationService = {
 
   /**
    * Xóa tất cả thông báo đã đọc
-   * DELETE /api/user-notifications/read
+   * DELETE /api/Notification/read (Not implemented in backend yet)
    * @returns {Promise} Response
    */
   deleteAllRead: async () => {
     try {
       console.log("🗑️ Deleting all read notifications");
 
-      const response = await apiClient.delete("/user-notifications/read");
+      const response = await customApiClient.delete("/Notification/read");
 
       console.log("✅ All read notifications deleted:", response);
       return response;
@@ -172,7 +181,7 @@ export const userNotificationService = {
 
   /**
    * Lấy chi tiết một thông báo
-   * GET /api/user-notifications/{id}
+   * GET /api/Notification/{id}
    * @param {string|number} notificationId - ID của thông báo
    * @returns {Promise} Response với chi tiết thông báo
    */
@@ -184,8 +193,8 @@ export const userNotificationService = {
 
       console.log("📨 Fetching notification details:", notificationId);
 
-      const response = await apiClient.get(
-        `/user-notifications/${notificationId}`
+      const response = await customApiClient.get(
+        `/Notification/${notificationId}`
       );
 
       console.log("✅ Notification details fetched:", response);
@@ -200,6 +209,9 @@ export const userNotificationService = {
       throw error;
     }
   },
-};
+});
+
+// Default export using customer API client
+export const userNotificationService = createNotificationService(apiClient);
 
 export default userNotificationService;

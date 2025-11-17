@@ -153,9 +153,19 @@ const Step3OrderSuccess = ({
                     `, ${orderResult.shippingAddress.addressLine2}`}
                 </div>
                 <div className="text-gray-600">
-                  {orderResult.shippingAddress?.ward},{" "}
-                  {orderResult.shippingAddress?.district},{" "}
-                  {orderResult.shippingAddress?.city}
+                  {orderResult.shippingAddress?.wardName &&
+                    `${orderResult.shippingAddress.wardName}, `}
+                  {orderResult.shippingAddress?.provinceName}
+                  {!orderResult.shippingAddress?.wardName &&
+                    !orderResult.shippingAddress?.provinceName && (
+                      <>
+                        {orderResult.shippingAddress?.ward &&
+                          `${orderResult.shippingAddress.ward}, `}
+                        {orderResult.shippingAddress?.district &&
+                          `${orderResult.shippingAddress.district}, `}
+                        {orderResult.shippingAddress?.city}
+                      </>
+                    )}
                 </div>
               </div>
             </div>

@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { Package, AlertCircle, X } from "lucide-react";
 import { addressService } from "../services/addressService";
+import { locationService } from "../services";
 import { shippingService } from "../services/shippingService";
 import { couponService } from "../services/couponService";
 import { orderService } from "../services/orderService";
@@ -129,9 +130,55 @@ const CheckoutPage = () => {
       const addressResponse = await addressService.getAddresses();
       console.log("Address response:", addressResponse);
 
-      const addresses = addressResponse.success
-        ? addressResponse.data || []
-        : [];
+      let addresses = addressResponse.success ? addressResponse.data || [] : [];
+
+      // Enrich addresses with province and ward names
+      if (addresses.length > 0) {
+        try {
+          const provincesResponse = await locationService.getProvinces();
+          const provinces = provincesResponse.success
+            ? provincesResponse.data || []
+            : [];
+
+          // Create a map for quick lookup
+          const provinceMap = new Map();
+          const wardMap = new Map();
+
+          // Fetch all wards for each province and build maps
+          for (const province of provinces) {
+            provinceMap.set(province.id, province.name);
+
+            try {
+              const wardsResponse = await locationService.getWardsByProvince(
+                province.id
+              );
+              if (wardsResponse.success && wardsResponse.data) {
+                wardsResponse.data.forEach((ward) => {
+                  wardMap.set(ward.id, ward.name);
+                });
+              }
+            } catch (error) {
+              console.warn(`Failed to fetch wards for province ${province.id}`);
+            }
+          }
+
+          // Enrich addresses with names
+          addresses = addresses.map((addr) => ({
+            ...addr,
+            provinceName: provinceMap.get(addr.provinceId) || "",
+            wardName: wardMap.get(addr.wardId) || "",
+          }));
+
+          console.log(
+            "✅ Enriched addresses with province/ward names:",
+            addresses
+          );
+        } catch (error) {
+          console.error("Failed to enrich addresses:", error);
+          // Continue without enrichment
+        }
+      }
+
       const defaultAddress =
         addresses.find((addr) => addr.isDefault) || addresses[0] || null;
 

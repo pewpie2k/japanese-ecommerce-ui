@@ -97,11 +97,14 @@ class AdminApiClient {
    * 🔐 Token Management
    */
   getAdminToken() {
-    return localStorage.getItem("adminToken");
+    return (
+      localStorage.getItem("adminAccessToken") ||
+      sessionStorage.getItem("adminAccessToken")
+    );
   }
 
   setAdminToken(token) {
-    localStorage.setItem("adminToken", token);
+    localStorage.setItem("adminAccessToken", token);
   }
 
   getRefreshToken() {
@@ -113,7 +116,7 @@ class AdminApiClient {
   }
 
   clearTokens() {
-    localStorage.removeItem("adminToken");
+    localStorage.removeItem("adminAccessToken");
     localStorage.removeItem("adminRefreshToken");
     localStorage.removeItem("adminInfo");
   }
