@@ -27,7 +27,7 @@ class AdminSignalRService {
    * @param {string} accessToken - JWT admin token
    * @returns {Promise<void>}
    */
-  async connect(accessToken) {
+  async connect(accessToken, hubPath = "/hubs/chat") {
     if (
       this.connection &&
       this.connection.state === signalR.HubConnectionState.Connected
@@ -45,7 +45,8 @@ class AdminSignalRService {
       this.isConnecting = true;
 
       const baseUrl = config.API_BASE_URL.replace("/api", "");
-      const fullUrl = `${baseUrl}/hubs/admin`; // ✅ Admin hub endpoint
+      // Default to chat hub so admins receive chat events (NewConversation, ReceiveMessage)
+      const fullUrl = `${baseUrl}${hubPath}`; // e.g. /hubs/chat
 
       console.log("🔌 Admin connecting to SignalR hub:", fullUrl);
 

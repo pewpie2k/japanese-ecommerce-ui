@@ -80,6 +80,13 @@ const AdminLayout = () => {
           badge: badges.pendingOrders > 0 ? badges.pendingOrders : null,
         },
         {
+          id: "chat-manager",
+          label: "Quản lý tin nhắn",
+          icon: MessageSquare,
+          path: "/admin/chat-manager",
+          badge: null,
+        },
+        {
           id: "brands",
           label: "Thương hiệu",
           icon: Tag,
@@ -340,6 +347,14 @@ const AdminLayout = () => {
                 {unreadCount > 0 && (
                   <div className="notification-badge">{unreadCount}</div>
                 )}
+              </button>
+
+              <button
+                className="action-button"
+                title="Quản lý chat"
+                onClick={() => navigate("/admin/chat-manager")}
+              >
+                <MessageSquare size={20} />
               </button>
 
               <button className="action-button" title="Cài đặt">

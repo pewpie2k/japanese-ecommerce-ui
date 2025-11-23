@@ -66,19 +66,29 @@ const FloatingButtons = ({
   };
 
   const handleMessage = () => {
+    console.debug("FloatingButtons: message button clicked, onMessageClick=", !!onMessageClick);
     if (onMessageClick) {
-      onMessageClick();
+      try {
+        onMessageClick();
+      } catch (err) {
+        console.debug("FloatingButtons: onMessageClick error:", err);
+      }
       return;
     }
+    // If no onMessageClick callback provided, dispatch a global event
+    // so the app (or any listener) can open the chat modal immediately.
+    try {
+      window.dispatchEvent(new CustomEvent("openChatModal"));
+      return;
+    } catch (err) {
+      // Fallback: open WhatsApp if event dispatching fails
+    }
 
-    // Open contact/support chat
+    // Open contact/support chat as a last-resort fallback
     const phone = "0123456789"; // Số điện thoại của shop
     const message = `Xin chào! Tôi quan tâm đến sản phẩm: ${window.location.href}`;
-    const whatsappUrl = `https://wa.me/${phone}?text=${encodeURIComponent(
-      message
-    )}`;
+    const whatsappUrl = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
 
-    // Thử mở WhatsApp, nếu không có thì mở SMS
     try {
       window.open(whatsappUrl, "_blank");
     } catch (error) {
@@ -86,28 +96,26 @@ const FloatingButtons = ({
     }
   };
 
-  // Tính toán showQuickActions dựa trên current location
-  const shouldShowQuickActions = location.pathname.includes("/product/");
-
+  // Always show message quick action across the site
   return (
     <div className="fixed bottom-8 right-8 flex flex-col gap-4 ">
-      {/* Quick Actions - chỉ hiện ở trang chi tiết */}
-      {shouldShowQuickActions && (
-        <>
-          <button
-            onClick={handleMessage}
-            className="bg-white shadow-lg rounded-full p-3 hover:shadow-xl transition-all duration-300 border border-gray-200 hover:scale-105"
-          >
-            <MessageCircle className="text-blue-600" size={24} />
-          </button>
-          <button
-            onClick={handleShare}
-            className="bg-white shadow-lg rounded-full p-3 hover:shadow-xl transition-all duration-300 border border-gray-200 hover:scale-105"
-          >
-            <Share2 className="text-gray-600" size={24} />
-          </button>
-        </>
-      )}
+      {/* Message button: always visible */}
+      <>
+        <button
+          onClick={handleMessage}
+          className="bg-white shadow-lg rounded-full p-3 hover:shadow-xl transition-all duration-300 border border-gray-200 hover:scale-105"
+          title="Nhắn tin hỗ trợ"
+        >
+          <MessageCircle className="text-blue-600" size={24} />
+        </button>
+        {/* Share button: keep present but optional if prop provided */}
+        <button
+          onClick={handleShare}
+          className="bg-white shadow-lg rounded-full p-3 hover:shadow-xl transition-all duration-300 border border-gray-200 hover:scale-105"
+        >
+          <Share2 className="text-gray-600" size={24} />
+        </button>
+      </>
 
       {/* Scroll to top - hiện ở mọi trang khi scroll */}
       {isScrollVisible && (

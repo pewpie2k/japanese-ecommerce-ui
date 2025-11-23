@@ -2,6 +2,7 @@ import React from "react";
 import { Routes, Route } from "react-router-dom";
 import { AdminLayout } from "./components";
 import { AdminLogin, AdminDashboard, AdminUsers, AdminProducts } from "./pages";
+import AdminChatManager from "./pages/AdminChatManager.jsx";
 import AdminOrders from "./pages/AdminOrders.jsx";
 import AdminBrands from "./pages/AdminBrands.jsx";
 import AdminCategories from "./pages/AdminCategories.jsx";
@@ -54,6 +55,7 @@ const AdminRouter = () => {
         <Route path="api-tester-basic" element={<AdminApiTesterBasic />} />
         <Route path="api-tester" element={<AdminApiTesterComponent />} />
         <Route path="token-manager" element={<AdminTokenManager />} />
+        <Route path="chat-manager" element={<AdminChatManager />} />
       </Route>
     </Routes>
   );

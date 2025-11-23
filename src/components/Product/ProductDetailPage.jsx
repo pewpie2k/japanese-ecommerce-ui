@@ -29,8 +29,8 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { productService } from "../../services";
-import FloatingButtons from "../Common/FloatingButtons";
-import ChatModal from "../Common/ChatModal";
+// Use the global FloatingButtons and ChatModal from `App.jsx` to avoid duplicates
+// Local mounts were removed to prevent overlapping handlers and UI conflicts
 
 // Utility functions
 const formatPrice = (price) => {
@@ -1235,24 +1235,7 @@ const ProductDetailPage = ({
         </div>
       )}
 
-      {/* Floating Buttons */}
-      <FloatingButtons
-        showQuickActions={true}
-        onMessageClick={handleChatClick}
-        onShareClick={handleShareClick}
-      />
-
-      {/* Chat Modal */}
-      <ChatModal
-        isOpen={isChatModalOpen}
-        onClose={() => setIsChatModalOpen(false)}
-        productInfo={{
-          name: product?.name,
-          price: product?.price,
-          id: product?.id,
-          url: window.location.href,
-        }}
-      />
+      {/* Floating buttons and chat modal are provided globally in `App.jsx` */}
     </div>
   );
 };

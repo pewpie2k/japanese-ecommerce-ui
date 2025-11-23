@@ -47,6 +47,14 @@ class SignalRService {
       const baseUrl = config.API_BASE_URL.replace("/api", "");
       const fullUrl = `${baseUrl}${hubUrl}`;
 
+      // Debug: log connection attempt and whether token present (preview only)
+      try {
+        const preview = accessToken ? (typeof accessToken === 'string' ? accessToken.slice(0, 12) + '...' : 'function') : 'no-token';
+        console.debug('🔌 SignalR connecting to:', fullUrl, 'tokenPreview:', preview);
+      } catch (e) {
+        // ignore
+      }
+
       this.connection = new signalR.HubConnectionBuilder()
         .withUrl(fullUrl, {
           accessTokenFactory: () => accessToken,
@@ -81,6 +89,8 @@ class SignalRService {
 
       this.isConnecting = false;
       this.reconnectAttempts = 0;
+
+      console.debug("✅ SignalR connected to:", fullUrl, "connectionId:", this.connection.connectionId);
 
       this.reregisterEventHandlers();
     } catch (error) {
@@ -202,6 +212,19 @@ class SignalRService {
     }
 
     try {
+      // Debug: log invocation details
+      try {
+        console.debug(`🔁 SignalR invoke: ${methodName}`, args);
+        const argInfo = args.map((a) => ({ type: typeof a, valuePreview: a && a.toString ? a.toString().slice(0, 200) : a }));
+        console.debug(`🔁 Arg info:`, argInfo);
+      } catch (e) {
+        // ignore logging errors
+      }
+
+      // Guard: ensure we don't call methods with missing args which would fail server method lookup
+      if (args.some((a) => typeof a === "undefined")) {
+        console.warn(`⚠️ SignalR invoke called with undefined argument(s) for method ${methodName}`, args);
+      }
       const result = await this.connection.invoke(methodName, ...args);
       return result;
     } catch (error) {
@@ -289,3 +312,13 @@ class SignalRService {
 export const signalRService = new SignalRService();
 
 export default signalRService;
+
+// Dev helper: expose to window for manual testing from browser console
+try {
+  if (typeof window !== "undefined" && config && config.IS_DEVELOPMENT) {
+    window.signalRService = signalRService;
+    console.debug("🔧 signalRService exposed on window.signalRService for debugging");
+  }
+} catch (e) {
+  // ignore
+}

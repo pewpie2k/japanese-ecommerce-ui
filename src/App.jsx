@@ -40,6 +40,7 @@ import {
   useAuth as useAuthContext,
 } from "./contexts/AuthContext";
 import { NotificationProvider } from "./contexts/NotificationContext";
+import { productService } from "./services";
 import { SignalRProvider } from "./contexts/SignalRContext";
 import { useCart } from "./hooks/useCart";
 import { useWishlist } from "./hooks/useWishlist";
@@ -53,6 +54,7 @@ const initialUIState = {
   isSignupModalOpen: false,
   isQuickViewOpen: false,
   isChatModalOpen: false,
+  chatProduct: null,
 };
 
 const initialFormState = {
@@ -499,9 +501,52 @@ const AppContent = () => {
     );
   }, [user, addNotification, updateUI, closeCart, navigate]);
 
-  const handleChatClick = useCallback(() => {
-    updateUI({ isChatModalOpen: true });
+  const handleChatClick = useCallback(async () => {
+    // If current page is a product detail, try to fetch product info and pass to chat modal
+    try {
+      const path = window.location.pathname || "";
+      const m = path.match(/\/product\/(\d+)/);
+      if (m && m[1]) {
+        const id = parseInt(m[1], 10);
+        try {
+            console.debug("handleChatClick: Fetching product by ID:", id);
+            const resp = await productService.getProductById(id);
+            console.debug("handleChatClick: productService.getProductById response:", resp);
+            const prod = resp && (resp.product || resp.data) ? (resp.product || resp.data) : null;
+          const image = prod?.mainImage || prod?.image || (prod?.images && prod.images[0]) || null;
+          const price = prod?.price ?? null;
+          updateUI({
+            isChatModalOpen: true,
+            chatProduct: prod
+              ? { id: prod.id, name: prod.name, url: window.location.href, image, price }
+              : null,
+          });
+          return;
+        } catch (err) {
+          // fallback to opening without product info
+          console.debug("Could not fetch product for chat popup:", err);
+        }
+      }
+    } catch (err) {
+      console.debug("handleChatClick error:", err);
+    }
+
+    updateUI({ isChatModalOpen: true, chatProduct: null });
   }, [updateUI]);
+
+  // Listen to global event 'openChatModal' as a fallback (FloatingButtons may dispatch this)
+  useEffect(() => {
+    const handler = (e) => {
+      try {
+        console.debug("openChatModal event received");
+        handleChatClick();
+      } catch (err) {
+        console.debug("openChatModal handler error:", err);
+      }
+    };
+    window.addEventListener("openChatModal", handler);
+    return () => window.removeEventListener("openChatModal", handler);
+  }, [handleChatClick]);
 
   const handleShareClick = useCallback(async () => {
     try {
@@ -684,8 +729,8 @@ const AppContent = () => {
       {uiState.isChatModalOpen && (
         <ChatModal
           isOpen={uiState.isChatModalOpen}
-          onClose={() => updateUI({ isChatModalOpen: false })}
-          productInfo={null}
+          onClose={() => updateUI({ isChatModalOpen: false, chatProduct: null })}
+          productInfo={uiState.chatProduct}
         />
       )}
     </>
