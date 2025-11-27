@@ -10,6 +10,94 @@ import React, { useEffect, useState, useRef } from "react";
 import { adminApiClient } from "../services/api/AdminApiClient";
 import { Card, Button, Input } from "antd";
 import { adminSignalRService } from "../services/adminSignalRService";
+import { Package } from "lucide-react";
+import CustomerInfoPanel from "../components/CustomerInfoPanel";
+
+// Component để render product card
+const ProductCard = ({ productData, isOutgoing }) => {
+  if (!productData) return null;
+
+  return (
+    <div
+      style={{
+        marginTop: 8,
+        borderRadius: 12,
+        border: "1px solid #e3f2fd",
+        boxShadow: "0 2px 8px rgba(0,0,0,0.1)",
+        overflow: "hidden",
+        maxWidth: 280,
+        display: "inline-flex",
+        flexDirection: "column",
+        alignItems: "center",
+        background: "white",
+      }}
+    >
+      {productData.image && (
+        <div style={{ width: "100%", display: "flex", justifyContent: "center", alignItems: "center", background: "linear-gradient(to bottom, #eff6ff, white)", padding: "16px 0" }}>
+          <img
+            src={productData.image}
+            alt={productData.name}
+            style={{ width: 96, height: 96, objectFit: "cover", borderRadius: 8, boxShadow: "0 2px 6px rgba(0,0,0,0.15)" }}
+            onError={(e) => {
+              e.target.style.display = "none";
+            }}
+          />
+        </div>
+      )}
+      <div style={{ padding: "8px 16px 16px", width: "100%", display: "flex", flexDirection: "column", alignItems: "center", gap: 8, background: "linear-gradient(to bottom, white, #eff6ff)" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <Package size={18} style={{ color: "#3b82f6", flexShrink: 0 }} />
+          <h4 style={{ fontWeight: 700, fontSize: 15, lineHeight: "1.3", textAlign: "center", margin: 0, color: "black" }}>
+            {productData.name}
+          </h4>
+        </div>
+
+        {productData.price != null && (
+          <div style={{ fontSize: 18, fontWeight: 800, color: "#059669", textAlign: "center", background: "#d1fae5", padding: "6px 12px", borderRadius: 8 }}>
+            {new Intl.NumberFormat("vi-VN", {
+              style: "currency",
+              currency: "VND",
+            }).format(productData.price)}
+          </div>
+        )}
+
+        {productData.url && (
+          <a
+            href={productData.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{
+              width: "100%",
+              padding: "8px 16px",
+              borderRadius: 8,
+              background: "linear-gradient(to right, #3b82f6, #2563eb)",
+              color: "white",
+              fontSize: 14,
+              fontWeight: 600,
+              textAlign: "center",
+              textDecoration: "none",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 8,
+              cursor: "pointer",
+              transition: "all 0.2s",
+            }}
+            onMouseEnter={(e) => {
+              e.target.style.boxShadow = "0 4px 12px rgba(59, 130, 246, 0.4)";
+            }}
+            onMouseLeave={(e) => {
+              e.target.style.boxShadow = "none";
+            }}
+          >
+            <span>Xem chi tiết</span>
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path strokeLinecap="round" strokeLinejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" /></svg>
+          </a>
+        )}
+      </div>
+    </div>
+  );
+};
 
 // Giao diện quản lý tin nhắn khách hàng cho admin
 const AdminChatManager = () => {
@@ -287,8 +375,8 @@ const AdminChatManager = () => {
   };
 
   return (
-    <div style={{ display: "flex", gap: 24 }}>
-      <div style={{ width: 350 }}>
+    <div style={{ display: "flex", gap: 24, height: "calc(100vh - 100px)" }}>
+      <div style={{ width: 350, overflowY: "auto" }}>
         <h2>Danh sách hội thoại</h2>
         {conversations.map((conv) => {
           const isSelected = selectedConv?.id === conv.id;
@@ -339,16 +427,32 @@ const AdminChatManager = () => {
         })}
       </div>
 
-      <div style={{ flex: 1 }}>
+      <div style={{ flex: 1, display: "flex", flexDirection: "column" }}>
         <h2>Lịch sử tin nhắn</h2>
 
-        <div ref={messagesContainerRef} style={{ minHeight: 360, maxHeight: 820, overflowY: "auto", border: "1px solid #eee", padding: 12, marginBottom: 12 }}>
+        <div ref={messagesContainerRef} style={{ flex: 1, minHeight: 360, maxHeight: "calc(100vh - 300px)", overflowY: "auto", border: "1px solid #eee", borderRadius: 8, padding: 12, marginBottom: 12 }}>
           {messages.map((msg) => {
             const isOutgoing = msg.role && String(msg.role).toLowerCase() !== "customer";
+            
+            // Parse product data if message is JSON with product field
+            let productData = null;
+            let displayContent = msg.content || msg.Content;
+            try {
+              const parsed = JSON.parse(displayContent);
+              if (parsed && parsed.product) {
+                productData = parsed.product;
+                displayContent = parsed.text || "Tôi muốn hỏi về sản phẩm này";
+              }
+            } catch {}
+            
             return (
               <div key={msg.id} style={{ textAlign: isOutgoing ? "right" : "left", marginBottom: 8 }}>
                 <div style={{ fontWeight: 700, color: isOutgoing ? "#1976d2" : "#388e3c" }}>{msg.senderName || msg.SenderName || (isOutgoing ? "Nhân viên" : "Khách hàng")}</div>
-                <div style={{ display: "inline-block", background: isOutgoing ? "#e3f2fd" : "#f1f8e9", borderRadius: 8, padding: "6px 12px", maxWidth: 400 }}>{msg.content || msg.Content}</div>
+                {productData ? (
+                  <ProductCard productData={productData} isOutgoing={isOutgoing} />
+                ) : (
+                  <div style={{ display: "inline-block", background: isOutgoing ? "#e3f2fd" : "#f1f8e9", borderRadius: 8, padding: "6px 12px", maxWidth: 400 }}>{displayContent}</div>
+                )}
                 <div style={{ fontSize: 12, color: "#888" }}>
                   {formatMsgTime(msg.sentAt || msg.SentAt)}
                 </div>
@@ -381,6 +485,9 @@ const AdminChatManager = () => {
           </div>
         )}
       </div>
+
+      {/* Panel thông tin khách hàng bên phải */}
+      <CustomerInfoPanel conversation={selectedConv} />
     </div>
   );
 };

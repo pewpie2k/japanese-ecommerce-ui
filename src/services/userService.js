@@ -297,12 +297,9 @@ export const userService = {
   },
 
   // ✅ Verify Email
-  verifyEmail: async (verificationData) => {
+  verifyEmail: async (token) => {
     try {
-      const response = await apiClient.post("/auth/verify-email", {
-        email: verificationData.email,
-        token: verificationData.token,
-      });
+      const response = await apiClient.post(`/auth/verify-email?token=${encodeURIComponent(token)}`);
 
       return {
         success: response.success,

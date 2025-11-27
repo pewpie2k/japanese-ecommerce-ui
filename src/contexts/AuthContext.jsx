@@ -195,10 +195,19 @@ export const AuthProvider = ({ children }) => {
       // 🔧 FIX: Check both response.success AND response.data structure
       if (response.success && response.data?.user) {
         const transformedUser = transformUserData(response.data.user);
-        setUser(transformedUser);
+        
+        // ⚠️ KIỂM TRA XÁC THỰC EMAIL: Chỉ set user và lưu token nếu đã xác thực email
+        if (transformedUser.emailVerified === false) {
+          // Không lưu token, không set user, chỉ trả về thông tin để FE hiện popup xác thực
+          return {
+            success: true,
+            user: transformedUser,
+            message: "Vui lòng xác thực email để hoàn tất đăng ký",
+            requireEmailVerification: true,
+          };
+        }
 
-        // 🔧 FIX: Tokens are already stored in userService.register()
-        // No need to duplicate storage here
+        setUser(transformedUser);
 
         return {
           success: true,
@@ -210,6 +219,17 @@ export const AuthProvider = ({ children }) => {
       // 🔧 FIX: Also handle case where response.success is true but no data.user
       if (response.success && response.user) {
         const transformedUser = transformUserData(response.user);
+        
+        // ⚠️ KIỂM TRA XÁC THỰC EMAIL
+        if (transformedUser.emailVerified === false) {
+          return {
+            success: true,
+            user: transformedUser,
+            message: "Vui lòng xác thực email để hoàn tất đăng ký",
+            requireEmailVerification: true,
+          };
+        }
+
         setUser(transformedUser);
 
         return {

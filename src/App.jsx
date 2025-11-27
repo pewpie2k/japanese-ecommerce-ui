@@ -26,6 +26,7 @@ const AdminRouter = React.lazy(() => import("./admin/AdminRouter"));
 import Header from "./components/Header/MainHeader";
 import { Footer } from "./components/Layout";
 import { Home, ProductsPage, UserProfile, About } from "./pages";
+import VerifyEmailPage from "./pages/VerifyEmailPage";
 import { LoginModal, SignupModal } from "./components/Auth";
 import { QuickViewProduct } from "./components/Product";
 // import ProductFiltersDemo from "./examples/ProductFiltersDemo.jsx"; // ❌ Removed - examples moved to docs/
@@ -404,7 +405,6 @@ const AppContent = () => {
         });
 
         if (response?.success) {
-          updateUI({ isSignupModalOpen: false });
           updateForm("signup", {
             firstName: "",
             lastName: "",
@@ -412,6 +412,21 @@ const AppContent = () => {
             password: "",
             confirmPassword: "",
           });
+
+          // ⚠️ Kiểm tra xem có cần xác thực email không
+          if (response.requireEmailVerification) {
+            // KHÔNG đóng modal, KHÔNG reload user, KHÔNG đăng nhập
+            // SignupModal sẽ tự động hiện popup xác thực email
+            addNotification(
+              "info",
+              "Xác thực email",
+              "Vui lòng kiểm tra email và xác thực tài khoản"
+            );
+            return response; // Trả về response để SignupModal xử lý
+          }
+
+          // Nếu đã xác thực (trường hợp đặc biệt), mới đóng modal và đăng nhập
+          updateUI({ isSignupModalOpen: false });
 
           addNotification(
             "success",
@@ -433,6 +448,8 @@ const AppContent = () => {
             response?.message || "Không thể tạo tài khoản"
           );
         }
+        
+        return response;
       } catch (error) {
         console.error("Signup error:", error);
         addNotification("error", "Lỗi đăng ký", "Không thể kết nối đến server");
@@ -667,6 +684,7 @@ const AppContent = () => {
             <Route path="/checkout" element={<CheckoutPage />} />
             <Route path="/profile" element={<UserProfile />} />
             <Route path="/about" element={<About />} />
+            <Route path="/verify-email" element={<VerifyEmailPage />} />
             {/* <Route path="/demo/filters" element={<ProductFiltersDemo />} /> */}
           </Routes>
         </Suspense>
