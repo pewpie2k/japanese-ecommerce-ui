@@ -314,17 +314,26 @@ export const userService = {
   // ✅ Resend Email Verification
   resendEmailVerification: async (email) => {
     try {
+      console.log("📧 Resending verification email to:", email);
+      // Try sending as plain string in body (JSON string format)
       const response = await apiClient.post(
         "/auth/resend-email-verification",
-        email
+        JSON.stringify(email),
+        {
+          headers: {
+            'Content-Type': 'application/json'
+          }
+        }
       );
 
+      console.log("✅ Resend verification response:", response);
       return {
         success: response.success,
         message: response.message,
       };
     } catch (error) {
-      console.error("Error resending email verification:", error);
+      console.error("❌ Error resending email verification:", error);
+      console.error("Error details:", error.response?.data);
       throw error;
     }
   },

@@ -28,6 +28,7 @@ import { Footer } from "./components/Layout";
 import { Home, ProductsPage, UserProfile, About } from "./pages";
 import VerifyEmailPage from "./pages/VerifyEmailPage";
 import { LoginModal, SignupModal } from "./components/Auth";
+import { userService } from "./services/userService";
 import { QuickViewProduct } from "./components/Product";
 // import ProductFiltersDemo from "./examples/ProductFiltersDemo.jsx"; // ❌ Removed - examples moved to docs/
 import { NotificationBar } from "./components/Common";
@@ -56,6 +57,8 @@ const initialUIState = {
   isQuickViewOpen: false,
   isChatModalOpen: false,
   chatProduct: null,
+  showLoginVerificationPopup: false,
+  loginVerifyEmail: "",
 };
 
 const initialFormState = {
@@ -352,11 +355,21 @@ const AppContent = () => {
             setTimeout(() => navigate("/checkout"), 500);
           }
         } else {
-          addNotification(
-            "error",
-            "Đăng nhập thất bại",
-            response?.message || "Thông tin đăng nhập không chính xác"
-          );
+          // Check if error is due to unverified email
+          const errorMessage = response?.message || "Thông tin đăng nhập không chính xác";
+          if (errorMessage.includes("chưa xác thực email") || errorMessage.includes("Email chưa được xác thực")) {
+            // Show verification popup instead of just error notification
+            updateUI({ 
+              showLoginVerificationPopup: true,
+              loginVerifyEmail: formState.login.email 
+            });
+          } else {
+            addNotification(
+              "error",
+              "Đăng nhập thất bại",
+              errorMessage
+            );
+          }
         }
       } catch (error) {
         console.error("🔴 Login error:", error);
@@ -376,6 +389,50 @@ const AppContent = () => {
       reloadUserData,
       navigate,
     ]
+  );
+
+  // Handler for resending verification email from login
+  const handleLoginResendVerification = useCallback(
+    async () => {
+      const email = uiState.loginVerifyEmail;
+      console.log("🔄 Resending verification for email:", email);
+      if (!email) {
+        console.error("❌ No email found in loginVerifyEmail state");
+        return;
+      }
+      
+      try {
+        const response = await userService.resendEmailVerification(email);
+        console.log("📧 Resend response:", response);
+        
+        if (response && response.success) {
+          addNotification(
+            "success",
+            "Email đã gửi!",
+            response.message || "Vui lòng kiểm tra hộp thư email của bạn"
+          );
+          // Close popup after successful send
+          updateUI({ showLoginVerificationPopup: false, loginVerifyEmail: "" });
+        } else {
+          // Backend returned 200 but success: false
+          console.warn("⚠️ Backend returned success: false", response);
+          addNotification(
+            "error",
+            "Không thể gửi email",
+            response?.message || "Vui lòng thử lại sau"
+          );
+        }
+      } catch (error) {
+        console.error("❌ Resend verification error:", error);
+        console.error("Error response:", error.response);
+        addNotification(
+          "error",
+          "Lỗi",
+          error.response?.data?.message || error.response?.data?.title || "Không thể gửi email xác thực"
+        );
+      }
+    },
+    [uiState.loginVerifyEmail, addNotification, updateUI]
   );
 
   const handleSignup = useCallback(
@@ -678,6 +735,7 @@ const AppContent = () => {
                   toggleWishlist={toggleWishlist}
                   wishlistItems={wishlistItems}
                   isInWishlist={isInWishlist}
+                  user={user}
                 />
               }
             />
@@ -704,6 +762,12 @@ const AppContent = () => {
             updateUI({ isSignupModalOpen: value })
           }
           isLoading={isAuthLoading}
+          showVerificationPopup={uiState.showLoginVerificationPopup}
+          verifyEmail={uiState.loginVerifyEmail}
+          onResendVerification={handleLoginResendVerification}
+          onCloseVerificationPopup={() =>
+            updateUI({ showLoginVerificationPopup: false, loginVerifyEmail: "" })
+          }
         />
       )}
 
@@ -756,7 +820,7 @@ const AppContent = () => {
 };
 
 const ProductDetailWrapper = React.memo(
-  ({ addToCart, toggleWishlist, wishlistItems, isInWishlist }) => {
+  ({ addToCart, toggleWishlist, wishlistItems, isInWishlist, user }) => {
     const { id } = useParams();
     const navigate = useNavigate();
 
@@ -775,6 +839,7 @@ const ProductDetailWrapper = React.memo(
           toggleWishlist={toggleWishlist}
           wishlistItems={wishlistItems}
           onProductClick={handleProductClick}
+          currentUser={user}
         />
       </Suspense>
     );

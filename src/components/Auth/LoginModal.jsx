@@ -1,6 +1,7 @@
 // LoginModal.jsx
 import React, { useState } from "react";
 import { X, LogIn, Loader2, Eye, EyeOff, Mail, Lock } from "lucide-react";
+import EmailVerificationPopup from "./EmailVerificationPopup";
 
 const LoginModal = ({
   isOpen,
@@ -10,6 +11,10 @@ const LoginModal = ({
   handleLogin,
   setIsSignupModalOpen,
   isLoading = false,
+  showVerificationPopup = false,
+  verifyEmail = "",
+  onResendVerification,
+  onCloseVerificationPopup,
 }) => {
   const [showPassword, setShowPassword] = useState(false);
 
@@ -180,6 +185,15 @@ const LoginModal = ({
           </div>
         </div>
       </div>
+
+      {/* Email Verification Popup */}
+      <EmailVerificationPopup
+        isOpen={showVerificationPopup}
+        email={verifyEmail}
+        onClose={onCloseVerificationPopup}
+        onResend={onResendVerification}
+        isLoginContext={true}
+      />
     </div>
   );
 };

@@ -1,7 +1,7 @@
 import React from "react";
 import { MailCheck } from "lucide-react";
 
-const EmailVerificationPopup = ({ isOpen, onClose, onResend }) => {
+const EmailVerificationPopup = ({ isOpen, onClose, onResend, isLoginContext = false }) => {
   if (!isOpen) return null;
   return (
     <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
@@ -9,7 +9,10 @@ const EmailVerificationPopup = ({ isOpen, onClose, onResend }) => {
         <MailCheck className="mx-auto mb-4 text-emerald-600" size={48} />
         <h3 className="text-xl font-bold mb-2">Xác thực email</h3>
         <p className="text-gray-700 mb-4">
-          Vui lòng kiểm tra email và nhấn vào liên kết xác thực để hoàn tất đăng ký tài khoản.
+          {isLoginContext 
+            ? "Email của bạn đã được đăng ký nhưng chưa được xác thực. Bạn có muốn gửi lại email xác thực không?"
+            : "Vui lòng kiểm tra email và nhấn vào liên kết xác thực để hoàn tất đăng ký tài khoản."
+          }
         </p>
         <button
           onClick={onResend}
