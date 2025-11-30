@@ -1,0 +1,6 @@
+﻿@SakuraHomeAPI_HostAddress = https://localhost:8080
+
+GET {{SakuraHomeAPI_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
