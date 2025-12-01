@@ -27,7 +27,7 @@ import Header from "./components/Header/MainHeader";
 import { Footer } from "./components/Layout";
 import { Home, ProductsPage, UserProfile, About } from "./pages";
 import VerifyEmailPage from "./pages/VerifyEmailPage";
-import { LoginModal, SignupModal } from "./components/Auth";
+import { LoginModal, SignupModal, ForgotPasswordModal } from "./components/Auth";
 import { userService } from "./services/userService";
 import { QuickViewProduct } from "./components/Product";
 // import ProductFiltersDemo from "./examples/ProductFiltersDemo.jsx"; // ❌ Removed - examples moved to docs/
@@ -54,6 +54,7 @@ const initialUIState = {
   isUserMenuOpen: false,
   isLoginModalOpen: false,
   isSignupModalOpen: false,
+  isForgotPasswordModalOpen: false,
   isQuickViewOpen: false,
   isChatModalOpen: false,
   chatProduct: null,
@@ -768,6 +769,9 @@ const AppContent = () => {
           onCloseVerificationPopup={() =>
             updateUI({ showLoginVerificationPopup: false, loginVerifyEmail: "" })
           }
+          onForgotPassword={() => {
+            updateUI({ isLoginModalOpen: false, isForgotPasswordModalOpen: true });
+          }}
         />
       )}
 
@@ -780,6 +784,21 @@ const AppContent = () => {
           handleSignup={handleSignup}
           setIsLoginModalOpen={(value) => updateUI({ isLoginModalOpen: value })}
           isLoading={isAuthLoading}
+        />
+      )}
+
+      {uiState.isForgotPasswordModalOpen && (
+        <ForgotPasswordModal
+          isOpen={uiState.isForgotPasswordModalOpen}
+          onClose={() => updateUI({ isForgotPasswordModalOpen: false })}
+          onSuccess={() => {
+            addNotification(
+              "success",
+              "Đặt lại mật khẩu thành công!",
+              "Bạn có thể đăng nhập với mật khẩu mới"
+            );
+            updateUI({ isForgotPasswordModalOpen: false, isLoginModalOpen: true });
+          }}
         />
       )}
 

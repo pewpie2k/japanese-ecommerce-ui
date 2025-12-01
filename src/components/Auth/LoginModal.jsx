@@ -15,6 +15,7 @@ const LoginModal = ({
   verifyEmail = "",
   onResendVerification,
   onCloseVerificationPopup,
+  onForgotPassword,
 }) => {
   const [showPassword, setShowPassword] = useState(false);
 
@@ -128,6 +129,7 @@ const LoginModal = ({
               </label>
               <button
                 type="button"
+                onClick={onForgotPassword}
                 className={`text-sm font-medium text-indigo-600 hover:text-indigo-700 transition-colors duration-200 ${
                   isLoading ? "opacity-50 cursor-not-allowed" : ""
                 }`}
